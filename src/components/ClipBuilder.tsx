@@ -1,18 +1,20 @@
-/* "Dựng clip": the final clip as blocks of templates the user puts together, plus an audio track.
-   Left: the template browser (no block selected — click or drag a template onto the timeline), or the inputs of the
-   selected block (template, asset, fields) · right: the whole clip played block after block
-   (canvas versions, as exported) with the audio · bottom: the timeline —
+/* The studio (the whole page): the final clip as blocks of templates the user puts together, plus an audio track.
+   Top bar: frame of the clip, export · left, Resources: tab Template (names; click → preview under the list, drag /
+   double-click → add) and tab Asset (`assetPanel`, from App: drop files, split recordings, the asset list) ·
+   centre, Preview: the whole clip played block after block (canvas versions, as exported) with the audio ·
+   right, Inspector: the selected block (template, asset, fields) · bottom: the timeline —
      video track: blocks side by side, as long as they last; drag a block to reorder, drop a clip / image asset to add a
                   step block there
      audio track: audio items at their start time; drag to move, drop an audio asset to add one
-   Values of a block = template defaults < what the page passes (`auto`) < the user's edits. */
-import { memo, useEffect, useRef, useState } from 'react';
+   Values of a block = template defaults < what the page passes (`auto`) < the user's edits < the clip-wide fields
+   (`shared` fields: logo, colour set… — one value for every block). */
+import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { sceneById, scenesOfKind } from '../scenes/_kit/registry';
 import { CanvasStage, Fit, useClock, useSceneResources } from '../scenes/_kit/stage';
-import { defaultValues, durationOf, posterOf, type RegisteredScene, type SceneKind, type Values } from '../scenes/_kit/types';
+import { accepts, defaultValues, durationOf, posterOf, type RegisteredScene, type SceneKind, type Values } from '../scenes/_kit/types';
 import { FPS, canExportVideo, exportClip, type ClipSegment } from '../lib/exportVideo';
 import { saveBlob } from '../lib/screenshots';
-import { TemplateInputs, editedFields } from './TemplateInputs';
+import { TemplateInputs, autoValues, editedFields } from './TemplateInputs';
 import { TemplateSelect } from './TemplatePreview';
 import '../scenes/_kit/scenes.css';
 
@@ -37,6 +39,9 @@ type Props = {
   blocks: ClipBlock[];
   edits: Record<string, Values>;
   onEdits: (key: string, e: Values) => void;
+  /** clip-wide fields the user chose (logo, colour set…) */
+  shared: Values;
+  onShared: (v: Values) => void;
   onTemplate: (key: string, sceneId: string) => void;
   /** add a block with this template (cover → first, end → last, step → before a trailing end) */
   onAdd: (kind: SceneKind, sceneId: string, index?: number) => void;
@@ -58,6 +63,9 @@ type Props = {
   onAudioMove: (key: string, start: number) => void;
   onAudioRemove: (key: string) => void;
   fileName: string;
+  /** content of the Asset tab (drop zone, splitting, asset list) and the number shown on the tab */
+  assetPanel: ReactNode;
+  assetCount: number;
   frame: FrameId;
   onFrame: (f: FrameId) => void;
 };
@@ -65,19 +73,30 @@ type Props = {
 const fmt = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 const parseDrag = (dt: DataTransfer) => { const v = dt.getData(ASSET_MIME); const i = v.indexOf('|'); return i < 0 ? null : { kind: v.slice(0, i) as AssetKind, id: v.slice(i + 1) }; };
 
+/** values of the clip-wide fields: the user's choice, else the first block whose template has the field */
+export function clipWideValues(blocks: { sceneId: string; inputs: Values }[], chosen: Values = {}): Values {
+  const v = { ...chosen };
+  for (const b of blocks) for (const [k, f] of Object.entries(sceneById(b.sceneId)?.config ?? {}))
+    if (f.shared && !(k in v)) v[k] = b.inputs[k] ?? f.default ?? '';
+  return v;
+}
+/** the clip-wide values a template takes (its shared fields) */
+export const sharedOf = (sceneId: string, wide: Values): Values =>
+  Object.fromEntries(Object.entries(sceneById(sceneId)?.config ?? {}).filter(([k, f]) => f.shared && k in wide).map(([k]) => [k, wide[k]]));
+
 type Seg = { b: ClipBlock; scene: RegisteredScene; values: Values; inputs: Values; dur: number; start: number };
 
 /** values of a template from inputs, cached by content so the stages keep their resources while nothing changes */
-function useSegments(blocks: ClipBlock[], edits: Record<string, Values>): Seg[] {
+function useSegments(blocks: ClipBlock[], edits: Record<string, Values>, wide: Values): Seg[] {
   const cache = useRef(new Map<string, Values>());
   let start = 0;
   const used = new Set<string>();
   const segs = blocks.flatMap(b => {
     const scene = sceneById(b.sceneId);
     if (!scene) return [];
-    const inputs = { ...b.auto, ...edits[b.key] };
+    const inputs = { ...b.auto, ...edits[b.key], ...sharedOf(b.sceneId, wide) };
     const v = defaultValues(scene.config);
-    for (const k of Object.keys(v)) if (k in inputs) v[k] = inputs[k];
+    for (const k of Object.keys(v)) if (k in inputs && accepts(scene.config![k], inputs[k])) v[k] = inputs[k];
     const ck = b.sceneId + '\u0000' + JSON.stringify(v);
     used.add(ck);
     let values = cache.current.get(ck);
@@ -101,20 +120,29 @@ const SegStage = memo(function SegStage({ scene, values, t, active }: { scene: R
   );
 });
 
-/** a template card of the browser: its poster frame with the template's own sample inputs */
-const TemplateCard = memo(function TemplateCard({ scene, kind, onAdd }: { scene: RegisteredScene; kind: SceneKind; onAdd: () => void }) {
-  const values = useRef(defaultValues(scene.config)).current, res = useSceneResources(scene, values);
+/** the preview at the bottom of the Template tab (under the list, never over it): the template played in a loop with its own sample inputs (+ the clip's logo / colour set) */
+function TemplateBox({ scene, kind, wide, onAdd, onClose }: { scene: RegisteredScene; kind: SceneKind; wide: Values; onAdd: () => void; onClose: () => void }) {
+  const values = { ...defaultValues(scene.config), ...sharedOf(scene.id, wide) }, key = JSON.stringify(values);
+  const stable = useRef({ key, values }); if (stable.current.key !== key) stable.current = { key, values };
+  const v = stable.current.values, res = useSceneResources(scene, v), dur = durationOf(scene, v);
+  const { t, playing, setPlaying } = useClock(dur, true);
+  useEffect(() => setPlaying(true), []);   // one box per template (keyed): its resources are loaded for that template only
   return (
-    <button className="cb-tcard" onClick={onAdd} draggable title="Bấm để thêm vào cuối timeline, hoặc kéo vào timeline"
-      onDragStart={e => { e.dataTransfer.setData(TEMPLATE_MIME, `${kind}|${scene.id}`); e.dataTransfer.effectAllowed = 'copy'; }}>
-      <Fit w={scene.width} h={scene.height}>
-        <CanvasStage scene={scene} t={posterOf(scene, values)} values={values} images={res.images} videos={res.videos} ready={res.ready} />
-      </Fit>
-      <b>{scene.title}</b>
-      <span>{scene.description?.split('. ')[0]}</span>
-    </button>
+    <div className="cb-tbox">
+      <div className={'cb-tbox-pv' + (scene.height > scene.width ? ' doc' : '')} draggable onClick={() => setPlaying(!playing)} title="Bấm để phát / dừng · kéo vào timeline để thêm đúng chỗ"
+        onDragStart={e => { e.dataTransfer.setData(TEMPLATE_MIME, `${kind}|${scene.id}`); e.dataTransfer.effectAllowed = 'copy'; }}>
+        <Fit w={scene.width} h={scene.height}>
+          <CanvasStage scene={scene} t={t} values={v} images={res.images} videos={res.videos} ready={res.ready} />
+        </Fit>
+      </div>
+      <div className="cb-tbox-i">
+        <b>{scene.title}<button className="lnk asset-x" onClick={onClose} title="Đóng xem trước">✕</button></b>
+        <span>{scene.description?.split('. ')[0]} · {dur.toFixed(1)}s</span>
+      </div>
+      <button className="btn pri sm" onClick={onAdd}>+ Thêm vào timeline</button>
+    </div>
   );
-});
+}
 
 /** the audio track during preview: each item plays while the playhead is inside it */
 function useAudioPlayback(audio: AudioClip[], t: number, playing: boolean) {
@@ -141,7 +169,8 @@ function useAudioPlayback(audio: AudioClip[], t: number, playing: boolean) {
 
 export function ClipBuilder(p: Props) {
   const { blocks, edits, assets, audio } = p;
-  const all = useSegments(blocks, edits), F = FRAMES[p.frame];
+  const wide = clipWideValues(blocks.map(b => ({ sceneId: b.sceneId, inputs: b.auto })), p.shared);
+  const all = useSegments(blocks, edits, wide), F = FRAMES[p.frame];
   /** the blocks that play: templates of the clip's frame (others are shown, flagged, and skipped) */
   const segs = (() => { let s0 = 0; return all.filter(g => fitsFrame(g.scene, p.frame)).map(g => { const x = { ...g, start: s0 }; s0 += g.dur; return x; }); })();
   const total = segs.reduce((s, g) => s + g.dur, 0);
@@ -149,12 +178,25 @@ export function ClipBuilder(p: Props) {
   const scale = Math.max(total, 1);                 // seconds across the track width
   const { t, setT, playing, setPlaying } = useClock(total || 1, false);
   const [sel, setSel] = useState<string | null>(null);
+  /** template picked in the browser: shown in the preview under the list */
+  const [tpl, setTpl] = useState<{ kind: SceneKind; id: string } | null>(null);
+  const tplScene = tpl && fitsFrame(sceneById(tpl.id), p.frame) ? sceneById(tpl.id)! : null;
   const cur = all.find(g => g.b.key === sel) ?? null;     // null: the template browser
   const curSeg = cur ? segs.find(g => g.b.key === cur.b.key) ?? null : null;
   const atRaw = segs.findIndex(g => t < g.start + g.dur), at = atRaw < 0 ? segs.length - 1 : atRaw;
   const still = !playing && t === 0 && !!curSeg;   // nothing played yet: show the selected block's poster frame
   useAudioPlayback(audio, t, playing);
+  /** inputs of a block changed: its clip-wide fields go to the whole clip, the rest stays on the block */
+  const setInputs = (b: ClipBlock, e: Values) => {
+    const cfg = sceneById(b.sceneId)?.config ?? {}, base = autoValues(b.sceneId, b.auto), own: Values = {}, next = { ...p.shared };
+    for (const [k, v] of Object.entries(e)) if (!cfg[k]?.shared) own[k] = v;
+    for (const [k, f] of Object.entries(cfg)) if (f.shared) next[k] = e[k] ?? base[k];
+    p.onEdits(b.key, own); p.onShared(next);
+  };
+  const sharedLabels = (sceneId: string) => Object.values(sceneById(sceneId)?.config ?? {}).filter(f => f.shared).map(f => f.label.split(' (')[0]);
 
+  // the clip got shorter (block removed, other frame) → playhead back inside it
+  useEffect(() => { if (t > total) setT(total); }, [t, total]);   // eslint-disable-line react-hooks/exhaustive-deps
   // the selected block is gone → select the first one
   useEffect(() => { if (sel && !all.some(g => g.b.key === sel)) setSel(null); }, [sel, all]);
 
@@ -247,33 +289,114 @@ export function ClipBuilder(p: Props) {
   const pct = (s: number) => `${(s / scale) * 100}%`;
   const assetLabel = (id?: string | null) => assets.find(a => a.id === id)?.label ?? '';
 
+  const [tab, setTab] = useState<'template' | 'asset'>('asset');
+  const sharedL = cur ? sharedLabels(cur.b.sceneId) : [];
+
   return (
-    <div className="cb">
-      <div className="cb-main">
-        {/* inputs of the selected block */}
-        <div className="cb-params">
-          {!cur && (
-            <div className="cb-browser">
-              <div className="cb-params-h"><b>Template</b><span className="hint" style={{ margin: 0 }}>bấm để thêm vào timeline, hoặc kéo vào đúng chỗ · bấm một block để sửa</span></div>
-              {KINDS.map(([k, label]) => {
-                const list = ofFrame(k);
-                return list.length ? (
-                  <div key={k} className="cb-tgroup">
-                    <div className="cb-pick-h">{label}</div>
-                    <div className="cb-tgrid">{list.map(sc => <TemplateCard key={sc.id} scene={sc} kind={k} onAdd={() => p.onAdd(k, sc.id)} />)}</div>
-                  </div>
-                ) : null;
-              })}
+    <div className="studio">
+      {/* top bar: brand · frame of the clip · export */}
+      <header className="st-bar">
+        <img src="/logo.png" alt="" />
+        <h1>MoMo Studio<span>Dựng clip hướng dẫn</span></h1>
+        <div className="seg cb-frame" title="Khung của clip">
+          {(Object.keys(FRAMES) as FrameId[]).map(f => <button key={f} className={f === p.frame ? 'on' : ''} onClick={() => p.onFrame(f)}>{FRAMES[f].label}</button>)}
+        </div>
+        <div className="cb-exp">
+          {exporting != null
+            ? <>
+                <div className="prog"><i style={{ width: `${Math.round(exporting * 100)}%` }} /></div>
+                <span className="hint">{Math.round(exporting * 100)}%</span>
+                <button className="btn sec sm" onClick={() => stop.current?.abort()}>Dừng</button>
+              </>
+            : <button className="btn pri sm" disabled={!canExportVideo() || !segs.length} onClick={exportVideo}
+                title={canExportVideo() ? 'MP4 H.264 30fps + audio, dựng từng khung — giữ tab mở' : 'Cần Chrome / Edge (WebCodecs)'}>🎬 Xuất video</button>}
+        </div>
+      </header>
+
+      {/* resources: templates · assets */}
+      <aside className="st-panel st-res">
+        <div className="st-tabs">
+          <button className={tab === 'template' ? 'on' : ''} onClick={() => setTab('template')}>Template</button>
+          <button className={tab === 'asset' ? 'on' : ''} onClick={() => setTab('asset')}>Asset{p.assetCount ? <em>{p.assetCount}</em> : null}</button>
+        </div>
+        {tab === 'template' && (
+          <div className="st-panel-b cb-browser">
+            <div className="hint" style={{ margin: 0 }}>Bấm để xem trước · kéo vào timeline (hoặc bấm đúp) để thêm · chỉ hiện template của khung {F.label}</div>
+            {KINDS.map(([k, label]) => {
+              const list = ofFrame(k);
+              return list.length ? (
+                <div key={k} className="cb-tgroup">
+                  <div className="cb-pick-h">{label}</div>
+                  <div className="cb-tnames">{list.map(sc => (
+                    <button key={sc.id} className={tplScene?.id === sc.id ? 'on' : ''} draggable title={sc.description?.split('. ')[0]}
+                      onClick={() => setTpl({ kind: k, id: sc.id })}
+                      onDoubleClick={() => p.onAdd(k, sc.id)}
+                      onDragStart={e => { e.dataTransfer.setData(TEMPLATE_MIME, `${k}|${sc.id}`); e.dataTransfer.effectAllowed = 'copy'; }}>{sc.title}</button>
+                  ))}</div>
+                </div>
+              ) : null;
+            })}
+          </div>
+        )}
+        {tab === 'template' && tplScene && tpl &&
+          <TemplateBox key={tplScene.id} scene={tplScene} kind={tpl.kind} wide={wide} onAdd={() => p.onAdd(tpl.kind, tplScene.id)} onClose={() => setTpl(null)} />}
+        {tab === 'asset' && <div className="st-panel-b">{p.assetPanel}</div>}
+      </aside>
+
+      {/* preview: the whole clip, as exported */}
+      <main className="st-panel st-pv">
+        <div className="st-pv-stage">
+          {!segs.length && <div className={'cb-fit' + (p.frame === 'doc' ? ' doc' : '')}><div className="cb-empty" style={{ aspectRatio: `${F.w} / ${F.h}` }}>Clip trống · {F.label}<br /><span className="hint">Kéo template hoặc asset vào timeline</span></div></div>}
+          {segs.length > 0 && (
+            <div className={'cb-fit' + (p.frame === 'doc' ? ' doc' : '')}>
+              <Fit w={F.w} h={F.h}>
+                {segs.map((g, i) => {
+                  const show = still ? g.b.key === curSeg!.b.key : i === at;
+                  const lt = still ? posterOf(g.scene, g.values) : i === at ? Math.min(g.dur, t - g.start) : 0;
+                  return <SegStage key={g.b.key + '|' + g.b.sceneId} scene={g.scene} values={g.values} t={show ? lt : 0} active={show} />;
+                })}
+              </Fit>
             </div>
           )}
-          {cur && (
-            <>
-              <div className="cb-params-h">
-                <button className="lnk" onClick={() => setSel(null)} title="Về thư viện template">← Template</button>
-                <b>{cur.b.label}</b>
+        </div>
+        {cur && !curSeg && <div className="notice">Template của block này là khung {cur.scene.width}×{cur.scene.height}, không hợp khung {F.label} — block bị bỏ qua khi phát và xuất. Đổi template ở Inspector.</div>}
+        {err && <div className="notice">{err}</div>}
+        {!canExportVideo() && <div className="hint">Trình duyệt này chưa xuất được video (cần WebCodecs) — dùng Chrome hoặc Edge bản mới.</div>}
+        <div className="cb-ctl">
+          <button className="play" onClick={() => { if (!playing && t >= total - 1e-3) setT(0); setPlaying(!playing); }} title="Phát / dừng cả clip">
+            {playing ? <svg viewBox="0 0 24 24" fill="#fff"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
+              : <svg viewBox="0 0 24 24" fill="#fff"><path d="M7 4.5v15l13-7.5z" /></svg>}
+          </button>
+          <div className="cb-now">
+            <b>{(still ? curSeg?.b.label : segs[at]?.b.label) ?? '—'}</b>
+            <span>{fmt(t)} / {fmt(total)}</span>
+          </div>
+        </div>
+      </main>
+
+      {/* inspector: inputs of the selected block */}
+      <aside className="st-panel st-insp">
+        {!cur && (
+          <div className="st-panel-b st-insp-empty">
+            <b>Inspector</b>
+            <span className="hint">Bấm một block trên timeline để đổi template, chọn asset và sửa input.</span>
+            {all.length > 0 && <span className="hint">{all.length} block · {fmt(total)} · {F.label}</span>}
+          </div>
+        )}
+        {cur && (
+          <>
+            <div className="st-panel-h">
+              <b>{cur.b.label}</b>
+              <span className="cb-acts">
+                <button className="lnk" onClick={() => p.onRemove(cur.b.key)}>Bỏ block</button>
+                <button className="lnk" onClick={() => setSel(null)} title="Bỏ chọn block">✕</button>
+              </span>
+            </div>
+            <div className="st-panel-b">
+              <label className="cb-asset">
+                <span>Template</span>
                 <TemplateSelect kind={cur.b.kind} value={cur.b.sceneId} size={F} onChange={id => p.onTemplate(cur.b.key, id)} />
-                <span className="cb-acts"><button className="lnk" onClick={() => p.onRemove(cur.b.key)}>Bỏ block</button></span>
-              </div>
+              </label>
               {(cur.b.kind === 'step' || cur.b.kind === 'clip') && (
                 <label className="cb-asset">
                   <span>Asset</span>
@@ -284,63 +407,21 @@ export function ClipBuilder(p: Props) {
                       return list.length ? <optgroup key={k} label={k === 'clip' ? 'Đoạn clip' : 'Hình ảnh'}>{list.map(a => <option key={a.id} value={a.id}>{a.label}</option>)}</optgroup> : null;
                     })}
                   </select>
-                  {!assets.some(a => a.kind !== 'audio') && <span className="hint" style={{ margin: 0 }}>Thả video quay màn hình / hình ở mục Asset</span>}
                 </label>
               )}
-              <div className="hint" style={{ margin: '0 0 8px' }}>
+              <div className="hint" style={{ margin: '4px 0 8px' }}>
                 {cur.scene.description?.split('. ')[0]} · {cur.dur.toFixed(1)}s
                 {(() => { const n = editedFields(cur.b.sceneId, cur.b.auto, edits[cur.b.key] ?? {}).size; return n ? ` · ${n} input đã sửa` : ''; })()}
               </div>
-              <TemplateInputs sceneId={cur.b.sceneId} auto={cur.b.auto} edits={edits[cur.b.key] ?? {}} onChange={e => p.onEdits(cur.b.key, e)} />
-            </>
-          )}
-        </div>
-
-        {/* the whole clip */}
-        <div className="cb-view">
-          {!segs.length && <div className={'cb-fit' + (p.frame === 'doc' ? ' doc' : '')}><div className="cb-empty" style={{ aspectRatio: `${F.w} / ${F.h}` }}>Clip trống · {F.label}</div></div>}
-          {cur && !curSeg && <div className="notice">Template của block này là khung {cur.scene.width}×{cur.scene.height}, không hợp khung {F.label} — block bị bỏ qua khi phát và xuất. Đổi template ở trên.</div>}
-          {segs.length > 0 && (
-            <div className={'cb-fit' + (p.frame === 'doc' ? ' doc' : '')}>
-            <Fit w={F.w} h={F.h}>
-              {segs.map((g, i) => {
-                const show = still ? g.b.key === curSeg!.b.key : i === at;
-                const lt = still ? posterOf(g.scene, g.values) : i === at ? Math.min(g.dur, t - g.start) : 0;
-                return <SegStage key={g.b.key} scene={g.scene} values={g.values} t={show ? lt : 0} active={show} />;
-              })}
-            </Fit>
+              {sharedL.length > 0 && <div className="hint" style={{ margin: '0 0 8px' }}>{sharedL.join(', ')}: dùng chung cả clip — đổi ở đây thì mọi block đổi theo.</div>}
+              <TemplateInputs sceneId={cur.b.sceneId} auto={cur.b.auto} edits={{ ...edits[cur.b.key], ...sharedOf(cur.b.sceneId, wide) }} onChange={e => setInputs(cur.b, e)} />
             </div>
-          )}
-          <div className="cb-ctl">
-            <button className="play" onClick={() => { if (!playing && t >= total - 1e-3) setT(0); setPlaying(!playing); }} title="Phát / dừng cả clip">
-              {playing ? <svg viewBox="0 0 24 24" fill="#fff"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
-                : <svg viewBox="0 0 24 24" fill="#fff"><path d="M7 4.5v15l13-7.5z" /></svg>}
-            </button>
-            <div className="seg cb-frame" title="Khung của clip">
-              {(Object.keys(FRAMES) as FrameId[]).map(f => <button key={f} className={f === p.frame ? 'on' : ''} onClick={() => p.onFrame(f)}>{FRAMES[f].label}</button>)}
-            </div>
-            <div className="cb-now">
-              <b>{still ? curSeg?.b.label : segs[at]?.b.label}</b>
-              <span>{fmt(t)} / {fmt(total)}</span>
-            </div>
-            <div className="cb-exp">
-              {exporting != null
-                ? <>
-                    <div className="prog"><i style={{ width: `${Math.round(exporting * 100)}%` }} /></div>
-                    <span className="hint">{Math.round(exporting * 100)}%</span>
-                    <button className="btn sec sm" onClick={() => stop.current?.abort()}>Dừng</button>
-                  </>
-                : <button className="btn pri" disabled={!canExportVideo() || !segs.length} onClick={exportVideo}
-                    title={canExportVideo() ? 'MP4 H.264 30fps + audio, dựng từng khung — giữ tab mở' : 'Cần Chrome / Edge (WebCodecs)'}>🎬 Xuất video</button>}
-            </div>
-          </div>
-          {err && <div className="notice">{err}</div>}
-          {!canExportVideo() && <div className="hint">Trình duyệt này chưa xuất được video (cần WebCodecs) — dùng Chrome hoặc Edge bản mới.</div>}
-        </div>
-      </div>
+          </>
+        )}
+      </aside>
 
       {/* timeline */}
-      <div className="cb-tl">
+      <div className="st-panel cb-tl">
         <div className="cb-lanes">
           <span />
           <span className="cb-lane-l">Video</span>

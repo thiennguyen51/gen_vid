@@ -5,7 +5,7 @@ import { useMemo } from 'react';
 import type { Unit } from '../types';
 import { CanvasStage, Fit, useClock, useSceneResources } from '../scenes/_kit/stage';
 import { scenesOfKind, sceneById } from '../scenes/_kit/registry';
-import { defaultValues, durationOf, formatBox, posterOf, type SceneKind, type Values } from '../scenes/_kit/types';
+import { accepts, defaultValues, durationOf, formatBox, posterOf, type SceneKind, type Values } from '../scenes/_kit/types';
 import { subsToJSON } from '../scenes/_momo/video.layout';
 import '../scenes/_kit/scenes.css';
 
@@ -37,7 +37,7 @@ export function TemplatePreview({ sceneId, inputs, caption }: { sceneId: string;
   const key = Object.entries(inputs).map(([k, v]) => `${k}=${v.length > 80 ? v.length + v.slice(-40) : v}`).join('|');
   const values = useMemo(() => {
     const v = defaultValues(scene.config);
-    for (const k of Object.keys(v)) if (k in inputs) v[k] = inputs[k];
+    for (const k of Object.keys(v)) if (k in inputs && accepts(scene.config![k], inputs[k])) v[k] = inputs[k];
     return v;
   }, [scene, key]);   // `key` stands for `inputs`: cheap to compare even with long data URLs
   const res = useSceneResources(scene, values);

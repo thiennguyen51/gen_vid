@@ -10,19 +10,20 @@ function useHash() {
   return h;
 }
 
-/* #/            → asset (tách video, hình, audio) + dựng clip
-   #/scenes      → danh sách scene
-   #/scenes/<id> → so bản React / canvas của 1 scene */
+/* #/            → studio: một màn hình dựng clip (resources · preview · inspector · timeline)
+   #/scenes      → (debug) danh sách scene
+   #/scenes/<id> → (debug) so bản React / canvas của 1 scene */
 export default function Root() {
   const m = useHash().match(/^#\/scenes(?:\/([\w-]+))?/);
   const scene = m?.[1] ? sceneById(m[1]) : undefined;
+  if (!m) return <App />;
   return (
     <>
       <nav className="topnav">
-        <a href="#/" className={!m ? 'on' : ''}>Studio</a>
-        <a href="#/scenes" className={m ? 'on' : ''}>Scenes</a>
+        <a href="#/">← Studio</a>
+        <a href="#/scenes" className="on">Scenes · debug</a>
       </nav>
-      {!m ? <App /> : scene ? <SceneViewer key={scene.id} scene={scene} /> : m[1] ? <div className="sc-page notice">Không có scene "{m[1]}".</div> : <SceneGallery />}
+      {scene ? <SceneViewer key={scene.id} scene={scene} /> : m[1] ? <div className="sc-page notice">Không có scene "{m[1]}".</div> : <SceneGallery />}
     </>
   );
 }

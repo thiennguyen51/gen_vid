@@ -71,3 +71,8 @@
 .tplin .sc-field.wide{grid-column:1 / -1}
 .tplin .sc-imgs{flex-direction:row;flex-wrap:wrap}
 .tplin .sc-imgs-it{width:240px}
+.sc-choice{display:flex;flex-wrap:wrap;gap:6px}
+.sc-choice button{display:flex;align-items:center;gap:6px;padding:5px 10px 5px 6px;border:1px solid var(--line);border-radius:9px;background:#fff;cursor:pointer;font:inherit}
+.sc-choice button.on{border-color:#F95396;box-shadow:0 0 0 1px #F95396}
+.sc-choice i{width:18px;height:18px;border-radius:5px;border:1px solid rgba(0,0,0,.12)}
+.sc-choice i+i{margin-left:-10px}

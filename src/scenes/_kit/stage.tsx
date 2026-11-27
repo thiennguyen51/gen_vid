@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { defaultValues, imageKey, parseImages, type SceneDef, type SceneImages, type SceneVideos, type Values } from './types';
+import { accepts, defaultValues, imageKey, parseImages, type SceneDef, type SceneImages, type SceneVideos, type Values } from './types';
 import { easeVars } from './anim';
 
 /** Renders a w×h frame scaled to the available width.
@@ -158,7 +158,7 @@ export function useSceneValues(scene: SceneDef & { id: string }) {
     const v = defaultValues(cfg);
     try {
       const saved = JSON.parse(localStorage.getItem(key) || '{}');
-      for (const [k, f] of Object.entries(cfg)) if (keep(f.type) && typeof saved[k] === 'string') v[k] = saved[k];
+      for (const [k, f] of Object.entries(cfg)) if (keep(f.type) && typeof saved[k] === 'string' && accepts(f, saved[k])) v[k] = saved[k];
     } catch { /* no storage */ }
     return v;
   });

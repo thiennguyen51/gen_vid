@@ -10,6 +10,9 @@ export type SceneVideos = Record<string, HTMLVideoElement>;
 export type TextField = { type: 'text'; label: string; default: string; multiline?: boolean };
 export type ImageField = { type: 'image'; label: string; default?: string };     // url ('' / missing = no image)
 export type ColorField = { type: 'color'; label: string; default: string };      // #rrggbb
+/** one of a fixed set (e.g. a colour set of the brand): value = the option's `value`; `swatch` = colours shown on its button */
+export type ChoiceOption = { value: string; label: string; swatch?: string[] };
+export type ChoiceField = { type: 'choice'; label: string; default: string; options: ChoiceOption[] };
 /** a region of the picture in another (image) field: "x,y,w,h" as fractions of that picture, '' = none */
 export type BoxField = { type: 'box'; label: string; image: string; default: string };
 export type VideoField = { type: 'video'; label: string; default?: string };     // url ('' = none)
@@ -18,7 +21,9 @@ export type DataField = { type: 'data'; label: string; default: string };
 /** a list of pictures, each with optional regions on it (e.g. screenshots + highlight / popup): JSON `ImageItem[]` */
 export type ImagesField = { type: 'images'; label: string; boxes: Record<string, string>; default: string };
 export type ImageItem = { src: string } & Record<string, string>;     // region values are "x,y,w,h" ('' = none)
-export type Field = TextField | ImageField | ColorField | BoxField | VideoField | DataField | ImagesField;
+/** shared: one value for the whole clip (Dựng clip) — brand inputs like the logo or the colour set: changed on one block,
+    every block follows; a new block takes the clip's value */
+export type Field = (TextField | ImageField | ColorField | ChoiceField | BoxField | VideoField | DataField | ImagesField) & { shared?: boolean };
 export type SceneConfig = Record<string, Field>;
 
 /** Every field's current value is a string: the text, the image url, the #rrggbb colour. */
@@ -28,6 +33,10 @@ export type ValuesOf<C extends SceneConfig> = { [K in keyof C]: string };
 export const text = (label: string, value: string, multiline = false): TextField => ({ type: 'text', label, default: value, multiline });
 export const image = (label: string, url?: string): ImageField => ({ type: 'image', label, default: url });
 export const color = (label: string, value: string): ColorField => ({ type: 'color', label, default: value });
+export const choice = (label: string, value: string, options: ChoiceOption[]): ChoiceField => ({ type: 'choice', label, default: value, options });
+export const clipWide = <F extends Field>(f: F): F => ({ ...f, shared: true });
+/** a value the field accepts (a choice only takes one of its options) */
+export const accepts = (f: Field, v: string) => f.type !== 'choice' || f.options.some(o => o.value === v);
 export const box = (label: string, image: string, value: Box | null = null): BoxField => ({ type: 'box', label, image, default: formatBox(value) });
 export const video = (label: string, url?: string): VideoField => ({ type: 'video', label, default: url });
 export const data = (label: string, value: unknown): DataField => ({ type: 'data', label, default: JSON.stringify(value) });

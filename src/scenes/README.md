@@ -21,7 +21,8 @@ src/scenes/
   _banner/              banner motion MoMo, mỗi clip trong new_templates/ một template: banner-ngang, -vuong (Banner08), -doc (Banner11),
                         -finhub (gõ chữ), -a30 (minh hoạ, không card). layout.ts: số đo từng khung, màu chủ đề, card góc khuyết, chữ có
                         chip "…", barcode · motion.ts: motion riêng từng clip (ảnh vào, kiểu hiện chữ lines / type / words, chip mở →
-                        nảy 3D ×2 → vệt sáng) · Banner.tsx + banner.canvas.ts dùng chung · config.ts
+                        nảy 3D ×2 → vệt sáng) · Banner.tsx + banner.canvas.ts dùng chung (nền sóng `Waves` / `drawBackdrop`, vạch `Bands` /
+                        `drawBands` — end-doc dùng lại) · config.ts (`logoField`, `themeField`: ô dùng chung cả clip)
   <id>/                 1 scene
     index.ts            khai báo: kích thước, thời lượng, font, asset, config, Dom, draw
     config.ts           ô nhập cho người dùng: text / image / color (cả hai bản đọc chung)
@@ -40,7 +41,7 @@ Khai báo `kind` trong `index.ts` để scene xuất hiện trong ô chọn temp
 |---|---|---|
 | `'cover'` | Bìa mở đầu | `chip` = '', `title` = "Tiêu đề tạm", `sub` = '' |
 | `'step'` | Cả bước (1 clip / bước) | `label` = "Bước N", `headline` = "Tiêu đề tạm", `headline2` = '', `video` (url), `subs` (data: các màn của bước — `a, b, end, tp, post, pend, hl, pop`), `screens` (images: ảnh từng màn + `hl`, `pop`) |
-| `'end'` | Kết clip | (không có) |
+| `'end'` | Kết clip | (không có) — `end-doc` có `logo` + `theme` dùng chung cả clip, tự theo banner của clip |
 
 Template step chọn nội dung điện thoại theo thứ tự: **đoạn clip** (`video` + `subs` có màn) → **mảng hình** (`screens`) → không có gì thì **ẩn điện thoại** (chỉ còn chữ).
 Cuối mỗi bước có 0.75s rời đi (`STEP_OUT`, `phoneOut`, `patternBack` trong `_momo/step.layout.ts`): chữ rời đi, điện thoại hạ xuống sau card, camera + hoạ tiết nền về vị trí nghỉ → khung cuối trùng khung đầu, ghép các bước nối tiếp không bị giật.
@@ -55,6 +56,7 @@ export const config = defineConfig({
   chip: text('Chữ highlight', 'Bật ưu tiên'),          // text(nhãn, mặc định, nhiều dòng?)
   visual: image('Main visual'),                        // image(nhãn, url mặc định?) — '' = không có ảnh
   chipColor: color('Màu chip', '#F95396'),             // color(nhãn, '#rrggbb')
+  theme: choice('Bộ màu', 'xanh', [{ value: 'xanh', label: 'Xanh', swatch: ['#1860B8', '#EAF4FB'] }]), // chỉ chọn trong danh sách
   hl: box('Vùng highlight', 'visual'),                 // box(nhãn, trường ảnh đi kèm, Box mặc định?) — vùng trên ảnh đó
 });
 export type Values = ValuesOf<typeof config>;
@@ -64,6 +66,7 @@ export type Values = ValuesOf<typeof config>;
 - `video(nhãn, url?)`: tải video; canvas nhận `<video>` riêng của nó qua tham số thứ 5 của `draw` (`videos.<tên>`), tự vẽ lại khi video tua xong.
 - `data(nhãn, giá trị)`: dữ liệu do code truyền vào (JSON), chỉ hiển thị, không sửa.
 - `images(nhãn, { vùng: nhãn }, mặc định)`: mảng ảnh, mỗi ảnh có các vùng riêng (vd. `{ hl: 'Highlight', pop: 'Popup' }`). Giá trị là JSON `[{ src, hl: "x,y,w,h", pop: '' }]`, đọc bằng `parseImages(v.screens)`; canvas lấy ảnh thứ i ở `images[imageKey('screens', i)]`. Ô nhập: thêm nhiều ảnh, đổi, sắp xếp, bỏ, khoanh vùng từng ảnh.
+- `clipWide(field)`: ô **dùng chung cả clip** (logo, bộ màu…) — ở Dựng clip đổi ở một block thì mọi block có ô đó đổi theo; block thêm mới nhận giá trị đang dùng (chưa ai chọn → giá trị của block đầu tiên có ô đó). MCP `render_video` / `build_clip` cũng vậy: đoạn đầu tiên truyền giá trị thì áp cho cả clip.
 - `box`: giá trị là chuỗi `"x,y,w,h"` (tỉ lệ 0–1 của ảnh đi kèm, `''` = không có); đọc bằng `parseBox(v.hl)`. Ô nhập mở khung chọn vùng (kéo để khoanh, phóng to được).
 - Trang xem tự sinh ô nhập bên phải. Chữ và màu được nhớ trong trình duyệt; ảnh tải lên thì không (là file trên máy).
 - Ảnh cố định (logo momo, hoạ tiết template…) **không** đưa vào config: khai báo `assets` trong `index.ts`, bản React dùng `assets.logo`, canvas dùng `images.logo`.

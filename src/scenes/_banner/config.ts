@@ -1,14 +1,20 @@
-import { color, defineConfig, image, text, type ValuesOf } from '../_kit/types';
+import { choice, clipWide, defineConfig, image, text, type ValuesOf } from '../_kit/types';
+import { THEMES, type ThemeId } from './layout';
 
 /* Banner inputs (the 3 frames share them, each with its own sample defaults).
    Headline / subline: one line per row, one "…" per row becomes a chip in the theme colour.
+   Colours: one set of THEMES (chip + background go together). Logo + colour set are the same on every block of a clip.
    Sizes shrink so the longest row fits the text column. */
-export const bannerConfig = (d: { headline: string; sub: string; visual: string; logo?: string; theme: string; bg: string }) => defineConfig({
+/** logo / service badge and colour set: one value for the whole clip (the end of a portrait clip takes them too) */
+export const logoField = (url = '/momo/logo.png') => clipWide(image('Logo / huy hiệu dịch vụ', url));
+export const themeField = (id: ThemeId) =>
+  clipWide(choice('Bộ màu (chip + nền)', id, Object.entries(THEMES).map(([value, t]) => ({ value, label: t.label, swatch: [t.chip, t.bg] }))));
+
+export const bannerConfig = (d: { headline: string; sub: string; visual: string; logo?: string; theme: ThemeId }) => defineConfig({
   headline: text('Headline (mỗi dòng 1 hàng, chip trong "…")', d.headline, true),
   sub: text('Subline (mỗi dòng 1 hàng, chip trong "…")', d.sub, true),
   visual: image('Main visual (cắt theo khung card)', d.visual),
-  logo: image('Logo / huy hiệu dịch vụ', d.logo ?? '/momo/logo.png'),
-  theme: color('Màu chủ đề (chip)', d.theme),
-  bg: color('Màu nền', d.bg),
+  logo: logoField(d.logo),
+  theme: themeField(d.theme),
 });
 export type BannerValues = ValuesOf<ReturnType<typeof bannerConfig>>;

@@ -68,13 +68,17 @@ export const INK = '#000000', FLASH = '#F391BA', BAND_SOLID = '#FF9DBE';
 /** theme: chip colour (+ darker stripes: less dark on a light colour — yellow chip of FinHub), background, waves a shade
     of the background toward the theme */
 const lum = (c: string) => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255).reduce((s, v, i) => s + v * [.299, .587, .114][i], 0);
-export const themeOf = (chip: string, bg: string) =>
-  ({ chip, stripe: mix(chip, '#000000', Math.max(.1, Math.min(.4, .6 - .65 * lum(chip)))), bg, wave: mix(bg, chip, .1) });
 export const THEMES = {
-  xanh: { chip: '#1860B8', bg: '#EAF4FB' },
-  la: { chip: '#58A020', bg: '#F3F9D9' },
-  vang: { chip: '#F9C019', bg: '#FFF9D9' },
-  hong: { chip: '#FB5396', bg: '#FFEEF4' },
+  xanh: { label: 'Xanh', chip: '#1860B8', bg: '#EAF4FB' },
+  la: { label: 'Lá', chip: '#58A020', bg: '#F3F9D9' },
+  vang: { label: 'Vàng', chip: '#F9C019', bg: '#FFF9D9' },
+  hong: { label: 'Hồng', chip: '#FB5396', bg: '#FFEEF4' },
+};
+export type ThemeId = keyof typeof THEMES;
+/** colour set by id (chip + background go together — not editable one by one) */
+export const themeOf = (id: string) => {
+  const { chip, bg } = THEMES[id as ThemeId] ?? THEMES.xanh;
+  return { chip, stripe: mix(chip, '#000000', Math.max(.1, Math.min(.4, .6 - .65 * lum(chip)))), bg, wave: mix(bg, chip, .1) };
 };
 
 /* ---------- card: rounded polygon (concave and convex corners), as SVG path data ---------- */

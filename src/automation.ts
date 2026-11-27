@@ -5,9 +5,9 @@
    Results too big for one call (MP4, screenshots) are kept in `results` and pulled in base64 chunks. */
 import { SCENES, sceneById } from './scenes/_kit/registry';
 import { loadSceneResources } from './scenes/_kit/stage';
-import { defaultValues, durationOf, parseImages, posterOf, type SceneKind, type Values } from './scenes/_kit/types';
+import { accepts, defaultValues, durationOf, parseImages, posterOf, type SceneKind, type Values } from './scenes/_kit/types';
 import { clipDuration, canExportVideo, exportClip, FPS, type AudioItem, type ClipSegment } from './lib/exportVideo';
-import { FRAMES, fitsFrame, type FrameId } from './components/ClipBuilder';
+import { FRAMES, clipWideValues, fitsFrame, sharedOf, type FrameId } from './components/ClipBuilder';
 import { detectScenes, wholeVideoUnit } from './lib/detectScenes';
 import { refineTaps } from './lib/refineTaps';
 import { groupUnits, SPLIT_LEVELS, type SplitLevel } from './lib/groupUnits';
@@ -44,6 +44,7 @@ async function valuesOf(id: string, inputs: Values = {}) {
   const s = sceneOf(id), cfg = s.config ?? {}, v = defaultValues(cfg), unknown: string[] = [];
   for (const [k, val] of Object.entries(inputs)) {
     if (!(k in cfg)) { unknown.push(k); continue; }
+    if (!accepts(cfg[k], String(val))) { const f = cfg[k]; throw new Error(`"${k}" chỉ nhận: ${f.type === 'choice' ? f.options.map(o => o.value).join(', ') : ''}`); }
     v[k] = String(val);
   }
   for (const [k, f] of Object.entries(cfg)) {
@@ -73,6 +74,7 @@ function describeTemplate(id: string) {
       name, type: f.type, label: f.label,
       default: (f.default ?? '').length > DATA_MAX ? (f.default ?? '').slice(0, DATA_MAX) + '…' : (f.default ?? ''),
       ...(f.type === 'text' ? { multiline: !!f.multiline } : {}),
+      ...(f.type === 'choice' ? { options: f.options.map(o => ({ value: o.value, label: o.label })) } : {}),
       ...(f.type === 'box' ? { image: f.image } : {}),
       ...(f.type === 'images' ? { boxes: f.boxes } : {}),
     })),
@@ -140,8 +142,10 @@ async function audioTrack(items: AudioIn[] = []): Promise<(AudioItem & { dur: nu
 type Segment = { template: string; inputs?: Values };
 async function segmentsOf(segs: Segment[]): Promise<{ segs: ClipSegment[]; unknown: string[] }> {
   const out: ClipSegment[] = [], unknown: string[] = [];
+  // clip-wide fields (logo, colour set…): the first segment that sets one sets it for all
+  const wide = clipWideValues(segs.map(g => ({ sceneId: g.template, inputs: g.inputs ?? {} })));
   for (const [i, g] of segs.entries()) {
-    const r = await valuesOf(g.template, g.inputs);
+    const r = await valuesOf(g.template, { ...g.inputs, ...sharedOf(g.template, wide) });
     out.push({ sceneId: g.template, inputs: r.values });
     unknown.push(...r.unknown.map(k => `đoạn ${i + 1} (${g.template}): ${k}`));
   }

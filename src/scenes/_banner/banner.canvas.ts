@@ -6,11 +6,10 @@ import { chipStripes, sideHull, sideStripes } from '../_momo/motion';
 import { stripes } from '../_momo/cover.canvas';
 import { BAND_SOLID, BAND_TEX, SPECS, bandCells, bannerLines, roundPoly, themeOf, waveFade, wavesD, type Chip, type Fmt } from './layout';
 import { CARET, CARET_GHOST, bandSolid, bandTick, cardPts, chipMotion, chipT0, glintPts, textFrame, visualIn } from './motion';
-import { logoRect } from './Banner';
+import { logoRect, type Theme } from './Banner';
 import type { BannerValues } from './config';
 
 type Ctx = CanvasRenderingContext2D;
-type Theme = ReturnType<typeof themeOf>;
 const paths = new Map<string, Path2D>();
 const path = (d: string) => { let p = paths.get(d); if (!p) { p = new Path2D(d); if (paths.size > 200) paths.clear(); paths.set(d, p); } return p; };
 const polyPath = (ctx: Ctx, P: [number, number][], ox = 0, oy = 0) => { ctx.beginPath(); P.forEach(([x, y], i) => i ? ctx.lineTo(ox + x, oy + y) : ctx.moveTo(ox + x, oy + y)); ctx.closePath(); };
@@ -53,12 +52,27 @@ function drawChip(ctx: Ctx, c: Chip, base: number, size: number, t: number, t0: 
   ctx.restore();
 }
 
-export function drawBanner(fmt: Fmt, ctx: Ctx, t: number, img: SceneImages, v: BannerValues) {
-  const S = SPECS[fmt], th = themeOf(v.theme, v.bg), cb = S.card.box;
+/** background colour + waves (Waves of Banner.tsx) */
+export function drawBackdrop(fmt: Fmt, ctx: Ctx, th: Theme) {
+  const S = SPECS[fmt];
   ctx.fillStyle = th.bg; ctx.fillRect(0, 0, S.W, S.H);
   const wf = waveFade(S.W, S.H), gr = ctx.createLinearGradient(wf.x0, wf.y0, wf.x1, wf.y1);
   gr.addColorStop(0, th.wave.replace('rgb(', 'rgba(').replace(')', ',0)')); gr.addColorStop(1, th.wave);
   ctx.fillStyle = gr; ctx.fill(path(wavesD(S.W, S.H)));
+}
+/** Bands of Banner.tsx — needs `img.bands` */
+export function drawBands(fmt: Fmt, ctx: Ctx, t: number, img: SceneImages) {
+  const S = SPECS[fmt], bc = bandCells(fmt), tick = bandTick(t);
+  bc.groups.forEach((g, gi) => { for (let i = 0; i < g.rows * 2; i++) {
+    const x = S.bands.x + (i & 1) * bc.cw, y = g.y + (i >> 1) * bc.ch;
+    if (bandSolid(tick, gi, i)) { ctx.fillStyle = BAND_SOLID; ctx.fillRect(x, y, bc.cw, bc.ch + .5); }
+    else ctx.drawImage(img.bands, BAND_TEX.w, 0, BAND_TEX.w, BAND_TEX.h, x, y, bc.cw, bc.ch + .5);
+  } });
+}
+
+export function drawBanner(fmt: Fmt, ctx: Ctx, t: number, img: SceneImages, v: BannerValues) {
+  const S = SPECS[fmt], th = themeOf(v.theme), cb = S.card.box;
+  drawBackdrop(fmt, ctx, th);
 
   const vi = visualIn(fmt, t), pts = cardPts(fmt, vi);
   ctx.save();
@@ -74,12 +88,7 @@ export function drawBanner(fmt: Fmt, ctx: Ctx, t: number, img: SceneImages, v: B
   const lr = v.logo && img.logo ? logoRect(fmt, { w: img.logo.naturalWidth, h: img.logo.naturalHeight }) : null;
   if (lr) ctx.drawImage(img.logo, lr.x, lr.y, lr.w, lr.h);
 
-  const bc = bandCells(fmt), tick = bandTick(t);
-  bc.groups.forEach((g, gi) => { for (let i = 0; i < g.rows * 2; i++) {
-    const x = S.bands.x + (i & 1) * bc.cw, y = g.y + (i >> 1) * bc.ch;
-    if (bandSolid(tick, gi, i)) { ctx.fillStyle = BAND_SOLID; ctx.fillRect(x, y, bc.cw, bc.ch + .5); }
-    else ctx.drawImage(img.bands, BAND_TEX.w, 0, BAND_TEX.w, BAND_TEX.h, x, y, bc.cw, bc.ch + .5);
-  } });
+  drawBands(fmt, ctx, t, img);
 
   const L = S.logo, lines = bannerLines(fmt, v.headline, v.sub, lr ? lr.y + lr.h : L.y + L.h);
   const tf = textFrame(fmt, lines, t), t0 = chipT0(fmt, lines);

@@ -71,6 +71,8 @@ export default function App() {
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
   const [over, setOver] = useState(false);
+  /** clip asset opened in the Asset tab (player + screenshots) */
+  const [opened, setOpened] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   // the clip: blocks the user puts together (a step block may take one clip / image asset) + the audio track
   const [specs, setSpecs] = useState<BlockSpec[]>([]);     // starts empty: cover / end / steps are all optional
@@ -83,6 +85,8 @@ export default function App() {
   }
   // template inputs changed by the user, per block key, over the automatic ones
   const [edits, setEdits] = useState<Record<string, Values>>({});
+  // clip-wide inputs (logo, colour set…): one value for every block
+  const [shared, setShared] = useState<Values>({});
 
   const groups = useMemo(() => split ? groupUnits(split.units, split.level).map(dropLeadingAuto) : [], [split?.units, split?.level]);
   const counts = useMemo(() => split ? (Object.keys(SPLIT_LEVELS) as SplitLevel[]).map(k => [k, groupUnits(split.units, k).length] as const) : [], [split?.units]);
@@ -266,42 +270,150 @@ export default function App() {
   const used = new Set<string | null>([...specs.map(b => b.asset), ...track.map(x => x.asset)]);
   const editU = split && editing != null ? split.units[editing] : null;
 
-  return (
-    <div className="page">
-      <header className="brand">
-        <img src="/logo.png" alt="" />
-        <h1>MoMo Studio<span>Tạo Clip Hướng dẫn</span></h1>
-      </header>
-      <p className="sub">Thả video quay màn hình app MoMo (tách thành các đoạn clip theo từng lần bấm + ảnh màn hình), hình ảnh và audio vào Asset, rồi dựng clip từ các block template và track audio.</p>
+  /* ---------- Asset tab (Resources panel of the studio) ---------- */
+  const assetPanel = (
+    <div className="ap">
+      <div
+        className={'drop sm' + (over ? ' over' : '')}
+        onClick={() => fileRef.current?.click()}
+        onDragOver={e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(true); } }}
+        onDragLeave={() => setOver(false)}
+        onDrop={e => { e.preventDefault(); setOver(false); handleFiles(e.dataTransfer.files); }}
+      >
+        <b>Kéo thả file</b> hoặc bấm để chọn
+        <span className="hint">video quay màn hình (→ đoạn clip) · hình · audio</span>
+      </div>
+      <input ref={fileRef} type="file" accept="video/*,image/*,audio/*" multiple hidden onChange={e => { handleFiles(e.target.files); e.target.value = ''; }} />
+      {notice && <div className="notice">{notice}<button className="lnk asset-x" onClick={() => setNotice('')} title="Đóng">✕</button></div>}
 
-      <section className="sec">
-        <h2><span className="num">1</span>Asset</h2>
-        <div
-          className={'drop' + (over ? ' over' : '')}
-          onClick={() => fileRef.current?.click()}
-          onDragOver={e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(true); } }}
-          onDragLeave={() => setOver(false)}
-          onDrop={e => { e.preventDefault(); setOver(false); handleFiles(e.dataTransfer.files); }}
-        >
-          <b>Kéo thả</b> video quay màn hình, hình ảnh, audio<br />
-          <span className="hint">hoặc bấm để chọn (nhiều file) · video .mp4 .mov .webm → tách đoạn clip + ảnh màn hình · hình .png .jpg .webp · audio .mp3 .m4a .wav</span>
+      {split?.phase === 'reading' && (
+        <div className="ap-reading">
+          <b>Đang đọc {split.video.name}…</b>
+          <span className="hint">Tìm chỗ chuyển màn hình và nút đã bấm — mất khoảng bằng độ dài video, giữ tab mở.{queued > 0 && ` Còn ${queued} video chờ.`}</span>
+          <div className="prog"><i style={{ width: (split.progress * 100).toFixed(0) + '%' }} /></div>
         </div>
-        <input ref={fileRef} type="file" accept="video/*,image/*,audio/*" multiple hidden onChange={e => { handleFiles(e.target.files); e.target.value = ''; }} />
-        {notice && <div className="notice">{notice}</div>}
+      )}
+      {split?.phase === 'review' && <div className="hint">Đang chờ chọn cách tách {split.video.name}…</div>}
 
-        {split?.phase === 'reading' && (
-          <div className="asset-box">
-            <b>Đang đọc {split.video.name}…</b>{queued > 0 && <span className="hint"> · còn {queued} video chờ</span>}
-            <div className="hint">Tìm các lần chuyển màn hình và nút đã bấm. Video dài bao nhiêu thì đọc khoảng bấy nhiêu giây — giữ tab này mở.</div>
-            <div className="prog"><i style={{ width: (split.progress * 100).toFixed(0) + '%' }} /></div>
+      {!assets.length && !split && <div className="hint">Chưa có asset nào.</div>}
+
+      {/* clips, per recording */}
+      {sources.map(src => {
+        const cs = clips.filter(c => c.source === src.id), base = slug(src.video.name);
+        if (!cs.length) return null;
+        return (
+          <div className="ap-grp" key={src.id}>
+            <div className="ap-h">
+              <b title={src.video.name}>🎞 {src.video.name}</b>
+              <span className="hint">{src.video.vw}×{src.video.vh} · {fmtT(src.video.dur)} · {cs.length} đoạn</span>
+            </div>
+            <div className="ap-acts">
+              <button className="lnk" onClick={() => cs.forEach(c => addBlock(clipKind, c.id))}>+ Thêm tất cả</button>
+              {src.units.length > 1 && <button className="lnk" onClick={() => reSplit(src)}>Chọn lại cách tách</button>}
+              <button className="lnk" disabled={saving} onClick={() => saveShots(src.video, cs.flatMap((c, i) => c.units.map((u, j) => ({ u, name: shotName(base, i, j) }))))}>{saving ? 'Đang chụp…' : '⬇ Ảnh'}</button>
+              <button className="lnk" onClick={() => saveJSON(src, cs)}>⬇ JSON</button>
+              <button className="lnk" onClick={() => dropSource(src.id)}>Bỏ video</button>
+            </div>
+            {cs.map((c, i) => { const span = clipSpan(c.units), open = opened === c.id; return (
+              <div className={'ap-item' + (open ? ' open' : '')} key={c.id}>
+                <div className="ap-row asset-drag" {...dragAsset('clip', c.id)} onClick={() => setOpened(open ? null : c.id)} onDoubleClick={() => addBlock(clipKind, c.id)}
+                  title="Kéo vào track Video · bấm để xem · bấm đúp để thêm">
+                  <div className="ap-thumbs">{c.units.slice(0, 3).map((u, j) => u.thumbURL ? <img key={j} src={u.thumbURL} alt="" /> : <i key={j} />)}</div>
+                  <div className="ap-txt"><b>Đoạn {c.n}</b><span>{c.units.length} màn · {fmtT(span.a)}–{fmtT(span.b)}</span></div>
+                  {used.has(c.id) && <span className="sc-tag ok">dùng</span>}
+                  <button className="lnk asset-x" onClick={e => { e.stopPropagation(); removeAsset(c.id); }} title="Bỏ đoạn này khỏi asset">✕</button>
+                </div>
+                {open && (
+                  <div className="ap-detail">
+                    <StepClip src={src.video.url} a={span.a} b={span.b} aspect={src.video.vw / src.video.vh} />
+                    <div className="shots">
+                      {c.units.map((u, j) => (
+                        <div className="shot" key={j}>
+                          <ScreenFigure unit={u} caption={`${u.hl ? 'bấm' : 'kết quả'} · ${fmtT(freezeTime(u))}`} />
+                          <button className="lnk" disabled={saving} onClick={() => saveShots(src.video, [{ u, name: shotName(base, i, j) }])}>Tải ảnh</button>
+                        </div>
+                      ))}
+                    </div>
+                    <button className="lnk" onClick={() => addBlock(clipKind, c.id)}>+ Thêm vào timeline</button>
+                  </div>
+                )}
+              </div>
+            ); })}
           </div>
-        )}
+        );
+      })}
 
-        {split?.phase === 'review' && (
-          <div className="asset-box">
-            <b>{split.video.name}: tách thành {groups.length} đoạn?</b>{queued > 0 && <span className="hint"> · còn {queued} video chờ</span>}
-            <div className="hint"><b>Chi tiết</b>: mỗi lần bấm là 1 đoạn. <b>Gọn</b>: 2 lần bấm trên cùng một màn hình (kể cả popup) gộp thành 1 đoạn. Màn hình tự chuyển (loading, thông báo) không thành đoạn riêng. Khung nét đứt là nút tool dò được — bấm "✎ Chỉnh" để sửa, ✕ để bỏ màn hình đó.</div>
-            <div className="seg" style={{ marginTop: 10 }}>
+      {images.length > 0 && (
+        <div className="ap-grp">
+          <div className="ap-h"><b>🖼 Hình ảnh</b><span className="hint">{images.length} hình · màn hình cho block bước</span></div>
+          <div className="ap-imgs">
+            {images.map(im => (
+              <div className="ap-img asset-drag" key={im.id} {...dragAsset('image', im.id)} onDoubleClick={() => addBlock('step', im.id)} title={`${im.name} · ${im.w}×${im.h} — kéo vào track Video, bấm đúp để thêm`}>
+                <img src={im.url} alt="" />
+                <span>{im.name}</span>
+                {used.has(im.id) && <span className="sc-tag ok">dùng</span>}
+                <button className="xbtn" onClick={() => removeAsset(im.id)} title="Bỏ hình">✕</button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {audios.length > 0 && (
+        <div className="ap-grp">
+          <div className="ap-h"><b>♪ Audio</b><span className="hint">{audios.length} file · đặt lên track Audio</span></div>
+          {audios.map(au => (
+            <div className="ap-aud asset-drag" key={au.id} {...dragAsset('audio', au.id)} title="Kéo vào track Audio của timeline">
+              <div className="ap-row">
+                <div className="ap-txt"><b title={au.name}>{au.name}</b><span>{fmtT(au.dur)}</span></div>
+                {used.has(au.id) ? <span className="sc-tag ok">dùng</span> : <button className="lnk" onClick={() => addAudio(au.id)}>+ Track</button>}
+                <button className="lnk asset-x" onClick={() => removeAsset(au.id)} title="Bỏ audio">✕</button>
+              </div>
+              <audio src={au.url} controls preload="metadata" />
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
+  return (
+    <>
+      <ClipBuilder
+        blocks={blocks} edits={edits} fileName={sources[0] ? slug(sources[0].video.name) : 'clip'}
+        assetPanel={assetPanel} assetCount={assets.length}
+        frame={frame} onFrame={changeFrame}
+        onEdits={(key, e) => setEdits(m => ({ ...m, [key]: e }))}
+        shared={shared} onShared={setShared}
+        onTemplate={(key, id) => patch(key, { sceneId: id })}
+        onAdd={(kind, id, index) => addBlock(kind, null, index, id)}
+        onRemove={key => { setSpecs(list => list.filter(b => b.key !== key)); setEdits(m => { const { [key]: _, ...rest } = m; return rest; }); }}
+        onReorder={reorder}
+        assets={assetRefs}
+        onAsset={(key, asset) => patch(key, { asset })}
+        onDropAsset={(asset, index) => addBlock(assets.find(a => a.id === asset)?.kind === 'clip' ? clipKind : 'step', asset, index)}
+        audio={audioClips}
+        audioAssets={audios.map(a => ({ id: a.id, label: `${a.name} · ${fmtT(a.dur)}`, kind: 'audio' as const }))}
+        onAudioAdd={(asset, start) => addAudio(asset, start)}
+        onAudioFiles={async files => {
+          for (const f of [...files]) {
+            if (!isAudio(f)) continue;
+            const a = await loadAudio(f).catch(() => null);
+            if (a) { setAssets(x => [...x, a]); addAudio(a.id); }
+          }
+        }}
+        onAudioMove={(key, start) => setTrack(tr => tr.map(x => x.key === key ? { ...x, start } : x))}
+        onAudioRemove={key => setTrack(tr => tr.filter(x => x.key !== key))}
+      />
+
+      {/* choosing how to cut a recording: a dialog over the studio */}
+      {split?.phase === 'review' && (
+        <div className="modal on">
+          <div className="mbox wide">
+            <h3>{split.video.name}: tách thành {groups.length} đoạn?</h3>
+            {queued > 0 && <span className="hint">Còn {queued} video chờ.</span>}
+            <div className="hint" style={{ margin: 0 }}><b>Chi tiết</b>: mỗi lần bấm là 1 đoạn. <b>Gọn</b>: 2 lần bấm trên cùng một màn hình (kể cả popup) gộp thành 1 đoạn. Màn hình tự chuyển (loading, thông báo) không thành đoạn riêng. Khung nét đứt là nút tool dò được — bấm "✎ Chỉnh" để sửa, ✕ để bỏ màn hình đó.</div>
+            <div className="seg" style={{ alignSelf: 'flex-start' }}>
               {counts.map(([k, n]) => <button key={k} className={k === split.level ? 'on' : ''} onClick={() => setSplit(s => s && { ...s, level: k })}>{SPLIT_LEVELS[k].label} · {n} đoạn</button>)}
             </div>
             <div className="split">
@@ -323,121 +435,8 @@ export default function App() {
               <button className="btn pri" onClick={confirmSplit}>Tách thành {groups.length} đoạn</button>
             </div>
           </div>
-        )}
-
-        {!assets.length && !split && <div className="hint">Chưa có asset nào.</div>}
-        {assets.length > 0 && <div className="hint">Kéo đoạn clip / hình vào track Video, audio vào track Audio của timeline bên dưới — hoặc dùng các nút "+ Thêm".</div>}
-
-        {/* clips, per recording */}
-        {sources.map(src => {
-          const cs = clips.filter(c => c.source === src.id), base = slug(src.video.name);
-          if (!cs.length) return null;
-          return (
-            <div className="asset-box" key={src.id}>
-              <div className="asset-h">
-                <b>🎞 {src.video.name}</b>
-                <span className="hint">{src.video.vw}×{src.video.vh} · {fmtT(src.video.dur)} · {cs.length} đoạn</span>
-                <span className="asset-acts">
-                  <button className="lnk" onClick={() => cs.forEach(c => addBlock(clipKind, c.id))}>+ Thêm tất cả vào clip</button>
-                  {src.units.length > 1 && <button className="lnk" onClick={() => reSplit(src)}>Chọn lại cách tách</button>}
-                  <button className="lnk" disabled={saving} onClick={() => saveShots(src.video, cs.flatMap((c, i) => c.units.map((u, j) => ({ u, name: shotName(base, i, j) }))))}>{saving ? 'Đang chụp…' : '⬇ Tải tất cả ảnh'}</button>
-                  <button className="lnk" onClick={() => saveJSON(src, cs)}>⬇ JSON</button>
-                  <button className="lnk" onClick={() => dropSource(src.id)}>Bỏ video</button>
-                </span>
-              </div>
-              <div className="steps">
-                {cs.map((c, i) => { const span = clipSpan(c.units); return (
-                  <div className="grp asset-drag" key={c.id} {...dragAsset('clip', c.id)} title="Kéo vào track Video của timeline">
-                    <div className="grp-h">
-                      <b>⠿ Đoạn {c.n}</b><span className="hint" style={{ margin: 0 }}>{c.units.length} màn hình · {fmtT(span.a)} – {fmtT(span.b)}</span>
-                      <button className="lnk" onClick={() => addBlock(clipKind, c.id)}>+ Thêm vào clip</button>
-                      {used.has(c.id) && <span className="sc-tag ok">đang dùng</span>}
-                      <button className="lnk asset-x" onClick={() => removeAsset(c.id)} title="Bỏ đoạn này khỏi asset">✕</button>
-                    </div>
-                    <div className="shotrow">
-                      <div className="shots">
-                        {c.units.map((u, j) => (
-                          <div className="shot" key={j}>
-                            <ScreenFigure unit={u} caption={`${u.hl ? 'bấm' : 'kết quả'} · ${fmtT(freezeTime(u))}`} />
-                            <button className="lnk" disabled={saving} onClick={() => saveShots(src.video, [{ u, name: shotName(base, i, j) }])}>Tải ảnh</button>
-                          </div>
-                        ))}
-                      </div>
-                      <StepClip src={src.video.url} a={span.a} b={span.b} aspect={src.video.vw / src.video.vh} />
-                    </div>
-                  </div>
-                ); })}
-              </div>
-            </div>
-          );
-        })}
-
-        {images.length > 0 && (
-          <div className="asset-box">
-            <div className="asset-h"><b>🖼 Hình ảnh</b><span className="hint">{images.length} hình · làm màn hình cho block bước</span></div>
-            <div className="asset-imgs">
-              {images.map(im => (
-                <div className="asset-img asset-drag" key={im.id} {...dragAsset('image', im.id)} title="Kéo vào track Video của timeline">
-                  <img src={im.url} alt="" />
-                  <div className="asset-img-b">
-                    <span title={im.name}>{im.name}</span>
-                    <button className="lnk asset-x" onClick={() => removeAsset(im.id)} title="Bỏ hình">✕</button>
-                  </div>
-                  <div className="asset-img-b">
-                    <span className="hint" style={{ margin: 0 }}>{im.w}×{im.h}</span>
-                    {used.has(im.id) ? <span className="sc-tag ok">đang dùng</span> : <button className="lnk" onClick={() => addBlock('step', im.id)}>+ Thêm vào clip</button>}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {audios.length > 0 && (
-          <div className="asset-box">
-            <div className="asset-h"><b>♪ Audio</b><span className="hint">{audios.length} file · đặt lên track Audio của timeline</span></div>
-            {audios.map(au => (
-              <div className="asset-aud asset-drag" key={au.id} {...dragAsset('audio', au.id)} title="Kéo vào track Audio của timeline">
-                <b title={au.name}>⠿ {au.name}</b>
-                <span className="hint" style={{ margin: 0 }}>{fmtT(au.dur)}</span>
-                <audio src={au.url} controls preload="metadata" />
-                <button className="lnk" onClick={() => addAudio(au.id)}>+ Thêm vào track audio</button>
-                {used.has(au.id) && <span className="sc-tag ok">đang dùng</span>}
-                <button className="lnk asset-x" onClick={() => removeAsset(au.id)} title="Bỏ audio">✕</button>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section className="sec">
-        <h2><span className="num">2</span>Dựng clip</h2>
-        <div className="hint">Clip cuối = các block template nối tiếp nhau trên track Video + các audio trên track Audio. Kéo block để đổi thứ tự, kéo audio để dời; bấm một block để đổi template, chọn asset và sửa input (bên trái); bên phải phát cả clip (kèm audio) như khi xuất. Chữ chưa sửa là "Tiêu đề tạm".</div>
-        <ClipBuilder
-          blocks={blocks} edits={edits} fileName={sources[0] ? slug(sources[0].video.name) : 'clip'}
-          frame={frame} onFrame={changeFrame}
-          onEdits={(key, e) => setEdits(m => ({ ...m, [key]: e }))}
-          onTemplate={(key, id) => patch(key, { sceneId: id })}
-          onAdd={(kind, id, index) => addBlock(kind, null, index, id)}
-          onRemove={key => { setSpecs(list => list.filter(b => b.key !== key)); setEdits(m => { const { [key]: _, ...rest } = m; return rest; }); }}
-          onReorder={reorder}
-          assets={assetRefs}
-          onAsset={(key, asset) => patch(key, { asset })}
-          onDropAsset={(asset, index) => addBlock(assets.find(a => a.id === asset)?.kind === 'clip' ? clipKind : 'step', asset, index)}
-          audio={audioClips}
-          audioAssets={audios.map(a => ({ id: a.id, label: `${a.name} · ${fmtT(a.dur)}`, kind: 'audio' as const }))}
-          onAudioAdd={(asset, start) => addAudio(asset, start)}
-          onAudioFiles={async files => {
-            for (const f of [...files]) {
-              if (!isAudio(f)) continue;
-              const a = await loadAudio(f).catch(() => null);
-              if (a) { setAssets(x => [...x, a]); addAudio(a.id); }
-            }
-          }}
-          onAudioMove={(key, start) => setTrack(tr => tr.map(x => x.key === key ? { ...x, start } : x))}
-          onAudioRemove={key => setTrack(tr => tr.filter(x => x.key !== key))}
-        />
-      </section>
+        </div>
+      )}
 
       {editU && editU.thumbURL && split && (
         <HighlightEditor
@@ -446,6 +445,6 @@ export default function App() {
           onDone={hl => { updateUnit(editing!, hl); setEditing(null); }}
         />
       )}
-    </div>
+    </>
   );
 }

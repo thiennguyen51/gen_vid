@@ -10,7 +10,7 @@ import type { BannerValues } from './config';
 
 export const BANDS_URL = '/momo/bands.png';
 const box = (x: number, y: number, w: number, h: number): CSSProperties => ({ position: 'absolute', left: x, top: y, width: w, height: h });
-type Theme = ReturnType<typeof themeOf>;
+export type Theme = ReturnType<typeof themeOf>;
 const poly = (P: [number, number][]) => `polygon(${P.map(([x, y]) => `${x}px ${y}px`).join(', ')})`;
 
 /** logo / badge: fixed height, natural width (≤ maxW) — shared with the canvas through this function */
@@ -73,35 +73,48 @@ function ChipView({ c, base, size, t, t0, th, W, H }: { c: Chip; base: number; s
   );
 }
 
+/** background waves (theme colours), fading in toward the bottom-right */
+export function Waves({ fmt, th }: { fmt: Fmt; th: Theme }) {
+  const S = SPECS[fmt], id = useId(), wf = waveFade(S.W, S.H);
+  return (
+    <svg width={S.W} height={S.H} style={box(0, 0, S.W, S.H)}>
+      <defs>
+        <linearGradient id={id} gradientUnits="userSpaceOnUse" x1={wf.x0} y1={wf.y0} x2={wf.x1} y2={wf.y1}>
+          <stop offset="0" stopColor={th.wave} stopOpacity={0} /><stop offset="1" stopColor={th.wave} stopOpacity={1} />
+        </linearGradient>
+      </defs>
+      <path d={wavesD(S.W, S.H)} fill={`url(#${id})`} />
+    </svg>
+  );
+}
+
+/** "momo" barcode bands on the right edge, cells changing every 0.25 s */
+export function Bands({ fmt, t }: { fmt: Fmt; t: number }) {
+  const S = SPECS[fmt], bc = bandCells(fmt), tick = bandTick(t);
+  const tex = `url(${BANDS_URL}) -${bc.cw}px 0 / ${54 * bc.cw / BAND_TEX.w}px ${947 * bc.ch / BAND_TEX.h}px no-repeat`;
+  return <>{bc.groups.map((g, gi) => Array.from({ length: g.rows * 2 }, (_, i) => (
+    <div key={`${gi}-${i}`} style={{ ...box(S.bands.x + (i & 1) * bc.cw, g.y + (i >> 1) * bc.ch, bc.cw, bc.ch + .5), background: bandSolid(tick, gi, i) ? BAND_SOLID : tex }} />
+  )))}</>;
+}
+
 export function Banner({ fmt, t, values: v }: SceneProps<BannerValues> & { fmt: Fmt }) {
   useFontsVersion();
-  const S = SPECS[fmt], th = themeOf(v.theme, v.bg), id = useId();
+  const S = SPECS[fmt], th = themeOf(v.theme);
   const logo = logoRect(fmt, useImageSize(v.logo)), vis = useImageSize(v.visual);
   const lines = bannerLines(fmt, v.headline, v.sub, logo ? logo.y + logo.h : S.logo.y + S.logo.h);
   const cb = S.card.box, vi = visualIn(fmt, t), pts = cardPts(fmt, vi), tf = textFrame(fmt, lines, t), t0 = chipT0(fmt, lines);
-  const wf = waveFade(S.W, S.H), bc = bandCells(fmt), tick = bandTick(t);
-  const tex = `url(${BANDS_URL}) -${bc.cw}px 0 / ${54 * bc.cw / BAND_TEX.w}px ${947 * bc.ch / BAND_TEX.h}px no-repeat`;
   const visStyle: CSSProperties = { ...box(cb.x0, cb.y0, cb.x1 - cb.x0, cb.y1 - cb.y0), objectFit: pts ? 'cover' : 'contain', opacity: vi.a,
     transformOrigin: `${vi.ax - cb.x0}px ${vi.ay - cb.y0}px`, transform: `translate(${vi.dx}px, ${vi.idy}px) scale(${vi.s})` };
   return (
     <div style={{ ...box(0, 0, S.W, S.H), overflow: 'hidden', background: th.bg }}>
-      <svg width={S.W} height={S.H} style={box(0, 0, S.W, S.H)}>
-        <defs>
-          <linearGradient id={id} gradientUnits="userSpaceOnUse" x1={wf.x0} y1={wf.y0} x2={wf.x1} y2={wf.y1}>
-            <stop offset="0" stopColor={th.wave} stopOpacity={0} /><stop offset="1" stopColor={th.wave} stopOpacity={1} />
-          </linearGradient>
-        </defs>
-        <path d={wavesD(S.W, S.H)} fill={`url(#${id})`} />
-      </svg>
+      <Waves fmt={fmt} th={th} />
       {pts ? (
         <div style={{ ...box(0, 0, S.W, S.H), clipPath: `path('${roundPoly(pts)}')`, background: th.wave }}>
           {v.visual && vis && <img src={v.visual} alt="" style={visStyle} />}
         </div>
       ) : v.visual && vis && <img src={v.visual} alt="" style={visStyle} />}
       {v.logo && logo && <img src={v.logo} alt="" style={box(logo.x, logo.y, logo.w, logo.h)} />}
-      {bc.groups.map((g, gi) => Array.from({ length: g.rows * 2 }, (_, i) => (
-        <div key={`${gi}-${i}`} style={{ ...box(S.bands.x + (i & 1) * bc.cw, g.y + (i >> 1) * bc.ch, bc.cw, bc.ch + .5), background: bandSolid(tick, gi, i) ? BAND_SOLID : tex }} />
-      )))}
+      <Bands fmt={fmt} t={t} />
       {tf.pieces.map((p, i) => <PieceView key={i} p={p} />)}
       {tf.carets.map((c, i) => <CaretView key={i} c={c} />)}
       {lines.map(l => l.chip && <ChipView key={l.i} c={l.chip} base={l.base} size={l.size} t={t} t0={t0} th={th} W={S.W} H={S.H} />)}

@@ -11,7 +11,7 @@ type Props = {
   edited?: Set<string>;
 };
 
-/** One input per config field: text → ô chữ, color → bảng màu + mã hex, image → tải ảnh / mặc định / bỏ,
+/** One input per config field: text → ô chữ, color → bảng màu + mã hex, choice → nút chọn trong các lựa chọn có sẵn, image → tải ảnh / mặc định / bỏ,
     box → vùng trên ảnh của trường ảnh đi kèm (khung chọn highlight), images → danh sách ảnh, mỗi ảnh có các vùng riêng. */
 export function ConfigPanel({ config, values, onChange, onReset, title = 'Config', resetLabel = 'Đặt lại mặc định', className = 'sc-cfg', defaults, edited }: Props) {
   return (
@@ -35,6 +35,15 @@ function FieldInput({ f, value, values, onChange }: { f: Field; value: string; v
   if (f.type === 'data') return <div className="hint" style={{ margin: 0 }}>{dataSummary(value)}</div>;
   if (f.type === 'box') return <BoxInput def={f.default} value={value} src={values[f.image] ?? ''} onChange={onChange} />;
   if (f.type === 'images') return <ImagesInput f={f} value={value} onChange={onChange} />;
+  if (f.type === 'choice') return (
+    <div className="sc-choice">
+      {f.options.map(o => (
+        <button key={o.value} className={o.value === value ? 'on' : ''} onClick={() => onChange(o.value)}>
+          {o.swatch?.map(c => <i key={c} style={{ background: c }} />)}{o.label}
+        </button>
+      ))}
+    </div>
+  );
   if (f.type === 'color') return <ColorInput f={f} value={value} onChange={onChange} />;
   if (f.type === 'image') return <ImageInput f={f} value={value} onChange={onChange} />;
   return f.multiline
