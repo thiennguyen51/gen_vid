@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="774" height="760" viewBox="0 0 774 760" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif">
+  <defs><pattern id="h" width="38" height="38" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="38" height="38" fill="#EEECF1"/><rect width="19" height="38" fill="#E6E3EA"/></pattern></defs>
+  <rect width="774" height="760" rx="30.4" fill="url(#h)"/>
+  <rect x="13.7" y="13.7" width="746.6" height="732.6" rx="16.7" fill="none" stroke="#BDB6C5" stroke-width="9.1" stroke-dasharray="36.5 27.4"/>
+  <g transform="translate(311.0 235.6) scale(6.3333)" fill="none" stroke="#9A93A3" stroke-width="1.6" stroke-linejoin="round">
+    <rect x="2" y="4" width="20" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="M3 18l6-6 4 4 3-3 5 5"/></g>
+  <text x="387" y="437.0" text-anchor="middle" font-size="57.0" font-weight="600" fill="#7D7686">Main visual</text>
+  <text x="387" y="490.0" text-anchor="middle" font-size="35.3" fill="#9A93A3">774×760</text>
+</svg>

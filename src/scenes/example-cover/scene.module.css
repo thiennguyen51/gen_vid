@@ -1,0 +1,33 @@
+.root{position:absolute;inset:0;background:#FDEFF4;overflow:hidden;color:#1B1B1F;font-family:var(--fd)}
+
+/* effect: big soft blobs (filter blur) moving with t (see shared.ts) */
+.blob{position:absolute;border-radius:50%;filter:blur(80px)}
+
+/* effect: frosted glass card — backdrop blur + translucent fill + hairline border + soft shadow */
+.card{
+  position:absolute;left:67px;top:67px;width:1785px;height:945px;border-radius:48px;
+  background:rgba(255,255,255,.55);border:2px solid rgba(255,255,255,.7);
+  box-shadow:0 30px 80px rgba(165,0,100,.18);backdrop-filter:blur(40px);
+  animation:cardIn .6s var(--e-out) both;
+}
+@keyframes cardIn{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+
+/* headline: each line rises from behind its own mask */
+.text{position:absolute;left:160px;top:200px;white-space:nowrap}
+.line{height:132px;overflow:hidden;font-size:105px;line-height:132px}
+.in{animation:rise .6s var(--e-out) both}
+.in1{animation-delay:.3s}
+.in2{animation-delay:.4s}
+@keyframes rise{from{transform:translateY(100%)}to{transform:none}}
+
+/* chip: the pink box is pulled up from the bottom, the text turns white with it */
+.chip{display:inline-block;position:relative;z-index:0;padding:0 24px;animation:chipText .45s var(--e-out) .75s both}
+.chip::before{content:'';position:absolute;z-index:-1;left:0;right:0;top:8px;bottom:8px;border-radius:12px;background:#F95396;animation:wipe .45s var(--e-out) .75s both}
+@keyframes chipText{from{color:#1B1B1F}to{color:#FFFFFF}}
+@keyframes wipe{from{clip-path:inset(100% 0 0 0)}to{clip-path:inset(0 0 0 0)}}
+
+.sub{margin-top:24px;font:400 74px/96px var(--f);animation:fadeUp .6s var(--e-out) 1s both}
+@keyframes fadeUp{from{opacity:0;transform:translateY(40px)}to{opacity:1;transform:none}}
+
+.logo{position:absolute;left:120px;top:880px;width:101px;height:93px;animation:fade .5s var(--e-out) 1.2s both}
+@keyframes fade{from{opacity:0}to{opacity:1}}

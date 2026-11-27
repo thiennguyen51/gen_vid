@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif">
+  <defs><pattern id="h" width="54" height="54" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="54" height="54" fill="#EEECF1"/><rect width="27" height="54" fill="#E6E3EA"/></pattern></defs>
+  <rect width="1920" height="1080" fill="url(#h)"/>
+  <rect x="19.44" y="19.44" width="1881.12" height="1041.12" fill="none" stroke="#BDB6C5" stroke-width="12.96" stroke-dasharray="51.84 38.88"/>
+  <g transform="translate(852 334.8) scale(9)" fill="none" stroke="#9A93A3" stroke-width="1.6" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="M3 18l6-6 4 4 3-3 5 5"/></g>
+  <text x="960" y="621" text-anchor="middle" font-size="81" font-weight="600" fill="#7D7686">Đoạn clip</text>
+  <text x="960" y="696.33" text-anchor="middle" font-size="50.22" fill="#9A93A3">1920×1080</text>
+</svg>

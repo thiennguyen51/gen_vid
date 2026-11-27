@@ -1,0 +1,7 @@
+node_modules
+dist
+.vercel
+.DS_Store
+legacy
+new_templates
+sample_recording.mp4

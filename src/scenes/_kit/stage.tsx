@@ -1,0 +1,193 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { defaultValues, imageKey, parseImages, type SceneDef, type SceneImages, type SceneVideos, type Values } from './types';
+import { easeVars } from './anim';
+
+/** Renders a w×h frame scaled to the available width.
+    Uses CSS zoom, not transform: scale() — under a scaled ancestor Chrome's backdrop-filter loses the backdrop. */
+export function Fit({ w, h, children }: { w: number; h: number; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [k, setK] = useState(0);
+  useLayoutEffect(() => {
+    const el = ref.current!, fit = () => setK(el.clientWidth / w);
+    const ro = new ResizeObserver(fit); ro.observe(el); fit();
+    return () => ro.disconnect();
+  }, [w]);
+  return (
+    <div ref={ref} className="sc-fit" style={{ aspectRatio: `${w} / ${h}` }}>
+      <div className="sc-fit-in" style={{ width: w, height: h, zoom: k }}>{children}</div>
+    </div>
+  );
+}
+
+/** Design (DOM) version at time t. CSS animations inside are paused and seeked to t, so @keyframes scrub like the canvas. */
+export function DomStage({ scene, t, values }: { scene: SceneDef; t: number; values: Values }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    ref.current?.getAnimations({ subtree: true }).forEach(a => { a.pause(); a.currentTime = t * 1000; });
+  });
+  return (
+    <div ref={ref} className="sc-dom" style={{ width: scene.width, height: scene.height, ...easeVars }}>
+      <scene.Dom t={t} assets={scene.assets ?? {}} values={values} />
+    </div>
+  );
+}
+
+/** Render (canvas) version at time t. */
+const NO_VIDEOS: SceneVideos = {};
+export function CanvasStage({ scene, t, values, images, videos = NO_VIDEOS, ready }: { scene: SceneDef; t: number; values: Values; images: SceneImages; videos?: SceneVideos; ready: boolean }) {
+  const ref = useRef<HTMLCanvasElement>(null), [, redraw] = useState(0);
+  useEffect(() => {   // a video frame arrives after its seek → draw again
+    const vs = Object.values(videos), f = () => redraw(x => x + 1);
+    vs.forEach(v => v.addEventListener('seeked', f));
+    return () => vs.forEach(v => v.removeEventListener('seeked', f));
+  }, [videos]);
+  useLayoutEffect(() => {
+    const c = ref.current; if (!c || !scene.draw || !ready) return;
+    const ctx = c.getContext('2d')!;
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.filter = 'none'; ctx.globalCompositeOperation = 'source-over';
+    ctx.clearRect(0, 0, c.width, c.height);
+    ctx.save(); scene.draw(ctx, t, images, values, videos); ctx.restore();
+  });
+  if (!scene.draw) return <div className="sc-todo">Chưa port sang canvas</div>;
+  return <canvas ref={ref} className="sc-canvas" width={scene.width} height={scene.height} />;
+}
+
+/* ---------- resources ---------- */
+const imgCache = new Map<string, Promise<HTMLImageElement>>();
+function loadImg(src: string) {
+  let p = imgCache.get(src);
+  if (!p) {
+    p = new Promise((res, rej) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => res(im); im.onerror = () => rej(new Error(src)); im.src = src; });
+    imgCache.set(src, p); p.catch(() => imgCache.delete(src));
+  }
+  return p;
+}
+function dropImg(url: string) { if (url.startsWith('blob:')) { URL.revokeObjectURL(url); imgCache.delete(url); } }
+/** blob: urls (files picked on this machine) inside a value — a plain url or the JSON of an `images` field */
+const blobsIn = (s: string | undefined): string[] => s?.match(/blob:[^"\s,]+/g) ?? [];
+
+// Google Fonts serves Vietnamese glyphs in a separate subset: ask for them explicitly, or the canvas draws fallback glyphs
+const VI = 'ÀÁẢÃẠĂẰẮẲẴẶÂẦẤẨẪẬĐÈÉẺẼẸÊỀẾỂỄỆÌÍỈĨỊÒÓỎÕỌÔỒỐỔỖỘƠỜỚỞỠỢÙÚỦŨỤƯỪỨỬỮỰỲÝỶỸỴàáảãạăằắẳẵặâầấẩẫậđèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵ';
+
+/** Fonts, fixed assets and image fields, loaded before the canvas draws (canvas does not redraw when they arrive). */
+export function useSceneResources(scene: SceneDef, values: Values) {
+  const cfg = scene.config ?? {};
+  const [fontsOk, setFontsOk] = useState(false), [, setFontRev] = useState(0);
+  const [assets, setAssets] = useState<SceneImages | null>(null);
+  const [fieldImgs, setFieldImgs] = useState<SceneImages | null>(null);
+  const [error, setError] = useState('');
+  const textKey = Object.entries(cfg).filter(([, f]) => f.type === 'text').map(([k]) => values[k]).join('\n');
+  const imgKey = JSON.stringify(Object.entries(cfg).flatMap(([k, f]) =>
+    f.type === 'image' ? [[k, values[k] ?? '']] : f.type === 'images' ? parseImages(values[k]).map((it, i) => [imageKey(k, i), it.src]) : []));
+  const vidKey = JSON.stringify(Object.entries(cfg).filter(([, f]) => f.type === 'video').map(([k]) => [k, values[k] ?? '']));
+  const [videos, setVideos] = useState<SceneVideos | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    Promise.all((scene.fonts ?? []).map(f => document.fonts.load(f, VI + textKey)))
+      .then(() => { if (live) { setFontsOk(true); setFontRev(r => r + 1); } })
+      .catch(() => { if (live) setFontsOk(true); });
+    return () => { live = false; };
+  }, [scene, textKey]);
+  useEffect(() => {   // a subset that arrives later → redraw
+    const f = () => setFontRev(r => r + 1);
+    document.fonts.addEventListener('loadingdone', f);
+    return () => document.fonts.removeEventListener('loadingdone', f);
+  }, []);
+  useEffect(() => {
+    let live = true;
+    Promise.all(Object.entries(scene.assets ?? {}).map(async ([k, u]) => [k, await loadImg(u)] as const))
+      .then(e => { if (live) setAssets(Object.fromEntries(e)); })
+      .catch(e => { if (live) setError('Không tải được ' + (e as Error).message); });
+    return () => { live = false; };
+  }, [scene]);
+  useEffect(() => {
+    let live = true;
+    const list = (JSON.parse(imgKey) as [string, string][]).filter(([, u]) => u);
+    Promise.all(list.map(async ([k, u]) => [k, await loadImg(u)] as const))
+      .then(e => { if (live) { setFieldImgs(Object.fromEntries(e)); setError(''); } })
+      .catch(e => { if (live) setError('Không tải được ảnh ' + (e as Error).message); });
+    return () => { live = false; };
+  }, [imgKey]);
+
+  useEffect(() => {   // own <video> elements (not shared): each stage seeks its copy to its own time
+    let live = true; const els: HTMLVideoElement[] = [];
+    const list = (JSON.parse(vidKey) as [string, string][]).filter(([, u]) => u);
+    Promise.all(list.map(([k, u]) => new Promise<[string, HTMLVideoElement]>((res, rej) => {
+      const v = document.createElement('video'); els.push(v);
+      v.muted = true; v.playsInline = true; v.preload = 'auto';
+      v.addEventListener('loadeddata', () => res([k, v]), { once: true });
+      v.addEventListener('error', () => rej(new Error(u)), { once: true });
+      v.src = u;
+    })))
+      .then(e => { if (live) setVideos(Object.fromEntries(e)); })
+      .catch(e => { if (live) setError('Không đọc được video ' + (e as Error).message); });
+    return () => { live = false; els.forEach(v => { v.removeAttribute('src'); v.load(); }); };
+  }, [vidKey]);
+
+  const images = useMemo(() => ({ ...assets, ...fieldImgs }), [assets, fieldImgs]);
+  return { ready: fontsOk && !!assets && !!fieldImgs && !!videos, images, videos: videos ?? NO_VIDEOS, error };
+}
+
+/** The same resources, loaded once outside React (video export). Each call gets its own <video> elements:
+    call `release()` when done. */
+export async function loadSceneResources(scene: SceneDef, values: Values) {
+  const cfg = scene.config ?? {};
+  const text = Object.entries(cfg).filter(([, f]) => f.type === 'text').map(([k]) => values[k]).join('\n');
+  await Promise.all((scene.fonts ?? []).map(f => document.fonts.load(f, VI + text).catch(() => [])));
+  const images: SceneImages = {};
+  const pics: [string, string][] = [...Object.entries(scene.assets ?? {}), ...Object.entries(cfg).flatMap(([k, f]) =>
+    f.type === 'image' ? [[k, values[k] ?? '']] : f.type === 'images' ? parseImages(values[k]).map((it, i) => [imageKey(k, i), it.src]) : []) as [string, string][]];
+  await Promise.all(pics.filter(([, u]) => u).map(async ([k, u]) => { images[k] = await loadImg(u); }));
+  const videos: SceneVideos = {}, els: HTMLVideoElement[] = [];
+  await Promise.all(Object.entries(cfg).filter(([k, f]) => f.type === 'video' && values[k]).map(([k]) => new Promise<void>((res, rej) => {
+    const v = document.createElement('video'); els.push(v);
+    v.muted = true; v.playsInline = true; v.preload = 'auto';
+    v.addEventListener('loadeddata', () => { videos[k] = v; res(); }, { once: true });
+    v.addEventListener('error', () => rej(new Error(values[k])), { once: true });
+    v.src = values[k];
+  })));
+  return { images, videos, release: () => els.forEach(v => { v.removeAttribute('src'); v.load(); }) };
+}
+
+/** Current config values of a scene. Text, colours, boxes are remembered in this browser; images / videos (local files) and data are not. */
+const keep = (type: string) => type !== 'image' && type !== 'images' && type !== 'video' && type !== 'data';
+export function useSceneValues(scene: SceneDef & { id: string }) {
+  const cfg = scene.config ?? {}, key = 'momo-scene:' + scene.id;
+  const [values, setValues] = useState<Values>(() => {
+    const v = defaultValues(cfg);
+    try {
+      const saved = JSON.parse(localStorage.getItem(key) || '{}');
+      for (const [k, f] of Object.entries(cfg)) if (keep(f.type) && typeof saved[k] === 'string') v[k] = saved[k];
+    } catch { /* no storage */ }
+    return v;
+  });
+  useEffect(() => {
+    try { localStorage.setItem(key, JSON.stringify(Object.fromEntries(Object.entries(cfg).filter(([, f]) => keep(f.type)).map(([k]) => [k, values[k]])))); }
+    catch { /* no storage */ }
+  }, [key, cfg, values]);
+  const set = (k: string, v: string) => setValues(old => { const now = blobsIn(v); blobsIn(old[k]).filter(u => !now.includes(u)).forEach(dropImg); return { ...old, [k]: v }; });
+  const reset = () => setValues(old => { Object.values(old).flatMap(blobsIn).forEach(dropImg); return defaultValues(cfg); });
+  return { values, set, reset };
+}
+
+/** Playback clock: t in [0, duration]. */
+export function useClock(duration: number, loop: boolean) {
+  const [t, setT] = useState(0), [playing, setPlaying] = useState(false);
+  const tRef = useRef(0); tRef.current = t;
+  useEffect(() => {
+    if (!playing) return;
+    let id = 0; const t0 = performance.now(), from = tRef.current >= duration - 1e-3 ? 0 : tRef.current;
+    const tick = (now: number) => {
+      let nt = from + (now - t0) / 1000;
+      if (nt >= duration) {
+        if (!loop) { setT(duration); setPlaying(false); return; }
+        nt %= duration;
+      }
+      setT(nt); id = requestAnimationFrame(tick);
+    };
+    id = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(id);
+  }, [playing, duration, loop]);
+  return { t, setT: (v: number) => setT(Math.max(0, Math.min(duration, v))), playing, setPlaying };
+}

@@ -1,0 +1,99 @@
+# Scenes
+
+Mỗi scene là **1 thư mục**. Bản **React (DOM)** là mẫu chuẩn: bố cục, hiệu ứng, animation viết bằng React + CSS thông thường. Bản **canvas** port lại đúng như vậy để xuất video ngay trên trình duyệt.
+Xem / so sánh: `yarn dev` → http://localhost:5173/#/scenes
+
+```
+src/scenes/
+  _kit/                 dùng chung (không phải scene)
+    types.ts            SceneDef, DrawFn, config (text / image / color / box)
+    ConfigPanel.tsx     ô nhập tự sinh theo config
+    anim.ts             clamp / lerp / ph, easing (EASE + var(--e-*)), mix màu
+    canvas.ts           tương đương CSS trên canvas: baselineIn, outerShadow, backdropBlur, layer (opacity), scaleAbout
+    stage.tsx           DomStage (tua @keyframes theo t), CanvasStage, Fit, useClock
+    SceneViewer.tsx     trang so sánh 1 scene · SceneGallery.tsx danh sách
+  _momo/                phần dùng chung của template MoMo (không phải scene): layout.ts (số đo PSD), motion.ts (motion legacy),
+                        Cover.tsx (bản React) + cover.canvas.ts (bản canvas) cho nền, card, khung main visual, chip, barcode, logo, icon 3D
+                        step.layout.ts + Step.tsx + step.canvas.ts: card bước, khung điện thoại vector, số đo màn hình / highlight / tap / camera
+                        outro.ts: motion của scene end (logo bay ra giữa + nảy)
+                        multi.layout.ts + Multi.tsx + multi.canvas.ts: điện thoại chạy mảng hình (đổi màn thẳng, camera từng màn)
+                        video.layout.ts + VideoPhone.tsx + video.canvas.ts: điện thoại phát đoạn clip (legacy subTimes / videoTimeAt)
+  _banner/              banner motion MoMo, mỗi clip trong new_templates/ một template: banner-ngang, -vuong (Banner08), -doc (Banner11),
+                        -finhub (gõ chữ), -a30 (minh hoạ, không card). layout.ts: số đo từng khung, màu chủ đề, card góc khuyết, chữ có
+                        chip "…", barcode · motion.ts: motion riêng từng clip (ảnh vào, kiểu hiện chữ lines / type / words, chip mở →
+                        nảy 3D ×2 → vệt sáng) · Banner.tsx + banner.canvas.ts dùng chung · config.ts
+  <id>/                 1 scene
+    index.ts            khai báo: kích thước, thời lượng, font, asset, config, Dom, draw
+    config.ts           ô nhập cho người dùng: text / image / color (cả hai bản đọc chung)
+    Scene.tsx           bản React (bạn viết)
+    scene.module.css    CSS của bản React (class + @keyframes tự đổi tên, không đụng scene khác)
+    canvas.ts           bản canvas (port) — `draw = null` khi chưa port
+    shared.ts           (tuỳ chọn) giá trị tính theo t dùng chung cho cả hai bản
+```
+
+Tạo scene mới: `yarn scene:new 02-step-phone "Bước · điện thoại"` — tự xuất hiện trong danh sách.
+
+## Template cho trang Tách bước (`kind`)
+Khai báo `kind` trong `index.ts` để scene xuất hiện trong ô chọn template ở trang Tách bước:
+
+| kind | Dùng cho | Trang Tách bước truyền vào (theo tên trường config) |
+|---|---|---|
+| `'cover'` | Bìa mở đầu | `chip` = '', `title` = "Tiêu đề tạm", `sub` = '' |
+| `'step'` | Cả bước (1 clip / bước) | `label` = "Bước N", `headline` = "Tiêu đề tạm", `headline2` = '', `video` (url), `subs` (data: các màn của bước — `a, b, end, tp, post, pend, hl, pop`), `screens` (images: ảnh từng màn + `hl`, `pop`) |
+| `'end'` | Kết clip | (không có) |
+
+Template step chọn nội dung điện thoại theo thứ tự: **đoạn clip** (`video` + `subs` có màn) → **mảng hình** (`screens`) → không có gì thì **ẩn điện thoại** (chỉ còn chữ).
+Cuối mỗi bước có 0.75s rời đi (`STEP_OUT`, `phoneOut`, `patternBack` trong `_momo/step.layout.ts`): chữ rời đi, điện thoại hạ xuống sau card, camera + hoạ tiết nền về vị trí nghỉ → khung cuối trùng khung đầu, ghép các bước nối tiếp không bị giật.
+`duration` có thể là hàm của values khi thời lượng phụ thuộc nội dung (vd. số màn hình).
+
+Template chỉ nhận những trường mà `config` của nó khai báo; trường còn lại dùng mặc định của template. Scene không có `kind` chỉ hiện trong danh sách scene.
+
+## Config — người dùng sửa chữ, ảnh, màu
+Khai báo trong `config.ts`:
+```ts
+export const config = defineConfig({
+  chip: text('Chữ highlight', 'Bật ưu tiên'),          // text(nhãn, mặc định, nhiều dòng?)
+  visual: image('Main visual'),                        // image(nhãn, url mặc định?) — '' = không có ảnh
+  chipColor: color('Màu chip', '#F95396'),             // color(nhãn, '#rrggbb')
+  hl: box('Vùng highlight', 'visual'),                 // box(nhãn, trường ảnh đi kèm, Box mặc định?) — vùng trên ảnh đó
+});
+export type Values = ValuesOf<typeof config>;
+```
+- Bản React nhận `values` (`SceneProps<Values>`): chữ → `{v.chip}`, ảnh → `<img src={v.visual}>` (nhớ `object-fit`), màu → biến CSS (`style={{'--chip': v.chipColor}}` rồi `background: var(--chip)`).
+- Bản canvas nhận `(ctx, t, images, values)`: chữ / màu từ `values`, ảnh đã tải sẵn trong `images.<tên trường>` (vẽ bằng `drawFit` cho đúng `object-fit`).
+- `video(nhãn, url?)`: tải video; canvas nhận `<video>` riêng của nó qua tham số thứ 5 của `draw` (`videos.<tên>`), tự vẽ lại khi video tua xong.
+- `data(nhãn, giá trị)`: dữ liệu do code truyền vào (JSON), chỉ hiển thị, không sửa.
+- `images(nhãn, { vùng: nhãn }, mặc định)`: mảng ảnh, mỗi ảnh có các vùng riêng (vd. `{ hl: 'Highlight', pop: 'Popup' }`). Giá trị là JSON `[{ src, hl: "x,y,w,h", pop: '' }]`, đọc bằng `parseImages(v.screens)`; canvas lấy ảnh thứ i ở `images[imageKey('screens', i)]`. Ô nhập: thêm nhiều ảnh, đổi, sắp xếp, bỏ, khoanh vùng từng ảnh.
+- `box`: giá trị là chuỗi `"x,y,w,h"` (tỉ lệ 0–1 của ảnh đi kèm, `''` = không có); đọc bằng `parseBox(v.hl)`. Ô nhập mở khung chọn vùng (kéo để khoanh, phóng to được).
+- Trang xem tự sinh ô nhập bên phải. Chữ và màu được nhớ trong trình duyệt; ảnh tải lên thì không (là file trên máy).
+- Ảnh cố định (logo momo, hoạ tiết template…) **không** đưa vào config: khai báo `assets` trong `index.ts`, bản React dùng `assets.logo`, canvas dùng `images.logo`.
+
+## Trang xem scene
+- **Design**: chỉ bản React.
+- **Render**: chỉ bản canvas.
+- **Both** (mặc định): Design bên trái, Render bên phải, cùng thời điểm.
+- Phím cách: phát / dừng · ← →: từng khung (Shift: 10 khung).
+
+## Quy tắc viết bản React (để port được chính xác)
+1. **Mọi thứ là hàm của thời gian.** Hai cách, dùng lẫn được:
+   - `@keyframes` trong CSS, **luôn có `both`** (fill-mode) để trước / sau animation vẫn đúng trạng thái. Trình xem tự dừng và tua mọi animation tới `t`.
+   - Hoặc tính style từ prop `t` (`style={{ left: f(t) }}`). Công thức dùng chung đặt trong `shared.ts`.
+   - **Không dùng** `transition`, `setTimeout`, state, `Math.random()` (cần ngẫu nhiên thì dùng hàm có seed) — không tua được.
+2. **Kích thước pixel cố định** theo khung (1920×1080…). Vị trí bằng `position:absolute` + px là dễ port nhất; flex / grid dùng được nhưng nên chốt kích thước.
+3. **Easing:** dùng `var(--e-out)`, `var(--e-in)`, `var(--e-in-out)`, `var(--e-back)`, `var(--e-ease)` — canvas dùng `EASE.out.fn`… cùng đường cong nên khớp từng khung. CSS mặc định là `ease` nếu không ghi.
+4. **Font và ảnh khai báo trong `index.ts`** (`fonts`, `assets`) — canvas cần tải xong trước khi vẽ. Ảnh dùng qua prop `assets.<tên>`.
+5. **Chữ:** viết sẵn từng dòng + `white-space: nowrap`. Tự xuống dòng thì canvas phải tự cắt dòng (sẽ port riêng — nói trước khi cần).
+6. Dùng thoải mái: `opacity`, `transform` 2D, `filter: blur()`, `backdrop-filter: blur()`, `box-shadow`, `border-radius`, `clip-path: inset()/polygon()`, gradient, `mix-blend-mode`. **Hỏi trước** khi dùng: transform 3D / `perspective`, `mask-image`, `text-shadow` nhiều lớp, `filter` khác blur — canvas 2D làm được nhưng tốn công hoặc phải chuyển sang WebGL.
+
+## Quy tắc port canvas
+- Số liệu lấy 1:1 từ CSS, ghi chú tên rule CSS cạnh code (xem `example-cover/canvas.ts`).
+- `opacity` của một khối gồm nhiều lớp → `layer(ctx, alpha, g => …)`.
+- Chữ: `ctx.font = font('D', 105)` + `baselineIn(ctx, top, lineHeight)` để đặt baseline đúng như CSS.
+- Xong thì soi ở chế độ **Both** qua vài mốc thời gian (← → từng khung).
+
+## Hình mặc định của template
+Hình nội dung trong template (icon 3D, main visual, visual banner, hình minh hoạ, huy hiệu dịch vụ, màn hình app của Bước)
+mặc định là **placeholder** `public/momo/placeholder/*.svg`: cùng tỉ lệ với vị trí của nó, ghi tên + kích thước. Chỉ nền
+(`pattern.webp`, `card.webp`), dải barcode `bands.png` và logo MoMo (`logo.png`) là hình thật. Template Bước mặc định không
+có video (hiện các màn placeholder); template Clip không có video hiện placeholder phủ kín khung (`clip_ngang.svg` 1920×1080, `clip_doc.svg` 1080×1920).
+

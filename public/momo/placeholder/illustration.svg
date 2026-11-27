@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="774" viewBox="0 0 680 774" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif">
+  <defs><pattern id="h" width="34" height="34" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="34" height="34" fill="#EEECF1"/><rect width="17" height="34" fill="#E6E3EA"/></pattern></defs>
+  <rect width="680" height="774" rx="27.2" fill="url(#h)"/>
+  <rect x="12.2" y="12.2" width="655.5" height="749.5" rx="15.0" fill="none" stroke="#BDB6C5" stroke-width="8.2" stroke-dasharray="32.6 24.5"/>
+  <g transform="translate(272.0 257.8) scale(5.6667)" fill="none" stroke="#9A93A3" stroke-width="1.6" stroke-linejoin="round">
+    <rect x="2" y="4" width="20" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="M3 18l6-6 4 4 3-3 5 5"/></g>
+  <text x="340" y="438.0" text-anchor="middle" font-size="51.0" font-weight="600" fill="#7D7686">Hình minh hoạ</text>
+  <text x="340" y="485.4" text-anchor="middle" font-size="31.6" fill="#9A93A3">680×774</text>
+</svg>

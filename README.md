@@ -1,0 +1,116 @@
+# MoMo Studio – Tạo Clip Hướng dẫn (Vite + React)
+
+Bản viết lại của tool trong `legacy/` (gói bàn giao gốc). Làm từng phần; phần đã có: **tách bước + chụp ảnh màn hình từ video quay màn hình**.
+
+## Chạy
+```bash
+yarn install
+yarn dev           # http://localhost:5173 — dùng Chrome / Edge (Safari, Chrome Mac nếu video HEVC)
+yarn build         # typecheck + build ra dist/
+```
+Thử với `legacy/samples/input/ScreenRecording_11-13-2026 16-32-51.mp4` → phải ra **Gọn 4 bước / Chi tiết 6 bước** (như spec).
+
+## Luồng
+1. Thả video → `probeVideo` (đọc kích thước, thời lượng; video không đọc được → hướng dẫn HEVC).
+2. `detectScenes` — phát video ×1, so khung xám 101×219 tìm chuyển màn; tua từng khung 1/30s quanh mỗi lần chuyển để dò nút bấm. Giữ tab mở, mất ≈ độ dài video. Tính thêm mốc `settle` của mỗi màn (xem [Mốc bắt đầu mỗi bước](#mốc-bắt-đầu-mỗi-bước)).
+3. `refineTaps` — dò lại khung nút ở 360px.
+4. `snapThumbs` — ảnh nhỏ (≤ 900px) của khung đứng mỗi màn hình (ngay trước khi nút đổi trạng thái).
+5. Màn duyệt: chọn **Gọn / Chi tiết** (`groupUnits`), màn loading ở đầu bước bị bỏ (`dropLeadingAuto`); ✎ chỉnh khung highlight, ✕ bỏ màn hình, hoặc "Giữ 1 bước".
+6. "Tách thành N bước" → `clipStep`: màn đầu mỗi bước bắt đầu từ `settle`.
+7. **Asset** (mục 1): thả nhiều file cùng lúc — mỗi video quay màn hình được tách (lần lượt, theo hàng đợi) thành các **đoạn clip** (`ClipAsset`: các màn của một lần bấm, clip a → end, ảnh màn hình; "Chọn lại cách tách" từng video), **hình** (`ImageAsset`) và **audio** (`AudioAsset`). Tách video chỉ tạo asset, không tự thành bước của clip. Tải ảnh PNG đúng độ phân giải (`captureFrames`) + **JSON asset** (a / b / end / settle / tp, khung `hl`, popup…).
+8. **Dựng clip** (mục 2, `ClipBuilder`, timeline bắt đầu trống — cover, end, bước đều tuỳ chọn): timeline 2 track — **Video**: các block template nối tiếp (kéo để đổi thứ tự; thả đoạn clip / hình từ Asset để thêm block bước tại chỗ thả; + Cover / + Bước / + End); **Audio**: các file audio đặt theo thời điểm bắt đầu (thả audio từ Asset, kéo để dời, ✕ bỏ). Trái: chưa chọn block → **thư viện template** (thẻ có ảnh xem trước, bấm để thêm, kéo vào timeline để thêm đúng chỗ); đang chọn block → input của block (template, asset, các field; "← Template" hoặc bấm lại block để quay về). Thả **đoạn clip** vào track Video → block template **`clip`** (video toàn khung, nền mờ, nhận file + giây bắt đầu / kết thúc); thả **hình** → block bước (hình trong điện thoại); phải: xem trước cả clip kèm audio. **Khung** Ngang 16:9 (1920×1080) / Dọc 9:16 (1080×1920): thư viện, nút + và ô đổi template chỉ liệt kê template của khung; đổi khung → mỗi block lấy template cùng loại của khung mới (template Clip có `clip` / `clip-doc`, banner gắn loại Cover), block không có template phù hợp bị đánh dấu "không hợp khung" và bỏ qua. **🎬 Xuất video** (`exportClip`): MP4 H.264 + AAC, audio trộn theo track, cắt theo độ dài clip, fade-out 0,8s.
+
+## MCP — cho AI dùng tool
+`mcp/server.mjs` (stdio): AI gọi template, xem khung hình, xuất MP4, tách bước video quay màn hình và dựng clip hướng dẫn.
+Server tự build app ra thư mục tạm, mở bằng **Google Chrome** headless (playwright-core) và gọi `window.studio.*`
+(`src/automation.ts`) — cùng code với giao diện. Phần xử lý (tách bước, render, mã hoá) không dùng AI; token chỉ tốn ở kết
+quả trả về (JSON, ảnh khi AI xin xem).
+
+```bash
+yarn mcp                                         # chạy tay (stdio)
+claude mcp add momo-studio -- node "$PWD/mcp/server.mjs"   # hoặc dùng .mcp.json có sẵn ở gốc repo (Claude Code tự nhận)
+```
+Biến môi trường: `CHROME_PATH` (mặc định Chrome đã cài), `MOMO_OUT_DIR` (mặc định `./out`).
+
+| Tool | Làm gì |
+|---|---|
+| `list_templates` | id, loại (cover / clip / step / end; banner có loại cover), khung (ngang / doc), thời lượng, mô tả — lọc theo `kind`, `frame` |
+| `describe_template` | các field input: tên, kiểu, nhãn, mặc định (placeholder) |
+| `render_frame` | ảnh JPEG ở 1–8 mốc thời gian (`"poster"` = khung đại diện), `max_size` px; `save_dir` lưu thêm PNG đầy đủ |
+| `render_video` | 1 hoặc nhiều template nối nhau (cùng khung) + track `audio` → MP4 H.264 (+ AAC) |
+| `analyze_recording` | video quay màn hình → các **đoạn** (mốc thời gian, vùng bấm, popup) — chỉ JSON; gọi lại với `analysis_id` + `level` để đổi Gọn / Chi tiết |
+| `get_segment_images` | ảnh màn hình từng đoạn (mặc định cao 600px) hoặc lưu ra thư mục (`save_dir`, không tốn token) |
+| `build_clip` | như mục Dựng clip: `frame` ngang / doc, `blocks` (mỗi block: `template` hoặc `kind`, + `clip: { analysis_id, segment }` / `image`, `title`, `inputs`; đoạn clip không ghi kind → template Clip toàn khung, `kind: "step"` → điện thoại + highlight), `audio: [{ file, start }]` |
+| `make_tutorial` | lối tắt: [cover] → mọi đoạn (`as`: `step` có tiêu đề, hoặc `clip` toàn khung) → [end], + audio |
+
+Input đều là chuỗi; ảnh / video là **đường dẫn tuyệt đối trên máy** (server chỉ cho trang đọc đúng các file được truyền vào)
+hoặc đường dẫn của app (`/momo/...`). Tool dài (xuất video, tách bước) gửi tiến độ nếu client hỗ trợ.
+Thử trên `public/momo/sample_recording.mp4` (15s): tách 4 đoạn; `make_tutorial` cover + 4 bước + end + audio → 1920×1080 36,7s; `build_clip` khung dọc banner + 2 đoạn clip + audio → 1080×1920 15,5s.
+
+## Mốc bắt đầu mỗi bước
+Mỗi bước là 1 clip riêng. Trong video, màn của một bước bắt đầu (`a`) ngay lúc bấm ở màn trước — để thấy nút bị nhấn và cảnh chuyển. Giữa các màn **trong cùng một bước** vẫn giữ như vậy; còn **màn đầu của bước** nếu bắt đầu ở đó sẽ lộ màn của bước trước + hiệu ứng mở trang / loading. Nên:
+
+- **`settle`** (`detectScenes` → `settleAt`): thời điểm màn mới đã hiện xong — lần đầu tiên sau chỗ chuyển màn mà:
+  - hình **đứng yên ≥ 0,35s** (`d < 1`; `d` = độ lệch xám trung bình so với khung 0,12s trước, bỏ 5% trên — thanh trạng thái). Nhịp dừng ngắn giữa lúc loading không tính;
+  - và **đủ nét**: độ nét (trung bình |Laplacian| trên ảnh xám 101×219) ≥ **85%** độ nét của khung ngay trước lần bấm (`b`). Trang mờ đang tải, skeleton, màn trắng bị loại.
+
+  Không có thay đổi lớn (`d > 6`) trong 0,5s sau chỗ chuyển và khung đầu đã đủ nét → `settle = a`. Không tìm được → `b − 0.3`. Luôn trong khoảng `[a, b − 0.3]`.
+- **`dropLeadingAuto`** (`stepClips.ts`): màn không dò thấy lần bấm (`hl = null`) nằm trước lần bấm đầu tiên của bước (loading, splash — `groupUnits` gom chúng vào đầu bước sau) bị bỏ khỏi bước.
+- **`clipStep`** (`stepClips.ts`): màn đầu của bước lấy `a = settle`.
+
+Số đo trên video mẫu (`public/momo/sample_recording.mp4`): trang mờ đang tải ≈ 2–3, trang đã tải ≈ 28–33 → bước 2 bắt đầu 1.95s (thay vì 0.87s — trang chủ của bước 1), bước 3 7.41s, bước 4 12.21s.
+Giới hạn: skeleton nhiều khối viền rõ có thể đạt ngưỡng nét; màn có chuyển động liên tục (banner tự chạy) không đủ 0,35s đứng yên → bắt đầu ở `b − 0.3`; màn không có lần bấm nhưng có nội dung cần xem ở đầu bước cũng bị bỏ.
+
+## Cấu trúc
+| File | Nội dung | Gốc trong legacy/app/index.html |
+|---|---|---|
+| `src/lib/video.ts` | tạo / tải / tua video, chuyển xám | `makeVideoEl`, `loadVideo`, `seekTo` |
+| `src/lib/detectScenes.ts` | tìm chuyển màn + nút bấm, popup, cùng màn hình (+ mới: `settle`, đo độ nét) | `detectScenes` |
+| `src/lib/refineTaps.ts` | tinh chỉnh khung nút ở full-res | `refineTaps` |
+| `src/lib/groupUnits.ts` | gom màn hình thành bước | `groupUnits`, `SPLIT_LEVELS` |
+| `src/lib/stepClips.ts` | bỏ màn loading đầu bước, mốc bắt đầu clip mỗi bước | (mới) |
+| `src/lib/screenshots.ts` | ảnh nhỏ + ảnh full-res | `snapThumbs` (+ mới: `captureFrames`) |
+| `src/components/HighlightEditor.tsx` | khung chọn highlight (phóng 100–400%) | `openZoomEditor` |
+| `src/lib/exportVideo.ts` | xuất MP4: vẽ từng khung bằng bản canvas của template, mã hoá H.264 (WebCodecs) + `mp4-muxer` | (mới — legacy quay realtime bằng `MediaRecorder`) |
+| `src/components/TemplatePreview.tsx` | input tự động của bước / cover / end cho template (`stepInputs`…), chọn template | (mới) |
+| `src/components/ClipBuilder.tsx` | khối Dựng clip: input block (trái), xem trước cả clip (phải), timeline, xuất video | (mới) |
+| `src/components/StepClip.tsx` | phát một đoạn clip của video quay | (mới) |
+| `src/webcodecs-audio.d.ts` | kiểu WebCodecs audio (AudioEncoder, AudioData) còn thiếu trong TS 5.6 | (mới) |
+| `src/App.tsx` | màn thả video / duyệt tách / kết quả | `offerSplit0`, phần video của `addFiles` |
+
+Thuật toán port 1:1, **giữ nguyên mọi ngưỡng / con số** (đã được duyệt — xem `legacy/docs/01_spec_goc.md` → "Video quay màn hình nhiều bước"). Phần mới, không có trong legacy: `settle` + đo độ nét (`detectScenes`) và `stepClips.ts` — chỉ thêm, không đổi kết quả cũ (số bước, màn, highlight, ảnh chụp).
+
+## Đã có một phần (trong Scenes)
+| Phần | Đã có | Còn thiếu |
+|---|---|---|
+| Render canvas / xuất video | Mọi scene có bản canvas khớp bản React; nút **Xuất video** ghép cover + bước + end ra MP4 1920×1080 30fps, dựng từng khung (không rớt khung) — cần Chrome / Edge (WebCodecs) | Âm thanh; chuyển cảnh giữa các đoạn (hiện bước rời đi về khung đầu rồi bước sau vào) |
+| Cover / end | Scene `cover-icon3d`, `cover-mv`, `end`; trang Tách bước thêm / đổi / bỏ cover, end | Sửa chữ cover ngay trên trang Tách bước (đang là "Tiêu đề tạm") |
+| Bước | Template `step`: đoạn clip → mảng hình → ẩn điện thoại; highlight (làm tối + viền) + chấm tap; camera đưa nút / popup vào khung; headline 2 cho lần bấm thứ 2 | Sửa headline ngay trên trang Tách bước (đang là "Tiêu đề tạm") |
+| Bước dùng ảnh chụp | Template `step` nhận mảng hình (sửa được ở `#/scenes/step`) | Trang Tách bước chỉ nhận video — chưa thả ảnh chụp để tạo bước |
+
+## Chưa làm
+Vẫn ở `legacy/app/index.html` (spec: `legacy/docs/01` → `02` → `03`, file sau ghi đè file trước):
+
+**Highlight trong bước** (hiện chỉ: tối 42% + viền hồng mờ dần vào + chấm tap)
+- **Ô pop kiểu kính** (02 → "Highlight trong màn hình — ô pop kiểu kính"): vùng nút nhấc nổi thành thẻ phóng to (`popZ`, ×1.21–1.99), đục 85%, nền sau ô mờ blur 22·k + trắng 10%, viền trắng 10·k đục 50%, bóng hồng đổ xa.
+- **Vệt sáng** lướt qua ô 0.55–1.05s; **nút lún 6%** lúc tap; **camera đẩy nhẹ ×1.06** trước highlight (01 → "Motion").
+- **Crop thông minh `smartHL`** — nới / tô lại khung highlight theo màu nền (02).
+
+**Bước**
+- **Bản có tay** (cầm máy + tay nhấn: `hand_left2.webp`, 26 khung tay + bóng — `legacy/assets/hands`, 02 → "Bản có tay — bấm thật").
+- **Chuyển màn kiểu iOS push** giữa các ảnh của 1 bước (~0.45s) — hiện đổi thẳng (01).
+- **Kéo / phóng điện thoại** trong khung xem thử, safe zone (01), và **kéo / phóng main visual** ở bìa (03).
+
+**Nhập liệu & chữ**
+- **Thả ảnh chụp màn hình** (nhiều file) để tạo bước — trang Tách bước chỉ nhận video. Mẫu: `legacy/samples/input/IMG_2273→2278.png`.
+- **Ô sửa chữ** cover (Dịch vụ / Headline / Subline) và headline từng bước, cảnh báo quy tắc highlight "…" (02).
+- **AI gợi ý chữ** — bản cũ dùng `window.claude.use('sample')`, phải bỏ hoặc chuyển sang backend: `legacy/ai/README.md`.
+
+**Khung, âm thanh, xuất**
+- **Khung 9:16** — mọi scene hiện chỉ 16:9.
+- **Audio** — nhạc nền + tiếng tap tạo bằng Web Audio, âm logo `legacy/assets/sfx/logo_sfx.wav`.
+
+Nghiệm thu: cùng input trong `legacy/samples/input/`, clip xuất phải giống clip chuẩn trong Drive (`legacy/LINKS.md`) — ~39s cho bản Gọn 4 bước.
+
+## Scenes (React → canvas)
+`#/scenes` trong app: mỗi scene là 1 thư mục `src/scenes/<id>/` gồm bản React (mẫu chuẩn) và bản canvas (port), trang xem có 3 chế độ Design / Render / Both theo cùng thanh thời gian. Tạo mới: `yarn scene:new <id> "Tên"`. Quy tắc viết scene: [src/scenes/README.md](src/scenes/README.md).

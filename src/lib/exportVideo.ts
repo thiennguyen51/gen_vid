@@ -1,0 +1,141 @@
+/* Export the clip (cover → steps → end) as an MP4, in the browser, frame by frame:
+   each frame is drawn with the scene's canvas version (waiting for its video seeks to land), encoded to H.264 with
+   WebCodecs and muxed by mp4-muxer — no real-time recording, so no dropped frames on a slow machine.
+   Audio (optional): the items of the audio track (each at its start time) mixed into one stereo track, cut to the clip
+   length with a short fade-out, encoded to AAC (Opus if the browser has no AAC encoder). */
+import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
+import { sceneById } from '../scenes/_kit/registry';
+import { loadSceneResources } from '../scenes/_kit/stage';
+import { defaultValues, durationOf, type Values } from '../scenes/_kit/types';
+
+/** one block of the clip: a scene template and the inputs passed to it by field name (as in TemplatePreview) */
+export type ClipSegment = { sceneId: string; inputs: Values };
+
+export const FPS = 30;
+const BITRATE = 12e6;      // legacy MediaRecorder: 12 Mbps
+const KEY_EVERY = FPS * 2;
+
+export const canExportVideo = () => typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined';
+
+const valuesOf = (sceneId: string, inputs: Values) => {
+  const v = defaultValues(sceneById(sceneId)!.config);
+  for (const k of Object.keys(v)) if (k in inputs) v[k] = inputs[k];
+  return v;
+};
+
+/** total length (s) of the clip */
+export const clipDuration = (segs: ClipSegment[]) =>
+  segs.reduce((s, g) => s + Math.round(durationOf(sceneById(g.sceneId)!, valuesOf(g.sceneId, g.inputs)) * FPS) / FPS, 0);
+
+async function pickCodec(width: number, height: number) {
+  // H.264 High / Main / Baseline, level 4.0 (1920×1080 @ 30)
+  for (const codec of ['avc1.640028', 'avc1.4d0028', 'avc1.42e028']) {
+    const config: VideoEncoderConfig = { codec, width, height, bitrate: BITRATE, framerate: FPS };
+    if ((await VideoEncoder.isConfigSupported(config)).supported) return config;
+  }
+  throw new Error('Trình duyệt không mã hoá được H.264 — dùng Chrome hoặc Edge bản mới.');
+}
+
+/* ---------- audio ---------- */
+const SR = 48000, FADE = .8;
+/** one item of the audio track: a file placed at `start` s of the clip */
+export type AudioItem = { url: string; start: number };
+type Audio = { buf: AudioBuffer; channels: number; config: AudioEncoderConfig; codec: 'aac' | 'opus' };
+async function prepareAudio(items: AudioItem[], seconds: number): Promise<Audio> {
+  const len = Math.max(1, Math.round(seconds * SR)), mix = new OfflineAudioContext(2, len, SR);
+  for (const it of items) {
+    const data = await (await fetch(it.url)).arrayBuffer();
+    const src = mix.createBufferSource();
+    src.buffer = await mix.decodeAudioData(data);                       // resampled to 48 kHz
+    src.connect(mix.destination);
+    if (it.start < 0) src.start(0, -it.start); else src.start(it.start);
+  }
+  const buf = await mix.startRendering(), channels = 2;
+  for (const [codec, c] of [['aac', 'mp4a.40.2'], ['opus', 'opus']] as const) {
+    const config: AudioEncoderConfig = { codec: c, sampleRate: SR, numberOfChannels: channels, bitrate: 160_000 };
+    if (typeof AudioEncoder !== 'undefined' && (await AudioEncoder.isConfigSupported(config)).supported) return { buf, channels, config, codec };
+  }
+  throw new Error('Trình duyệt không mã hoá được audio (AAC / Opus).');
+}
+async function encodeAudio(a: Audio, seconds: number, add: (c: EncodedAudioChunk, m?: EncodedAudioChunkMetadata) => void) {
+  let failed: Error | null = null;
+  const enc = new AudioEncoder({ output: (c, m) => add(c, m), error: e => { failed = e as Error; } });
+  enc.configure(a.config);
+  const total = Math.min(a.buf.length, Math.round(seconds * SR)), fadeFrom = total - FADE * SR, CH = 4800;
+  const src = Array.from({ length: a.channels }, (_, c) => a.buf.getChannelData(c));
+  for (let off = 0; off < total; off += CH) {
+    const n = Math.min(CH, total - off), data = new Float32Array(n * a.channels);
+    for (let c = 0; c < a.channels; c++) for (let i = 0; i < n; i++) {
+      const k = off + i;
+      data[c * n + i] = src[c][k] * (k > fadeFrom ? Math.max(0, (total - k) / (FADE * SR)) : 1);
+    }
+    const ad = new AudioData({ format: 'f32-planar', sampleRate: SR, numberOfFrames: n, numberOfChannels: a.channels, timestamp: Math.round(off * 1e6 / SR), data });
+    enc.encode(ad); ad.close();
+    if (failed) throw failed;
+  }
+  await enc.flush(); enc.close();
+  if (failed) throw failed;
+}
+
+/** onP: 0..1 over all frames. signal: stop early (throws AbortError). audio: the audio track (cut to the clip). */
+export async function exportClip(segs: ClipSegment[], onP?: (p: number) => void, signal?: AbortSignal, audio?: AudioItem[]): Promise<Blob> {
+  if (!canExportVideo()) throw new Error('Trình duyệt chưa hỗ trợ xuất video (WebCodecs) — dùng Chrome hoặc Edge bản mới.');
+  const scenes = segs.map(g => sceneById(g.sceneId));
+  if (!segs.length || scenes.some(s => !s?.draw)) throw new Error('Có template chưa có bản canvas, chưa xuất được.');
+  const { width, height } = scenes[0]!;
+  const config = await pickCodec(width, height);
+
+  const mixed = audio?.length ? await prepareAudio(audio, clipDuration(segs)) : null;
+  const muxer = new Muxer({
+    target: new ArrayBufferTarget(), video: { codec: 'avc', width, height, frameRate: FPS }, fastStart: 'in-memory',
+    ...(mixed ? { audio: { codec: mixed.codec, numberOfChannels: mixed.channels, sampleRate: SR } } : {}),
+  });
+  let failed: Error | null = null;
+  const enc = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, meta), error: e => { failed = e as Error; } });
+  enc.configure(config);
+
+  const c = document.createElement('canvas'); c.width = width; c.height = height;
+  const ctx = c.getContext('2d')!;
+  const total = Math.round(clipDuration(segs) * FPS);
+  let n = 0;
+  try {
+    for (let s = 0; s < segs.length; s++) {
+      const scene = scenes[s]!, values = valuesOf(segs[s].sceneId, segs[s].inputs);
+      const res = await loadSceneResources(scene, values);
+      try {
+        const frames = Math.round(durationOf(scene, values) * FPS);
+        const paint = (t: number) => {
+          ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.filter = 'none'; ctx.globalCompositeOperation = 'source-over';
+          ctx.clearRect(0, 0, width, height);
+          ctx.save(); scene.draw!(ctx, t, res.images, values, res.videos); ctx.restore();
+        };
+        for (let f = 0; f < frames; f++) {
+          if (signal?.aborted) throw new DOMException('Đã dừng', 'AbortError');
+          if (failed) throw failed;
+          const t = f / FPS;
+          // a draw asks its <video> to seek; the frame is right once the seek has landed → draw again
+          for (let tries = 0; tries < 5; tries++) {
+            paint(t);
+            const busy = Object.values(res.videos).filter(v => v.seeking);
+            if (!busy.length) break;
+            await Promise.all(busy.map(v => new Promise(r => v.addEventListener('seeked', r, { once: true }))));
+          }
+          const frame = new VideoFrame(c, { timestamp: Math.round(n * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
+          enc.encode(frame, { keyFrame: n % KEY_EVERY === 0 });
+          frame.close();
+          n++;
+          if (enc.encodeQueueSize > 8) await new Promise<void>(r => enc.addEventListener('dequeue', () => r(), { once: true }));
+          if (n % 5 === 0) { onP?.(n / total); await new Promise(r => setTimeout(r)); }   // let the page repaint the progress
+        }
+      } finally { res.release(); }
+    }
+    await enc.flush();
+    if (failed) throw failed;
+    if (mixed) await encodeAudio(mixed, n / FPS, (c, m) => muxer.addAudioChunk(c, m));
+    muxer.finalize();
+    onP?.(1);
+    return new Blob([muxer.target.buffer], { type: 'video/mp4' });
+  } finally {
+    if (enc.state !== 'closed') enc.close();
+  }
+}
