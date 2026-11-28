@@ -6,7 +6,9 @@
 import { SCENES, sceneById } from './scenes/_kit/registry';
 import { loadSceneResources } from './scenes/_kit/stage';
 import { accepts, defaultValues, durationOf, overLimit, parseImages, parseShots, posterOf, type SceneKind, type Values } from './scenes/_kit/types';
-import { clipDuration, canExportVideo, exportClip, FPS, type AudioItem, type ClipSegment } from './lib/exportVideo';
+import { AUDIO_SPEED, clipDuration, canExportVideo, exportClip, FPS, VOLUME, type AudioItem, type ClipSegment } from './lib/exportVideo';
+import library, { topics as libraryTopics } from 'virtual:library';
+import { libraryName } from './components/LibraryPanel';
 import { FRAMES, SPEED, clipWideValues, firstFor, fitsFrame, sameSize, sharedOf, type FrameId } from './components/ClipBuilder';
 import { detectScenes, wholeVideoUnit } from './lib/detectScenes';
 import { refineTaps } from './lib/refineTaps';
@@ -58,6 +60,21 @@ async function valuesOf(id: string, inputs: Values = {}) {
     }
   }
   return { scene: s, values: v, unknown };
+}
+
+/* ---------- library: the pictures of public/library with their topics (MoMo services, public/library/tags.json) ---------- */
+function listLibrary(topic?: string, query?: string, group?: string) {
+  if (topic && !libraryTopics.includes(topic)) throw new Error(`Chủ đề "${topic}" không có — dùng: ${libraryTopics.join(', ')}`);
+  const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
+  const q = query ? fold(query) : '';
+  const items = library.filter(it => (!topic || it.tags.includes(topic)) && (!group || it.group === group) &&
+    (!q || fold(`${it.group} ${it.file} ${libraryName(it.file)} ${it.tags.join(' ')}`).includes(q)));
+  return {
+    topics: libraryTopics.map(t => ({ topic: t, count: library.filter(it => it.tags.includes(t)).length })),
+    groups: [...new Set(library.map(it => it.group))],
+    total: items.length,
+    items: items.map(it => ({ path: decodeURI(it.url), name: libraryName(it.file), group: it.group, topics: it.tags, svg: /\.svg$/i.test(it.file) })),
+  };
 }
 
 const DATA_MAX = 400;
@@ -167,8 +184,8 @@ async function pull(key: string, offset: number, len: number) {
   return d.slice(d.indexOf(',') + 1);
 }
 
-/* ---------- audio track: local files, each at its start (missing start → after the previous item) ---------- */
-type AudioIn = { url: string; start?: number };
+/* ---------- audio track: local files, each at its start (missing start → after the previous item), volume and speed ---------- */
+type AudioIn = { url: string; start?: number; volume?: number; speed?: number };
 const audioDur = (url: string) => new Promise<number>((res, rej) => {
   const a = new Audio(); a.preload = 'metadata';
   a.addEventListener('loadedmetadata', () => res(a.duration), { once: true });
@@ -179,8 +196,10 @@ async function audioTrack(items: AudioIn[] = []): Promise<(AudioItem & { dur: nu
   const out: (AudioItem & { dur: number })[] = [];
   let cursor = 0;
   for (const it of items) {
-    const url = await localize(it.url), dur = await audioDur(url), start = it.start ?? cursor;
-    out.push({ url, start, dur }); cursor = start + dur;
+    if (it.volume != null && !(it.volume >= VOLUME.min && it.volume <= VOLUME.max)) throw new Error(`audio ${out.length + 1}: volume chỉ nhận ${VOLUME.min} – ${VOLUME.max}`);
+    if (it.speed != null && !(it.speed >= AUDIO_SPEED.min && it.speed <= AUDIO_SPEED.max)) throw new Error(`audio ${out.length + 1}: speed chỉ nhận ${AUDIO_SPEED.min} – ${AUDIO_SPEED.max}`);
+    const speed = it.speed ?? 1, url = await localize(it.url), dur = await audioDur(url) / speed, start = it.start ?? cursor;
+    out.push({ url, start, dur, volume: it.volume ?? 1, speed }); cursor = start + dur;
   }
   return out;
 }
@@ -326,7 +345,7 @@ async function buildClip(frame: FrameId, blocks: BuildBlock[], audio: AudioIn[] 
   return {
     key: keep(blob), bytes: blob.size, duration: +total.toFixed(2), width: F.w, height: F.h, fps: FPS,
     blocks: segs.map((g, i) => `${i + 1}. ${g.template}`), untitled, unknown: r.unknown,
-    audio: track.map(t => ({ start: +t.start.toFixed(2), end: +Math.min(total, t.start + t.dur).toFixed(2), cut: t.start + t.dur > total })),
+    audio: track.map(t => ({ start: +t.start.toFixed(2), end: +Math.min(total, t.start + t.dur).toFixed(2), cut: t.start + t.dur > total, volume: t.volume, speed: t.speed })),
   };
 }
 
@@ -350,7 +369,7 @@ function tutorial(id: string, steps: StepIn[], cover: Block | null, end: Block |
 
 const studio = {
   ready: true,
-  listTemplates, describeTemplate, renderFrames, renderVideo, textBoxes,
+  listTemplates, describeTemplate, renderFrames, renderVideo, textBoxes, listLibrary,
   analyze, relevel, stepImages, buildClip, tutorial,
   pull, drop: (key: string) => results.delete(key),
 };

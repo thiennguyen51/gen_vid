@@ -142,7 +142,7 @@ const server = new McpServer({ name: 'momo-studio', version: '0.2.0' }, {
     'Banner / 1 template: list_templates → describe_template → render_frame (xem thử) → render_video. ' +
     'Clip từ video quay màn hình: analyze_recording (tách thành các đoạn, chỉ JSON) → get_segment_images nếu cần đọc màn hình → ' +
     'build_clip (lắp block tuỳ ý: template, đoạn clip, hình + track audio) hoặc make_tutorial (cover → mọi đoạn → end). ' +
-    'Ảnh / video / audio là đường dẫn tuyệt đối trên máy.',
+    'Ảnh / video / audio là đường dẫn tuyệt đối trên máy; hình có sẵn của app: list_library (lọc theo chủ đề dịch vụ MoMo) → dùng path của nó. Audio chỉnh được âm lượng (volume 0–2) và tốc độ (speed 0.5–2, giữ cao độ).',
 });
 
 const Inputs = z.record(z.string(), z.any()).optional().describe('Input theo tên field (xem describe_template). Thiếu field nào thì dùng mặc định (placeholder) của template.');
@@ -150,9 +150,11 @@ const Frame = z.enum(['ngang', 'doc']).optional().describe('Khung của clip: ng
 const Audio = z.array(z.object({
   file: z.string().describe('Đường dẫn tuyệt đối tới file audio (.mp3 .m4a .wav)'),
   start: z.number().min(0).optional().describe('Giây bắt đầu trong clip (mặc định: ngay sau audio trước, audio đầu ở 0)'),
-})).optional().describe('Track audio: các file trộn lại, cắt theo độ dài clip, fade-out 0,8s ở cuối');
-const audioIn = list => (list ?? []).map(a => ({ url: fileRef(requireFile(a.file, 'audio')), ...(a.start != null ? { start: a.start } : {}) }));
-const audioNote = a => !a?.length ? '' : `\nAudio: ${a.map(x => `${x.start}s → ${x.end}s${x.cut ? ' (bị cắt ở cuối clip)' : ''}`).join(', ')}`;
+  volume: z.number().min(0).max(2).optional().describe('Âm lượng: 0 = tắt tiếng, 1 = như file gốc (mặc định), 2 = to gấp đôi; vd nhạc nền 0.3 dưới giọng đọc 1'),
+  speed: z.number().min(0.5).max(2).optional().describe('Tốc độ phát, giữ nguyên cao độ: 0.5 (chậm, dài gấp đôi) – 2 (nhanh, ngắn một nửa); mặc định 1. Độ dài trên clip = độ dài file / speed'),
+})).optional().describe('Track audio: các file trộn lại (mỗi file một âm lượng, tốc độ), cắt theo độ dài clip, fade-out 0,8s ở cuối');
+const audioIn = list => (list ?? []).map(a => ({ url: fileRef(requireFile(a.file, 'audio')), ...(a.start != null ? { start: a.start } : {}), ...(a.volume != null ? { volume: a.volume } : {}), ...(a.speed != null ? { speed: a.speed } : {}) }));
+const audioNote = a => !a?.length ? '' : `\nAudio: ${a.map(x => `${x.start}s → ${x.end}s${x.volume != null && x.volume !== 1 ? ` (${Math.round(x.volume * 100)}%)` : ''}${x.speed != null && x.speed !== 1 ? ` (×${x.speed})` : ''}${x.cut ? ' (bị cắt ở cuối clip)' : ''}`).join(', ')}`;
 
 server.registerTool('list_templates', {
   title: 'Danh sách template',
@@ -168,6 +170,19 @@ server.registerTool('list_templates', {
   if (frame) list = list.filter(t => t.frame === frame);
   return { content: [text(list)] };
 }));
+
+server.registerTool('list_library', {
+  title: 'Hình trong Library',
+  description: 'Hình có sẵn của app (public/library: 3D, icon dịch vụ, illustration, ảnh chụp), mỗi hình gắn chủ đề là dịch vụ MoMo ' +
+    '(Chuyển tiền, Bảo hiểm, Giao thông…). Trả về danh sách chủ đề (+ số hình) và các hình khớp bộ lọc. ' +
+    '`path` của hình dùng thẳng làm input image / images của template (vd icon, visual) hoặc image của block bước.',
+  inputSchema: {
+    topic: z.string().optional().describe('Chỉ lấy hình của chủ đề này (tên đúng như trong danh sách topics; gọi không lọc để xem danh sách)'),
+    query: z.string().optional().describe('Tìm theo tên file / nhóm / chủ đề, không dấu cũng được (vd "voucher", "bao hiem")'),
+    group: z.string().optional().describe('Chỉ lấy một nhóm (thư mục): 3D, BU Icon, Illustration, Photography'),
+  },
+  annotations: { readOnlyHint: true },
+}, tool(async ({ topic, query, group }) => ({ content: [text(await call('listLibrary', topic, query, group))] })));
 
 server.registerTool('describe_template', {
   title: 'Input của template',
@@ -276,7 +291,7 @@ const BlockIn = z.object({
   kind: z.enum(['cover', 'clip', 'step', 'content', 'end']).optional().describe('Loại block khi không ghi template'),
   clip: z.object({ analysis_id: z.string(), segment: z.number().int().min(1) }).optional()
     .describe('Đoạn clip từ analyze_recording. Không ghi template / kind → block clip toàn khung; kind "step" → điện thoại + highlight'),
-  image: z.string().optional().describe('Hình (đường dẫn tuyệt đối) làm màn hình trong điện thoại của block bước'),
+  image: z.string().optional().describe('Hình (đường dẫn tuyệt đối, hoặc path từ list_library) làm màn hình trong điện thoại của block bước'),
   title: z.string().optional().describe('Tiêu đề (headline / title của template)'),
   title2: z.string().optional().describe('Tiêu đề cho lần bấm thứ 2 (block bước)'),
   transition: z.boolean().optional().describe('Chạy chuyển cảnh cuối của template (template có transition trong list_templates: "text" = chữ rời đi + tối dần, "fade" = tối dần); mặc định tắt'),
@@ -284,7 +299,8 @@ const BlockIn = z.object({
   label: z.string().optional().describe('Nhãn block bước, mặc định "Bước N"'),
   inputs: Inputs,
 });
-const blockIn = b => ({ ...b, ...(b.image ? { image: fileRef(requireFile(b.image, 'hình')) } : {}), inputs: b.inputs ? prepInputs(b.inputs) : undefined });
+const appFile = p => typeof p === 'string' && p.startsWith('/library/') && !localPath(p);   // a picture of the app's library (list_library)
+const blockIn = b => ({ ...b, ...(b.image ? { image: appFile(b.image) ? b.image : fileRef(requireFile(b.image, 'hình')) } : {}), inputs: b.inputs ? prepInputs(b.inputs) : undefined });
 
 server.registerTool('build_clip', {
   title: 'Dựng clip từ các block',

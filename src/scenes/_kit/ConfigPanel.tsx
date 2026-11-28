@@ -128,7 +128,7 @@ function dropPicture(onPick: (url: string) => void, setOver: (b: boolean) => voi
 }
 
 /** "Chọn từ Library…": the pictures of public/library in a dialog — click one to take it */
-function LibraryPick({ label = 'Chọn từ Library…', selected, onPick }: { label?: string; selected?: string; onPick: (url: string) => void }) {
+export function LibraryPick({ label = 'Chọn từ Library…', selected, onPick }: { label?: string; selected?: string; onPick: (url: string) => void }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return;

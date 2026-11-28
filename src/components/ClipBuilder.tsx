@@ -6,18 +6,20 @@
    right, Inspector: the selected block (template, asset, fields) · bottom: the timeline —
      video track: blocks side by side, as long as they last; drag a block to reorder, drop a clip / image asset to add a
                   step block there
-     audio track: audio items at their start time; drag to move, drop an audio asset to add one
+     audio track: audio items at their start time; drag to move, drop an audio asset to add one, click → its volume and
+     speed in the Inspector
    Values of a block = template defaults < what the page passes (`auto`) < the user's edits < the clip-wide fields
    (`shared` fields: logo, colour set… — one value for every block). */
 import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { sceneById, scenesOfKind } from '../scenes/_kit/registry';
 import { CanvasStage, Fit, useClock, useSceneResources } from '../scenes/_kit/stage';
 import { accepts, defaultValues, durationOf, posterOf, type RegisteredScene, type SceneKind, type Values } from '../scenes/_kit/types';
-import { FPS, canExportVideo, exportClip, type ClipSegment } from '../lib/exportVideo';
+import { AUDIO_SPEED, FPS, VOLUME, canExportVideo, clampAudioSpeed, clampVolume, exportClip, type ClipSegment } from '../lib/exportVideo';
 import { saveBlob } from '../lib/screenshots';
 import { TemplateInputs, autoValues, editedFields } from './TemplateInputs';
 import { TemplateSelect } from './TemplatePreview';
 import { LibraryPanel } from './LibraryPanel';
+import { AskAI } from './AskAI';
 import { LEAVE_KEY } from '../scenes/_kit/leave';
 import { GroupHead, useCollapsed } from './Collapse';
 import '../scenes/_kit/scenes.css';
@@ -27,7 +29,8 @@ export type ClipBlock = { key: string; kind: SceneKind; label: string; sceneId: 
 export type AssetKind = 'clip' | 'image' | 'audio';
 export type AssetRef = { id: string; label: string; kind: AssetKind };
 /** an item of the audio track */
-export type AudioClip = { key: string; asset: string; label: string; url: string; dur: number; start: number };
+/** dur: on the clip (the file's length / speed) */
+export type AudioClip = { key: string; asset: string; label: string; url: string; dur: number; start: number; volume: number; speed: number };
 
 /** drag & drop between the asset list and the timeline: "<kind>|<id>" */
 export const ASSET_MIME = 'application/x-momo-asset';
@@ -79,6 +82,10 @@ type Props = {
   onAudioFiles: (files: FileList) => void;
   onAudioMove: (key: string, start: number) => void;
   onAudioRemove: (key: string) => void;
+  /** volume of an audio item, 0…2 (VOLUME) */
+  onAudioVolume: (key: string, volume: number) => void;
+  /** speed of an audio item, ×0.5…×2 (AUDIO_SPEED), the pitch kept */
+  onAudioSpeed: (key: string, speed: number) => void;
   fileName: string;
   /** content of the Asset tab (drop zone, splitting, asset list) and the number shown on the tab */
   assetPanel: ReactNode;
@@ -172,24 +179,31 @@ function TemplateBox({ scene, kind, wide, onAdd, onClose }: { scene: RegisteredS
   );
 }
 
-/** the audio track during preview: each item plays while the playhead is inside it */
+/** the audio track during preview: each item plays while the playhead is inside it, through a gain node (its volume,
+    above 1 too — an <audio> element stops at 1) */
 function useAudioPlayback(audio: AudioClip[], t: number, playing: boolean) {
-  const els = useRef(new Map<string, HTMLAudioElement>());
+  const els = useRef(new Map<string, { el: HTMLAudioElement; gain: GainNode }>()), ctx = useRef<AudioContext | null>(null);
   useEffect(() => {   // one element per item; dropped with the item
     const m = els.current;
-    for (const a of audio) if (!m.has(a.key) || m.get(a.key)!.dataset.src !== a.url) {
-      m.get(a.key)?.pause();
-      const el = new Audio(a.url); el.preload = 'auto'; el.dataset.src = a.url; m.set(a.key, el);
+    for (const a of audio) if (!m.has(a.key) || m.get(a.key)!.el.dataset.src !== a.url) {
+      m.get(a.key)?.el.pause();
+      const ac = ctx.current ??= new AudioContext();
+      const el = new Audio(a.url); el.preload = 'auto'; el.dataset.src = a.url;
+      const gain = ac.createGain(); ac.createMediaElementSource(el).connect(gain).connect(ac.destination);
+      m.set(a.key, { el, gain });
     }
-    for (const [k, el] of m) if (!audio.some(a => a.key === k)) { el.pause(); m.delete(k); }
+    for (const [k, { el }] of m) if (!audio.some(a => a.key === k)) { el.pause(); m.delete(k); }
+    for (const a of audio) { const x = m.get(a.key)!; x.gain.gain.value = a.volume; x.el.playbackRate = a.speed; x.el.preservesPitch = true; }
   }, [audio]);
-  useEffect(() => () => { els.current.forEach(el => el.pause()); }, []);
+  useEffect(() => () => { els.current.forEach(({ el }) => el.pause()); ctx.current?.close(); }, []);
+  useEffect(() => { if (playing) ctx.current?.resume(); }, [playing]);
   useEffect(() => {
     for (const a of audio) {
-      const el = els.current.get(a.key); if (!el) continue;
+      const el = els.current.get(a.key)?.el; if (!el) continue;
       const inside = playing && t >= a.start && t < a.start + a.dur;
-      if (inside && el.paused) { el.currentTime = t - a.start; el.play().catch(() => {}); }
-      else if (inside && Math.abs(el.currentTime - (t - a.start)) > .3) el.currentTime = t - a.start;   // drift / seek
+      const at = (t - a.start) * a.speed;   // in the file
+      if (inside && el.paused) { el.currentTime = at; el.play().catch(() => {}); }
+      else if (inside && Math.abs(el.currentTime - at) > .3) el.currentTime = at;   // drift / seek
       else if (!inside && !el.paused) el.pause();
     }
   }, [audio, t, playing]);
@@ -205,7 +219,7 @@ export function ClipBuilder(p: Props) {
   const ofFrame = (k: SceneKind) => scenesOfKind(k).filter(sc => fitsFrame(sc, p.frame));
   const scale = Math.max(total, 1);                 // seconds across the track width
   const { t, setT, playing, setPlaying } = useClock(total || 1, false);
-  const [sel, setSel] = useState<string | null>(null);
+  const [sel, setSel] = useState<string | null>(null), [selAud, setSelAud] = useState<string | null>(null);   // a block · an audio item
   /** template picked in the browser: shown in the preview under the list */
   const [tpl, setTpl] = useState<{ kind: SceneKind; id: string } | null>(null);
   const tplScene = tpl && fitsFrame(sceneById(tpl.id), p.frame) ? sceneById(tpl.id)! : null;
@@ -227,6 +241,8 @@ export function ClipBuilder(p: Props) {
   useEffect(() => { if (t > total) setT(total); }, [t, total]);   // eslint-disable-line react-hooks/exhaustive-deps
   // the selected block is gone → select the first one
   useEffect(() => { if (sel && !all.some(g => g.b.key === sel)) setSel(null); }, [sel, all]);
+  useEffect(() => { if (sel) setSelAud(null); }, [sel]);
+  useEffect(() => { if (selAud && !audio.some(a => a.key === selAud)) setSelAud(null); }, [selAud, audio]);
 
   /* ---------- export ---------- */
   const [exporting, setExporting] = useState<number | null>(null), [err, setErr] = useState('');
@@ -237,7 +253,7 @@ export function ClipBuilder(p: Props) {
     setExporting(0); setErr(''); setPlaying(false);
     try {
       const blob = await exportClip(segs.map((g): ClipSegment => ({ sceneId: g.b.sceneId, inputs: g.inputs, speed: g.speed, transition: !!g.b.transition })), x => setExporting(x), ctl.signal,
-        audio.filter(a => a.start < total).map(a => ({ url: a.url, start: a.start })), { w: F.w, h: F.h });
+        audio.filter(a => a.start < total).map(a => ({ url: a.url, start: a.start, volume: a.volume, speed: a.speed })), { w: F.w, h: F.h });
       saveBlob(blob, `${p.fileName}.mp4`);
     } catch (e) {
       if ((e as Error).name !== 'AbortError') setErr('Không xuất được video: ' + ((e as Error).message || e));
@@ -304,12 +320,20 @@ export function ClipBuilder(p: Props) {
 
   /* ---------- timeline: audio track ---------- */
   const [audioOver, setAudioOver] = useState(false);
+  const curAud = audio.find(a => a.key === selAud) ?? null;
   const dragAudio = (e: React.PointerEvent, a: AudioClip) => {
     if ((e.target as HTMLElement).closest('button')) return;
     e.preventDefault();
     const x0 = e.clientX, s0 = a.start, w = track.current!.getBoundingClientRect().width;
-    const move = (ev: PointerEvent) => p.onAudioMove(a.key, Math.max(0, Math.round((s0 + (ev.clientX - x0) / w * scale) * 10) / 10));
-    const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); };
+    let moved = false;
+    const move = (ev: PointerEvent) => {
+      if (Math.abs(ev.clientX - x0) > 3) moved = true;
+      if (moved) p.onAudioMove(a.key, Math.max(0, Math.round((s0 + (ev.clientX - x0) / w * scale) * 10) / 10));
+    };
+    const up = () => {
+      removeEventListener('pointermove', move); removeEventListener('pointerup', up);
+      if (!moved) { setSel(null); setSelAud(k => k === a.key ? null : a.key); }   // a click: select it (its volume in the Inspector)
+    };
     addEventListener('pointermove', move); addEventListener('pointerup', up);
   };
 
@@ -340,6 +364,8 @@ export function ClipBuilder(p: Props) {
         <div className="seg cb-frame" title="Khung của clip">
           {(Object.keys(FRAMES) as FrameId[]).map(f => <button key={f} className={f === p.frame ? 'on' : ''} onClick={() => p.onFrame(f)}>{FRAMES[f].label}</button>)}
         </div>
+        <AskAI frame={p.frame} />
+        <a className="st-lic" href="/THIRD_PARTY_NOTICES.txt" target="_blank" rel="noreferrer" title="Thư viện mã nguồn mở dùng trong app và giấy phép của chúng">Giấy phép</a>
         <div className="cb-exp">
           {exporting != null
             ? <>
@@ -419,10 +445,39 @@ export function ClipBuilder(p: Props) {
 
       {/* inspector: inputs of the selected block */}
       <aside className="st-panel st-insp">
-        {!cur && (
+        {!cur && curAud && (
+          <>
+            <div className="st-panel-h">
+              <b>♪ Audio</b>
+              <span className="cb-acts">
+                <button className="lnk" onClick={() => p.onAudioRemove(curAud.key)}>Bỏ khỏi timeline</button>
+                <button className="lnk" onClick={() => setSelAud(null)} title="Bỏ chọn">✕</button>
+              </span>
+            </div>
+            <div className="st-panel-b">
+              <div className="hint" style={{ margin: '0 0 8px' }}>{curAud.label} · bắt đầu {fmt(curAud.start)} · dài {fmt(curAud.dur)}{curAud.start + curAud.dur > total ? ' · bị cắt ở cuối clip' : ''}</div>
+              <label className="cb-asset cb-speedrow">
+                <span>Âm lượng</span>
+                <input type="range" min={VOLUME.min} max={VOLUME.max} step={.05} value={curAud.volume}
+                  onChange={e => p.onAudioVolume(curAud.key, clampVolume(+e.target.value))} />
+                <b>{Math.round(curAud.volume * 100)}%</b>
+                {curAud.volume !== 1 && <button className="lnk" onClick={() => p.onAudioVolume(curAud.key, 1)}>100%</button>}
+              </label>
+              <label className="cb-asset cb-speedrow">
+                <span>Tốc độ</span>
+                <input type="range" min={Math.log2(AUDIO_SPEED.min)} max={Math.log2(AUDIO_SPEED.max)} step={.01} value={Math.log2(curAud.speed)}
+                  onChange={e => p.onAudioSpeed(curAud.key, clampAudioSpeed(2 ** Number(e.target.value)))} />
+                <b>×{curAud.speed}</b>
+                {curAud.speed !== 1 && <button className="lnk" onClick={() => p.onAudioSpeed(curAud.key, 1)}>×1</button>}
+              </label>
+              <div className="hint" style={{ margin: '4px 0 0' }}>Âm lượng: 0% = tắt tiếng · 100% = như file gốc · tối đa 200%. Tốc độ ×0,5 – ×2, giữ nguyên cao độ giọng (dài {fmt(curAud.dur * curAud.speed)} → {fmt(curAud.dur)}). Áp dụng khi xem trước và khi xuất video.</div>
+            </div>
+          </>
+        )}
+        {!cur && !curAud && (
           <div className="st-panel-b st-insp-empty">
             <b>Inspector</b>
-            <span className="hint">Bấm một block trên timeline để đổi template, chọn asset và sửa input.</span>
+            <span className="hint">Bấm một block trên timeline để đổi template, chọn asset và sửa input · bấm một audio để chỉnh âm lượng, tốc độ.</span>
             {all.length > 0 && <span className="hint">{all.length} block · {fmt(total)} · {F.label}</span>}
           </div>
         )}
@@ -514,9 +569,11 @@ export function ClipBuilder(p: Props) {
             onDrop={e => { e.preventDefault(); setAudioOver(false); const a = parseDrag(e.dataTransfer); if (a?.kind === 'audio') p.onAudioAdd(a.id, Math.round(timeAt(e.clientX) * 10) / 10); }}>
             {!audio.length && <span className="cb-audio-hint">Kéo audio từ Asset vào đây</span>}
             {audio.map(a => (
-              <div key={a.key} className={'cb-aud' + (a.start + a.dur > total ? ' cut' : '')} style={{ left: pct(a.start), width: pct(a.dur) }}
-                onPointerDown={e => dragAudio(e, a)} title={`${a.label} · bắt đầu ${fmt(a.start)} · dài ${fmt(a.dur)} — kéo để dời`}>
-                <span>♪ {a.label}</span>
+              <div key={a.key} className={'cb-aud' + (a.start + a.dur > total ? ' cut' : '') + (a.key === selAud ? ' sel' : '') + (a.volume === 0 ? ' mute' : '')} style={{ left: pct(a.start), width: pct(a.dur) }}
+                onPointerDown={e => dragAudio(e, a)} title={`${a.label} · bắt đầu ${fmt(a.start)} · dài ${fmt(a.dur)} · âm lượng ${Math.round(a.volume * 100)}% · tốc độ ×${a.speed} — kéo để dời, bấm để chỉnh âm lượng / tốc độ`}>
+                <span>{a.volume === 0 ? '🔇' : '♪'} {a.label}</span>
+                {a.volume !== 1 && <em>{Math.round(a.volume * 100)}%</em>}
+                {a.speed !== 1 && <em>×{a.speed}</em>}
                 <button onClick={() => p.onAudioRemove(a.key)} title="Bỏ khỏi timeline">✕</button>
               </div>
             ))}

@@ -1,7 +1,9 @@
 /* Export the clip (cover → steps → end) as an MP4, in the browser, frame by frame:
    each frame is drawn with the scene's canvas version (waiting for its video seeks to land), encoded to H.264 with
    WebCodecs and muxed by mp4-muxer — no real-time recording, so no dropped frames on a slow machine.
-   Audio (optional): the items of the audio track (each at its start time) mixed into one stereo track, cut to the clip
+   Audio (optional): the items of the audio track (each at its start time, volume and speed — sped up / slowed down with
+   the pitch kept, SoundTouch — LGPL-2.1, so loaded as its own chunk, only when an item is not at ×1; see
+   THIRD_PARTY_NOTICES.txt) mixed into one stereo track, cut to the clip
    length with a short fade-out, encoded to AAC (Opus if the browser has no AAC encoder). */
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
 import { sceneById } from '../scenes/_kit/registry';
@@ -42,16 +44,47 @@ async function pickCodec(width: number, height: number) {
 
 /* ---------- audio ---------- */
 const SR = 48000, FADE = .8;
-/** one item of the audio track: a file placed at `start` s of the clip */
-export type AudioItem = { url: string; start: number };
+/** volume of an audio item: 0 (muted) … 1 (as recorded) … 2 (twice as loud) */
+export const VOLUME = { min: 0, max: 2 };
+export const clampVolume = (v: number) => Math.round(Math.min(VOLUME.max, Math.max(VOLUME.min, v)) * 100) / 100;
+/** speed of an audio item: ×0.5 (twice as long) … ×2 (half as long), the pitch kept */
+export const AUDIO_SPEED = { min: .5, max: 2 };
+export const clampAudioSpeed = (v: number) => Math.round(Math.min(AUDIO_SPEED.max, Math.max(AUDIO_SPEED.min, v)) * 100) / 100;
+/** one item of the audio track: a file placed at `start` s of the clip, at `volume` and `speed` (default 1) —
+    on the clip it lasts its file's length / speed */
+export type AudioItem = { url: string; start: number; volume?: number; speed?: number };
+
+/** `buf` played `speed` times faster with the same pitch (WSOLA of SoundTouch), as a new buffer of ctx */
+async function stretch(ctx: BaseAudioContext, buf: AudioBuffer, speed: number): Promise<AudioBuffer> {
+  const { SimpleFilter, SoundTouch } = await import('soundtouchjs');
+  const L = buf.getChannelData(0), R = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L, n = L.length;
+  const st = new SoundTouch(); st.tempo = speed;
+  const filter = new SimpleFilter({
+    extract(target, frames, pos) {   // past the end: silence (the pipe keeps a tail back until it is pushed through)
+      for (let i = 0; i < frames; i++) { const k = pos + i; target[i * 2] = k < n ? L[k] : 0; target[i * 2 + 1] = k < n ? R[k] : 0; }
+      return Math.max(0, Math.min(frames, n + SR / 2 - pos));
+    },
+  }, st);
+  const len = Math.ceil(n / speed), out = ctx.createBuffer(2, len, buf.sampleRate), oL = out.getChannelData(0), oR = out.getChannelData(1);
+  const chunk = new Float32Array(4096 * 2);
+  for (let at = 0; at < len;) {
+    const got = filter.extract(chunk, Math.min(4096, len - at));
+    if (!got) break;
+    for (let i = 0; i < got; i++) { oL[at + i] = chunk[i * 2]; oR[at + i] = chunk[i * 2 + 1]; }
+    at += got;
+  }
+  return out;
+}
 type Audio = { buf: AudioBuffer; channels: number; config: AudioEncoderConfig; codec: 'aac' | 'opus' };
 async function prepareAudio(items: AudioItem[], seconds: number): Promise<Audio> {
   const len = Math.max(1, Math.round(seconds * SR)), mix = new OfflineAudioContext(2, len, SR);
   for (const it of items) {
     const data = await (await fetch(it.url)).arrayBuffer();
     const src = mix.createBufferSource();
-    src.buffer = await mix.decodeAudioData(data);                       // resampled to 48 kHz
-    src.connect(mix.destination);
+    const raw = await mix.decodeAudioData(data), speed = clampAudioSpeed(it.speed ?? 1);   // resampled to 48 kHz
+    src.buffer = speed === 1 ? raw : await stretch(mix, raw, speed);
+    const gain = mix.createGain(); gain.gain.value = clampVolume(it.volume ?? 1);
+    src.connect(gain).connect(mix.destination);
     if (it.start < 0) src.start(0, -it.start); else src.start(it.start);
   }
   const buf = await mix.startRendering(), channels = 2;

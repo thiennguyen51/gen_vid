@@ -34,7 +34,7 @@ const dragAsset = (kind: Asset['kind'], id: string, url?: string) => ({
 
 /** a block of the clip as the user set it: template + (step) the clip / image asset it takes */
 type BlockSpec = { key: string; kind: SceneKind; sceneId: string; asset: string | null; speed?: number; transition?: boolean };
-type AudioSpec = { key: string; asset: string; start: number };
+type AudioSpec = { key: string; asset: string; start: number; volume?: number; speed?: number };
 let seq = 0;
 /** the first template of a kind in a frame */
 const tplFor = (kind: SceneKind, f: FrameId) => firstFor(scenesOfKind(kind), f);
@@ -274,7 +274,7 @@ export default function App() {
   }
   const addAudio = (asset: string, start?: number) => setTrack(tr => {
     // default: after the last item on the track
-    const s = start ?? tr.reduce((m, x) => Math.max(m, x.start + (audios.find(a => a.id === x.asset)?.dur ?? 0)), 0);
+    const s = start ?? tr.reduce((m, x) => Math.max(m, x.start + (audios.find(a => a.id === x.asset)?.dur ?? 0) / (x.speed ?? 1)), 0);
     return [...tr, { key: `a${++seq}`, asset, start: s }];
   });
 
@@ -284,7 +284,7 @@ export default function App() {
   ];
   const audioClips: AudioClip[] = track.flatMap(x => {
     const a = audios.find(y => y.id === x.asset);
-    return a ? [{ key: x.key, asset: a.id, label: a.name, url: a.url, dur: a.dur, start: x.start }] : [];
+    return a ? [{ key: x.key, asset: a.id, label: a.name, url: a.url, dur: a.dur / (x.speed ?? 1), start: x.start, volume: x.volume ?? 1, speed: x.speed ?? 1 }] : [];
   });
   const used = new Set<string | null>([...specs.map(b => b.asset), ...track.map(x => x.asset)]);
   const editU = split && editing != null ? split.units[editing] : null;
@@ -426,6 +426,8 @@ export default function App() {
           }
         }}
         onAudioMove={(key, start) => setTrack(tr => tr.map(x => x.key === key ? { ...x, start } : x))}
+        onAudioVolume={(key, volume) => setTrack(tr => tr.map(x => x.key === key ? { ...x, volume } : x))}
+        onAudioSpeed={(key, speed) => setTrack(tr => tr.map(x => x.key === key ? { ...x, speed } : x))}
         onAudioRemove={key => setTrack(tr => tr.filter(x => x.key !== key))}
       />
 
