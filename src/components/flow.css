@@ -1,0 +1,124 @@
+
+/* Mascot: floating guide + speech bubble. Spots: next to the 340px left panel / the empty right end of the preview's
+   play bar, just above the timeline (~164px) / the middle of the top bar in Render (clear of the export button) */
+.mascot{position:fixed;z-index:30;display:flex;gap:10px;align-items:flex-start;pointer-events:none;transition:left .5s,top .5s,right .5s,bottom .5s}
+.mascot img,.mascot i{flex:none;width:84px;height:84px;object-fit:contain;animation:mascot-float 3s ease-in-out infinite}
+.mascot i{display:grid;place-items:center;border-radius:50%;background:var(--pink,#FDEFF4);border:2px solid var(--mm2,#F95396);font-size:38px;font-style:normal}
+.mascot p{position:relative;max-width:240px;margin:8px 0 0;padding:10px 12px;background:#fff;color:var(--ink,#1B1B1F);border:1px solid var(--line,#EFDCE4);border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.08);font-size:13px;line-height:1.45;white-space:pre-line}
+.mascot.closable p{padding-right:28px}
+.mascot-x{position:absolute;top:4px;right:4px;width:20px;height:20px;padding:0;border:0;border-radius:6px;background:none;color:var(--mute,#8A8A93);font-size:12px;line-height:20px;cursor:pointer;pointer-events:auto}
+.mascot-x:hover{background:var(--pink2,#FDF3F7);color:var(--mm,#A50064)}
+/* bubble tail, pointing at the mascot */
+.mascot p::before{content:'';position:absolute;top:16px;left:-6px;width:10px;height:10px;background:#fff;border-left:1px solid var(--line,#EFDCE4);border-bottom:1px solid var(--line,#EFDCE4);transform:rotate(45deg)}
+.mascot.at-form{left:360px;top:120px}
+/* edit: small, at the bottom-right of the preview panel (its play bar is empty there), bubble on its left */
+.mascot.at-timeline{right:28px;bottom:172px;flex-direction:row-reverse;align-items:flex-end}
+.mascot.at-timeline img,.mascot.at-timeline i{width:56px;height:56px;font-size:26px}
+.mascot.at-timeline p{margin:0;max-width:320px}
+.mascot.at-timeline p::before{top:auto;bottom:14px;left:auto;right:-6px;transform:rotate(-135deg)}
+/* Render: in the top bar, centred — the panel's top row (back · export) stays clear */
+.mascot.at-render{left:50%;top:6px;transform:translateX(-50%);align-items:center}
+.mascot.at-render img,.mascot.at-render i{width:40px;height:40px;font-size:20px}
+.mascot.at-render p{margin:0;max-width:420px;padding-top:7px;padding-bottom:7px}
+.mascot.at-render p::before{top:calc(50% - 5px)}
+.mascot.busy p::after{content:'…'}
+/* next to a form field: glides from field to field (left / top set inline), the bubble pops in with each new line */
+.mascot.at-anchor{transition:left .6s cubic-bezier(.34,1.3,.5,1),top .6s cubic-bezier(.34,1.3,.5,1);align-items:center}
+.mascot.at-anchor p{margin:0;animation:mascot-say .35s ease-out}
+.mascot.at-anchor p::before{top:calc(50% - 5px)}
+@keyframes mascot-say{from{opacity:0;transform:translateX(-6px) scale(.96)}}
+@keyframes mascot-float{50%{transform:translateY(-8px)}}
+.mascot.at-render img,.mascot.at-render i{animation-name:mascot-float-sm}
+@keyframes mascot-float-sm{50%{transform:translateY(-3px)}}
+@media (prefers-reduced-motion:reduce){.mascot,.mascot.at-anchor{transition:none}.mascot.at-anchor p{animation:none}.mascot img,.mascot i{animation:none}}
+@media (max-width:760px){.mascot img,.mascot i{width:56px;height:56px;font-size:26px}.mascot p{max-width:180px}.mascot.at-form,.mascot.at-render{left:16px;right:auto;top:auto;bottom:16px;transform:none}}
+
+/* NeedForm (step 1) */
+.nf{display:flex;flex-direction:column;gap:10px;padding:12px}
+.nf-card{display:flex;flex-direction:column;gap:6px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.nf-card .hint{margin:0}
+.nf-lab{display:block;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}
+.nf-sel{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;font:13.5px var(--f);color:var(--ink)}
+.nf-txt{width:100%;resize:vertical;min-height:110px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;font:13.5px/1.5 var(--f)}
+.nf-sel:focus,.nf-txt:focus{outline:none;border-color:var(--mm2)}
+.nf-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.nf .seg button:disabled{opacity:.4;cursor:not-allowed}
+.nf-sizes{display:flex;flex-wrap:wrap;gap:6px}
+.nf-size{display:flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--line);border-radius:9px;font-size:13px;font-weight:600;cursor:pointer}
+.nf-size:has(input:checked){border-color:var(--mm2);background:var(--pink2);color:var(--mm)}
+.nf-size input{accent-color:var(--mm);margin:0}
+.nf-size.dis{opacity:.5;cursor:not-allowed}
+.nf-size em{font-style:normal;font-size:10px;font-weight:700;color:var(--mute);background:var(--pink2);border-radius:6px;padding:0 5px}
+.nf-chips{display:flex;flex-wrap:wrap;gap:6px}
+.nf-chip{display:flex;align-items:center;gap:6px;max-width:240px;padding:3px 8px 3px 3px;border:1px solid var(--line);border-radius:9px;background:#fff;font-size:12px}
+.nf-chip img,.nf-chip i{flex:none;width:28px;height:28px;border-radius:6px;object-fit:cover;background:var(--pink2);display:grid;place-items:center;font-style:normal;font-size:14px}
+.nf-chip.k-clip i{background:#2a2a2e;color:#fff}
+.nf-chip span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nf-card .notice{margin:0;display:flex;gap:8px;align-items:flex-start}
+.nf-card .ap-reading .prog{margin:6px 0 0}
+.nf-foot{display:flex;flex-direction:column;gap:8px;padding-top:2px}
+.nf-err{padding:9px 12px;border-radius:10px;background:#FDECEA;color:#B3261E;font-size:13px}
+.nf-warn{padding:8px 12px;border-radius:10px;background:#FFF4DC;color:#8A5A00;font-size:12.5px}
+.nf-go{flex:1}
+
+/* RenderStep: the clip in every picked frame side by side (portrait narrower) + export of one MP4 per frame */
+.rd{display:flex;flex-direction:column;gap:10px;padding:10px 12px;min-height:0}
+.rd-top{flex:none;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.rd-top > b{font:400 15px var(--fd)}
+.rd-exp{margin-left:auto;display:flex;align-items:center;gap:10px}
+.rd-exp .prog{width:160px;margin:0}
+.rd-exp .hint{margin:0;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rd > .notice,.rd > .hint{margin:0}
+.rd-row{flex:1;min-height:0;display:flex;gap:16px;align-items:stretch;justify-content:center}
+.rd-cell{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;gap:6px}
+.rd-cell.doc{flex:.56}
+.rd-h{flex:none;display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.rd-h b{font:400 14px var(--fd)}
+.rd-h span{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+.rd-stage{flex:1;min-height:0;display:grid;place-items:center;container-type:size}
+.rd-ctl{flex:none;display:flex;align-items:center;gap:10px}
+.rd-ctl .play{width:36px;height:36px}
+.rd-ctl .play:disabled{opacity:.4;cursor:default}
+.rd-bar{flex:1;height:6px;border-radius:4px;background:var(--pink2,#FDF3F7);box-shadow:inset 0 0 0 1px #F0C9DA;cursor:pointer;overflow:hidden}
+.rd-bar i{display:block;height:100%;background:var(--mm,#A50064)}
+.rd-time{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.rd-bar:focus-visible{outline:2px solid var(--mm2,#F95396);outline-offset:2px}
+.rd-files{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px}
+.rd-files .hint{margin:0}
+.rd-skip{flex:none;font-size:12px;color:#B3261E;background:#FFF0F3;border-radius:8px;padding:6px 10px}
+@media (max-width:760px){.rd-row{flex-direction:column}.rd-cell,.rd-cell.doc{flex:1}.rd-exp{margin-left:0}}
+
+/* DetailPanel (step 2): header · tabs · body · footer, inside the 340px left panel */
+.dp{flex:1;min-height:0;display:flex;flex-direction:column}
+.dp-head{justify-content:space-between}
+.dp-back{flex:none;text-decoration:none;font-weight:700;font-size:13px}
+.dp-head .cb-acts{min-width:0;align-items:center;gap:10px}
+.dp-head .dp-cur{min-width:0;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:400 14px var(--fd)}
+.dp .cb-acts .lnk{flex:none;text-decoration:none;font-weight:600}
+.dp-body{display:flex;flex-direction:column;gap:12px}
+.dp-sec{display:flex;flex-direction:column;gap:8px}
+.dp-sec > .btn{align-self:flex-start}
+.dp-scene{padding-top:12px;border-top:1px solid var(--line)}
+.dp-lab{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}
+.dp-lab .lnk{margin-left:auto;text-transform:none;letter-spacing:0;text-decoration:none;font-weight:600}
+.dp-lab .sc-ai{margin-left:2px}
+.dp-themes{display:flex;gap:8px}
+.dp-themes button{width:26px;height:26px;padding:0;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line);cursor:pointer}
+.dp-themes button.on{box-shadow:0 0 0 2px var(--mm)}
+.dp .cb-tnames .sc-ai{margin-left:6px}
+.dp .cb-tnames button.pv{border-style:dashed;border-color:var(--mm2)}
+.dp .cb-tnames button.other{color:var(--mute)}
+.dp .cb-tbox{flex:0 0 42%}
+.dp .tplin{grid-template-columns:1fr;margin:0;padding:0;border:0}
+.dp .cb-asset{margin:0}
+.dp .cb-asset > span{width:70px;flex:none}
+.dp .cb-asset .sel{flex:1;min-width:0;max-width:none}
+.dp-empty{margin:0;padding:12px;border:1px dashed var(--line);border-radius:10px;text-align:center}
+.dp-auds{display:flex;flex-direction:column;gap:4px}
+.dp-aud{display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:#fff;font:12.5px var(--f);color:var(--ink);text-align:left;cursor:pointer}
+.dp-aud:hover{border-color:var(--mm2)}
+.dp-aud.on{border-color:#5B3FC0;background:#F1EDFC}
+.dp-aud span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dp-aud em{flex:none;font-style:normal;font-size:11px;color:var(--mute);font-variant-numeric:tabular-nums}
+.dp-foot{flex:none;padding:10px 12px;border-top:1px solid var(--line)}
+.dp-foot .btn{width:100%}

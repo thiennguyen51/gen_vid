@@ -1,62 +1,29 @@
-/* Ask AI — from a description to a timeline. The model is called by /api/ai-plan; this is the page's side:
+/* Ask AI — from the user's need to a timeline. The model is called by /api/ai-plan; this is the page's side:
      1. the catalog   every scene of src/scenes that says what it is for (`ai` in its index.ts) and fits the clip's
                       frame, with its kind (cover / content / step / clip / end), its length and its input fields —
                       the scene's own definition is the format of the model's answer for it
-     2. the call      askDraft sends the description + the catalog; the model answers with a brief and 2 storyboards:
-                      which scene after which, each with the inputs of its template. For a picture it only says in a
-                      few words what the scene needs — findPicture picks it (the user's pictures, then the Library)
+     2. the call      askDraft sends the product, purpose and description + the scenarios of that purpose and their
+                      scenes; the model answers with a brief, a colour set and 1 storyboard: which scene after which,
+                      each with the inputs of its template. For a picture it only says in a few words what the scene
+                      needs — findPicture picks it (the user's pictures, then the Library, the product's first)
      3. the check     inputs a template does not have are dropped, texts are tidied and re-broken to fit their limits;
                       what still does not fit goes back to the model once to be shortened ("fix")
-     4. the timeline  buildPlan turns each storyboard into blocks: the cut clips / screenshots go to the step and clip
+     4. the timeline  buildPlan turns the storyboard into blocks: the cut clips / screenshots go to the step and clip
                       scenes, each block gets its length so the clip lasts what was asked, what is missing is noted.
-                      The first storyboard is loaded; the second and the studio's own presets (PRESETS, a fixed
-                      library scored with WEIGHTS) are the alternatives of "Đổi preset".
-   Changing only the wanted length needs no AI: buildPlan again on the same draft. */
+                      The blocks are loaded into the timeline.
+   Changing only the wanted length needs no AI: refitSpeeds re-paces the blocks on the timeline. */
 import library from 'virtual:library';
-import { SCENES, sceneById } from '../scenes/_kit/registry';
+import { SCENES, sceneById, scenesOfKind } from '../scenes/_kit/registry';
 import { accepts, defaultValues, durationOf, overLimit, type Field, type SceneKind, type TextLimit, type Values } from '../scenes/_kit/types';
-import { FRAMES, SPEED, sameSize, type FrameId } from '../components/ClipBuilder';
+import { THEMES, type ThemeId } from '../scenes/_banner/layout';
+import { FRAMES, SPEED, firstFor, sameSize, type FrameId } from '../components/ClipBuilder';
 import { LIB_ID, libraryName } from '../components/LibraryPanel';
-import { autoInputs, clipSpan } from './blockInputs';
-import { SCENARIOS, type Scenario } from './scenarios';
+import { autoInputs } from './blockInputs';
+import { PURPOSES, scenariosFor, type Purpose, type Scenario } from './scenarios';
 import type { Asset, ClipAsset, ImageAsset, VideoSource } from '../types';
 
-export const AI_DURATION = { min: 5, max: 180, default: 30, choices: [15, 30, 45, 60] };
-const MAX_PRESETS = 4, MAX_STEPS = 6, MAX_SHOTS = 12, SHOT_H = 384, DEFAULT_MAX = 160;
-
-/* ---------- GĐ 3: the preset library ---------- */
-/** what the clip is for (GĐ 1) — a preset suits some purposes better */
-export type Purpose = 'guide' | 'promo' | 'notice' | 'intro';
-const PURPOSES: Purpose[] = ['guide', 'promo', 'notice', 'intro'];
-export const PURPOSE_LABEL: Record<Purpose, string> = { guide: 'Hướng dẫn', promo: 'Khuyến mãi', notice: 'Thông báo', intro: 'Giới thiệu' };
-
-/** a scene of a preset → the template that plays it, one per frame (the first of the clip's frame is used) */
-const TEMPLATES = {
-  coverIcon: ['cover-icon3d'], coverMv: ['cover-mv'], banner: ['banner-ngang', 'banner-doc'],
-  step: ['step'], clip: ['clip', 'clip-doc'], end: ['end', 'end-doc'],
-} as const;
-type Scene = keyof typeof TEMPLATES;
-/** body: 'step' one Bước block per tap · 'clip' one full-frame Clip per cut · 'clipAll' the whole recording as one Clip
-    purpose: how well the preset serves each purpose (0–100) · steps: the "Số bước" part (each step its own "Bước N" block) */
-type PresetDef = { id: string; name: string; opening: Scene | null; body: 'step' | 'clip' | 'clipAll'; purpose: Record<Purpose, number>; steps: number };
-export const PRESETS: PresetDef[] = [
-  { id: 'p1', name: 'Hướng dẫn có bìa icon 3D', opening: 'coverIcon', body: 'step', purpose: { guide: 100, promo: 50, notice: 50, intro: 70 }, steps: 100 },
-  { id: 'p2', name: 'Hướng dẫn có bìa main visual', opening: 'coverMv', body: 'step', purpose: { guide: 100, promo: 50, notice: 50, intro: 70 }, steps: 100 },
-  { id: 'p4', name: 'Demo màn hình nhanh', opening: null, body: 'clip', purpose: { guide: 30, promo: 30, notice: 30, intro: 50 }, steps: 50 },
-  { id: 'p3', name: 'Banner mở đầu và demo', opening: 'banner', body: 'clipAll', purpose: { guide: 50, promo: 100, notice: 100, intro: 80 }, steps: 40 },
-];
-/** Điểm = 0.3 × Thời lượng + 0.3 × Mục đích + 0.2 × Asset + 0.2 × Số bước (proposed weights — tune with real briefs) */
-export const WEIGHTS = { duration: 30, purpose: 30, assets: 20, steps: 20 };
-/** the "Asset" part: how much a need of the preset is met */
-const ASSET_SCORE = { video: 100, screenshots: 80, noVideo: 40, ownPicture: 100, libraryPicture: 70, noPicture: 30 };
-
-const tplOf = (s: Scene, frame: FrameId) => TEMPLATES[s].find(id => { const sc = sceneById(id); return !!sc?.draw && sameSize(sc, frame); }) ?? null;
-const scenesOf = (p: PresetDef): Scene[] => [...(p.opening ? [p.opening] : []), p.body === 'step' ? 'step' : 'clip', 'end'];
-/** the presets a clip of this frame can use, and the names of the ones it cannot (a template of another size) */
-export function presetsFor(frame: FrameId) {
-  const fits = (p: PresetDef) => scenesOf(p).every(s => tplOf(s, frame));
-  return { usable: PRESETS.filter(fits), hidden: PRESETS.filter(p => !fits(p)).map(p => p.name) };
-}
+export const AI_DURATION = { choices: [6, 15, 30, 60], default: 15 };
+const MAX_STEPS = 6, MAX_SHOTS = 12, SHOT_H = 384, DEFAULT_MAX = 160;
 
 /* ---------- the templates a storyboard is composed from ----------
    Every scene of src/scenes that says what it is for (`ai` in its index.ts) and is of the clip's frame. The scene's
@@ -117,18 +84,17 @@ async function aiShots(assets: Asset[]) {
   return out;
 }
 
-/* ---------- GĐ 1 + 4: the draft — what the AI read and wrote, checked ---------- */
-/** title / sub: the clip's headline and subline in the AI's words (the studio's own presets open with them) */
-export type Brief = { type: Purpose; purpose: string; service: string; message: string; chip: string; title: string; sub: string; steps: string[] };
-export type Shared = { titleLong: string; titleShort: string; sub: string; chip: string };
+/* ---------- the draft — what the AI read and wrote, checked ---------- */
+/** title / sub: the clip's headline and subline in the AI's words (a beat the model left out says them) */
+export type Brief = { service: string; message: string; chip: string; title: string; sub: string; steps: string[] };
 export type PlanAudio = { asset: string; start: number; volume: number };
-/** content: the inputs of each template (by id) · steps: the inputs of the step template, per step */
 /** a storyboard the AI composed: its own chain of scenes, each a template of the studio with its inputs
     step: which step of the brief a "step" / "clip" scene shows (1-based; its recording and texts come from there) */
 export type StoryScene = { sceneId: string; kind: SceneKind; step: number | null; inputs: Values };
 export type Story = { name: string; why: string; scenes: StoryScene[] };
-export type Draft = { brief: Brief; shared: Shared; content: Record<string, Values>; steps: Values[]; stories: Story[]; audio: PlanAudio[]; notes: string[]; model: string; sawImages: boolean };
-/** a text over its template's limits: where it is (content.<template>.<field> / steps.<i>.<field>), what it must fit */
+/** theme: the colour set the model chose for the clip (an id of THEMES; null: it named none) */
+export type Draft = { brief: Brief; story: Story; theme: ThemeId | null; audio: PlanAudio[]; notes: string[]; model: string; sawImages: boolean };
+/** a text over its template's limits: where it is (plan.<i>.<field>), what it must fit */
 type Over = { id: string; template: string; field: string; label: string; value: string; maxChars?: number; maxLines?: number; problem: string; set: (v: string) => void };
 
 const s = (v: unknown) => typeof v === 'string' ? v.trim() : '';
@@ -238,95 +204,91 @@ async function call(body: unknown, signal?: AbortSignal) {
 /** a scene filled from the brief alone: its chip / title / subline, a picture of the topic */
 const fromBrief = (id: string, b: Brief) => Object.fromEntries(aiFields(id).map(([k, f]) => [k,
   f.type === 'image' ? `${b.service} ${b.chip}` : k === 'chip' ? b.chip : k === 'sub' ? b.sub : /^(title|headline)$/.test(k) ? (b.title || b.service || b.chip) : null]));
-export type AskInput = { description: string; frame: FrameId; duration: number; assets: Asset[]; sources: VideoSource[]; pictures: string[] };
+/** product: a Library topic (its pictures come first) · purpose: picks the scenarios (with the duration: 6 s → bumper) */
+export type AskInput = { product: string; purpose: Purpose; description: string; frame: FrameId; duration: number; assets: Asset[]; sources: VideoSource[] };
 const OPEN_APP = /^m[ởo]\s+(app|ứng dụng)/i;
-/** One call: the brief + 2 storyboards (which scene after which, each with the inputs of its template). Then the
-    rewrite of the texts that do not fit. onStage: what is running. */
+const isTheme = (t: string): t is ThemeId => Object.prototype.hasOwnProperty.call(THEMES, t);
+/** One call: the brief + the colour set + 1 storyboard (which scene after which, each with the inputs of its template).
+    Then the rewrite of the texts that do not fit. onStage: what is running. */
 export async function askDraft(inp: AskInput, onStage: (stage: 'prepare' | 'write' | 'fix') => void, signal?: AbortSignal): Promise<Draft> {
   const F = FRAMES[inp.frame], offered = new Set(storyTemplates(inp.frame));
-  // the scenarios this frame can play (each beat that is not optional has a scene of the frame), and the scenes they use
+  // the scenarios of the purpose this frame can play (each beat that is not optional has a scene of the frame), and the scenes they use
   const inFrame = (ids: string[]) => ids.filter(id => offered.has(id));
-  const scenarios: Scenario[] = SCENARIOS.filter(sc => sc.beats.every(b => b.optional || inFrame(b.templates).length));
+  const scenarios: Scenario[] = scenariosFor(inp.purpose, inp.duration).filter(sc => sc.beats.every(b => b.optional || inFrame(b.templates).length));
   const catalog = [...new Set(scenarios.flatMap(sc => sc.beats.flatMap(b => inFrame(b.templates))))];
-  if (!scenarios.length) throw new Error(`Chưa có kịch bản nào cho khung ${F.label}.`);
+  if (!scenarios.length) throw new Error(`Chưa có kịch bản nào cho mục đích này ở khung ${F.label}.`);
   onStage('prepare');
   const shots = await aiShots(inp.assets), fixed = stepsFixed(inp.assets);
   onStage('write');
   const r = await call({
-    mode: 'plan', description: inp.description, duration: inp.duration, frame: `${F.label} (${F.w}×${F.h})`,
+    mode: 'plan', product: inp.product, purpose: PURPOSES.find(p => p.id === inp.purpose)?.label ?? inp.purpose,
+    description: inp.description, duration: inp.duration, frame: `${F.label} (${F.w}×${F.h})`,
     steps_count: fixed || null, max_steps: MAX_STEPS,
     scenarios: scenarios.map(sc => ({ id: sc.id, name: sc.name, when: sc.when, beats: sc.beats.map(b => ({
       id: b.id, goal: b.goal, templates: inFrame(b.templates),
       ...(b.repeat === 'steps' ? { scenes: 'một cảnh cho mỗi bước' } : b.repeat ? { scenes: `1–${b.repeat} cảnh` } : {}), ...(b.optional ? { optional: true } : {}),
     })).filter(b => b.templates.length) })),
     templates: catalog.map(templateOut),
+    themes: Object.entries(THEMES).map(([id, t]) => ({ id, label: t.label })),
     pictures: picturesOf(inp.assets).map(a => a.name),   // the user's own pictures, by name (blob URLs stay in the page)
     shots,
   }, signal);
 
   const d = obj(r.data), b0 = obj(d.brief), over: Over[] = [], notes: string[] = [];
-  const pics: Pics = { assets: inp.assets, preferred: inp.pictures, used: new Set(), words: '' };
-  const type = PURPOSES.includes(b0.type as Purpose) ? b0.type as Purpose : 'guide';
-  const brief: Brief = { type, purpose: s(b0.purpose), service: s(b0.service), message: s(b0.message), chip: s(b0.chip), title: s(b0.title), sub: s(b0.sub),
+  // the Library pictures of the product come first when a picture is looked for
+  const pics: Pics = { assets: inp.assets, preferred: library.filter(it => it.tags.includes(inp.product)).map(it => it.url), used: new Set(), words: '' };
+  const brief: Brief = { service: s(b0.service), message: s(b0.message), chip: s(b0.chip), title: s(b0.title), sub: s(b0.sub),
     steps: (Array.isArray(b0.steps) ? b0.steps : []).map(s).filter(Boolean) };
-  pics.words = `${brief.service} ${brief.chip}`;
+  pics.words = `${inp.product} ${brief.service} ${brief.chip}`;
   // "mở app" is not a tap of the recording: when the steps come from the description, it is not a step
   const dropOpen = !fixed && brief.steps.length > 1 && OPEN_APP.test(brief.steps[0]);
   if (dropOpen) brief.steps.shift();
+  const t = s(d.theme), theme = isTheme(t) ? t : null;
 
-  // the plans: a scenario + one scene per beat (a scene of the beat's own list), each with the inputs its template takes
-  const stories: Story[] = [];
-  for (const [i, pl] of (Array.isArray(d.plans) ? d.plans : []).slice(0, 3).map(obj).entries()) {
-    const sc = scenarios.find(x => x.id === s(pl.scenario));
-    if (!sc) { notes.push(`Bỏ phương án ${i + 1}: không có kịch bản "${s(pl.scenario)}".`); continue; }
-    if (stories.length === 2 || stories.some(st => st.name === sc.name)) continue;   // two different scenarios
-    const rows: { beat: number; scene: StoryScene }[] = [];
-    pics.used.clear();   // a plan is a clip of its own
-    for (const [j, x] of (Array.isArray(pl.scenes) ? pl.scenes : []).slice(0, 16).map(obj).entries()) {
-      const tid = s(x.template);
-      let bi = sc.beats.findIndex(b => b.id === s(x.beat));
-      if (bi < 0) bi = sc.beats.findIndex(b => b.templates.includes(tid));
-      if (bi < 0) continue;
-      // the scene must be one of the beat's: another one → the beat's first (inputs it does not have are dropped)
-      const beat = sc.beats[bi], own = inFrame(beat.templates), id = own.includes(tid) ? tid : own[0];
-      if (!id) continue;
-      const max = beat.repeat === 'steps' ? (fixed || MAX_STEPS) : beat.repeat ?? 1;
-      if (rows.filter(r => r.beat === bi).length >= max) continue;
-      const n = Number(x.step);
-      rows.push({ beat: bi, scene: { sceneId: id, kind: sceneById(id)!.kind!, step: Number.isInteger(n) && n >= 1 ? n : null, inputs: checkInputs(id, x.inputs, `plan.${i}.${j}`, pics, over, beat.picture) } });
+  // the plan: a scenario + one scene per beat (a scene of the beat's own list), each with the inputs its template takes
+  const pl = obj(d.plan ?? (Array.isArray(d.plans) ? d.plans[0] : null)), want = s(pl.scenario);
+  // only one scenario offered (bumper, HDSD, Promotion): a misspelt id still means it
+  const sc = scenarios.find(x => x.id === want || x.name === want) ?? (scenarios.length === 1 ? scenarios[0] : undefined);
+  if (!sc) throw new Error(`AI chọn kịch bản "${want}" không có trong danh sách — thử mô tả rõ hơn, hoặc gửi lại.`);
+  const rows: { beat: number; scene: StoryScene }[] = [];
+  for (const [j, x] of (Array.isArray(pl.scenes) ? pl.scenes : []).slice(0, 16).map(obj).entries()) {
+    const tid = s(x.template);
+    let bi = sc.beats.findIndex(b => b.id === s(x.beat));
+    if (bi < 0) bi = sc.beats.findIndex(b => b.templates.includes(tid));
+    if (bi < 0) continue;
+    // the scene must be one of the beat's: another one → the beat's first (inputs it does not have are dropped)
+    const beat = sc.beats[bi], own = inFrame(beat.templates), id = own.includes(tid) ? tid : own[0];
+    if (!id) continue;
+    const max = beat.repeat === 'steps' ? (fixed || MAX_STEPS) : beat.repeat ?? 1;
+    if (rows.filter(r => r.beat === bi).length >= max) continue;
+    const n = Number(x.step);
+    rows.push({ beat: bi, scene: { sceneId: id, kind: sceneById(id)!.kind!, step: Number.isInteger(n) && n >= 1 ? n : null, inputs: checkInputs(id, x.inputs, `plan.${j}`, pics, over, beat.picture) } });
+  }
+  sc.beats.forEach((beat, bi) => {
+    const ids = inFrame(beat.templates);
+    if (!ids.length || rows.some(r => r.beat === bi)) return;
+    if (beat.repeat === 'steps') {   // the steps the model wrote in the brief but not as scenes: one step scene each
+      const id = ids.find(x => sceneById(x)!.kind === 'step') ?? ids[0];
+      brief.steps.slice(0, fixed || MAX_STEPS).forEach((h, i) => rows.push({ beat: bi,
+        scene: { sceneId: id, kind: sceneById(id)!.kind!, step: i + 1, inputs: checkInputs(id, { headline: h }, `plan.s${i}`, pics, over) } }));
+      return;
     }
     // a beat the model left out (and the story needs): its first scene, saying the brief
-    sc.beats.forEach((beat, bi) => {
-      const id = inFrame(beat.templates)[0];
-      if (!id || beat.optional || beat.repeat === 'steps' || rows.some(r => r.beat === bi)) return;
-      rows.push({ beat: bi, scene: { sceneId: id, kind: sceneById(id)!.kind!, step: null, inputs: checkInputs(id, fromBrief(id, brief), `plan.${i}.b${bi}`, pics, over, beat.picture) } });
-    });
-    const scenes = rows.map((r, k) => ({ ...r, k })).sort((a, b) => a.beat - b.beat || a.k - b.k).map(r => r.scene);
-    // the step scenes in order: number them, and drop the "mở app" one with the brief's
-    let k = 0;
-    for (const sc of scenes) if (sc.kind === 'step' || sc.kind === 'clip') k = sc.step ??= k + 1;
-    const open = scenes.findIndex(sc => sc.kind === 'step' && sc.step === 1 && OPEN_APP.test(sc.inputs.headline ?? ''));
-    if (!fixed && open >= 0 && scenes.filter(sc => sc.kind === 'step').length > 1) {
-      scenes.splice(open, 1);
-      for (const sc of scenes) if (sc.step) sc.step--;
-    }
-    if (scenes.length) stories.push({ name: sc.name, why: s(pl.why), scenes });
+    if (beat.optional) return;
+    rows.push({ beat: bi, scene: { sceneId: ids[0], kind: sceneById(ids[0])!.kind!, step: null, inputs: checkInputs(ids[0], fromBrief(ids[0], brief), `plan.b${bi}`, pics, over, beat.picture) } });
+  });
+  const scenes = rows.map((r, k) => ({ ...r, k })).sort((a, b) => a.beat - b.beat || a.k - b.k).map(r => r.scene);
+  // the step scenes in order: number them, and drop the "mở app" one with the brief's
+  let k = 0;
+  for (const x of scenes) if (x.kind === 'step' || x.kind === 'clip') k = x.step ??= k + 1;
+  const open = scenes.findIndex(x => x.kind === 'step' && x.step === 1 && OPEN_APP.test(x.inputs.headline ?? ''));
+  if (!fixed && open >= 0 && scenes.filter(x => x.kind === 'step').length > 1) {
+    scenes.splice(open, 1);
+    for (const x of scenes) if (x.step) x.step--;
   }
-  if (!stories.length) throw new Error('AI không chọn được kịch bản nào dùng được — thử mô tả rõ hơn, hoặc gửi lại.');
+  if (!scenes.length) throw new Error('AI không dựng được cảnh nào dùng được — thử mô tả rõ hơn, hoặc gửi lại.');
+  const story: Story = { name: sc.name, why: s(pl.why), scenes };
 
-  // the texts of each step: the first storyboard's step scenes (the studio's own presets show the same steps)
-  const stepTpl = tplOf('step', inp.frame), steps: Values[] = [];
-  for (const sc of stories.find(st => st.scenes.some(x => x.kind === 'step'))?.scenes ?? []) if (sc.kind === 'step' && sc.step) steps[sc.step - 1] = sc.inputs;
-  if (stepTpl && !steps.length) brief.steps.slice(0, fixed || MAX_STEPS).forEach((h, i) => { steps[i] = checkInputs(stepTpl, { headline: h }, `steps.${i}`, pics, over); });
-  for (let i = 0; i < steps.length; i++) steps[i] ??= {};
-
-  // the studio's own presets (the alternatives): their opening says the brief's title / subline / chip
-  const title = brief.title || brief.service || brief.chip, content: Record<string, Values> = {};
-  if (type === 'guide' && !brief.steps.length && !stories.some(st => st.scenes.some(x => x.kind === 'step'))) brief.type = 'intro';   // a how-to has steps
-  pics.used.clear();
-  for (const id of new Set(presetsFor(inp.frame).usable.flatMap(p => p.opening ? [tplOf(p.opening, inp.frame)!] : []))) {
-    content[id] = checkInputs(id, fromBrief(id, brief), `content.${id}`, pics, over);
-  }
   // audio: the first file as it is (the voice), the others under it (music)
   const audio: PlanAudio[] = own(inp.assets).flatMap((a, i) => a.kind === 'audio' ? [{ asset: a.id, start: 0, volume: i ? .3 : 1 }] : []);
 
@@ -338,46 +300,23 @@ export async function askDraft(inp: AskInput, onStage: (stage: 'prepare' | 'writ
       const f = sceneById(o.template)!.config![o.field] as Field & TextLimit;
       const v = [s(fixes[o.id])].filter(Boolean).map(x => tidy(f, x)).find(x => !overLimit(f, x));
       if (v) o.set(v);
-      else notes.push(`${sceneById(o.template)!.title} · ${o.label}: ${o.problem} — sửa ở Inspector.`);
+      else notes.push(`Scene ${sceneById(o.template)!.title} chữ hơi dài (${o.label}: ${o.problem}) — sửa ở tab Text.`);
     }
   }
-  const shared: Shared = { titleLong: title, titleShort: title, sub: brief.sub, chip: brief.chip };
-  return { brief, shared, content, steps, stories, audio, notes: [...new Set(notes)], model: r.model ?? '', sawImages: !!r.sawImages };
+  return { brief, story, theme, audio, notes: [...new Set(notes)], model: r.model ?? '', sawImages: !!r.sawImages };
 }
 
-/** another version of one text of a block (Inspector → "Viết lại"), within the field's limits */
-export async function rewriteField(sceneId: string, field: string, value: string, context: string): Promise<string> {
-  const sc = sceneById(sceneId), f = sc?.config?.[field];
-  if (!sc || f?.type !== 'text') throw new Error('Ô này không viết lại được.');
-  const r = await call({ mode: 'rewrite', context, template: sc.title, field: f.label, value, example: short(f.default), multiline: !!f.multiline, ...limitOf(f) });
-  const v = tidy(f, s(obj(r.data).value));
-  if (!v) throw new Error('AI không trả về chữ mới — thử lại.');
-  const problem = overLimit(f, v);
-  if (problem) throw new Error(`AI viết lại nhưng còn vượt giới hạn (${problem}) — thử lại.`);
-  if (v === value) throw new Error('AI trả về đúng chữ cũ — thử lại.');
-  return v;
-}
-
-/* ---------- GĐ 3 + 5: score the presets, put each one together ---------- */
-/** role: what the block is in the clip ("cover", "step:2", "clip:1", "end") — a text the user edited follows its role
-    when the preset changes · natural: the block's own length · seconds: on the timeline (natural / speed) */
-export type PlanBlock = { role: string; name: string; sceneId: string; kind: SceneKind; asset: string | null; inputs: Values; natural: number; speed: number; seconds: number };
-export type Parts = { duration: number; purpose: number; assets: number; steps: number };
-export type PlanPreset = { id: string; name: string; score: number; parts: Parts; why: string[]; need: string[]; blocks: PlanBlock[]; seconds: number };
-export type Plan = { frame: FrameId; target: number; presets: PlanPreset[]; hidden: string[]; skipped: string[] };
-/** a preset loaded into the timeline · kept: inputs the user had edited that were carried over */
-/** what the clip is about, for a later "Viết lại" of one field */
-export const contextOf = (description: string, d: Draft) =>
-  `Mô tả: ${description}\nDịch vụ: ${d.brief.service}\nThông điệp: ${d.brief.message}\nChữ chip: ${d.shared.chip}\nTiêu đề: ${d.shared.titleLong}\nCác bước: ${d.brief.steps.map((x, i) => `${i + 1}. ${x}`).join(' · ')}`;
-export type Applied = { blocks: number; kept: number };
+/* ---------- the storyboard → the timeline's blocks ---------- */
+/** natural: the block's own length · seconds: on the timeline (natural / speed) */
+export type PlanBlock = { sceneId: string; kind: SceneKind; asset: string | null; inputs: Values; natural: number; speed: number; seconds: number };
+/** need: what is missing (shown to the user) */
+export type Plan = { blocks: PlanBlock[]; seconds: number; need: string[] };
 
 /** the screen of a step block that has no clip / screenshot yet */
 export const PLACEHOLDER_SCREEN = JSON.stringify([{ src: '/momo/placeholder/screen.svg', hl: '', pop: '' }]);
 const clampTo = (v: number, min: number, max: number) => Math.round(Math.min(max, Math.max(min, v)) * 100) / 100;
-const pictureField = (id: string) => aiFields(id).find(([, f]) => f.type === 'image')?.[0] ?? null;
-const PICTURE_NAME: Record<string, string> = { icon: 'icon 3D', mv: 'main visual', visual: 'main visual' };
 
-/** GĐ 5's timing: the opening and the end keep their own pace, the blocks between them share what is left of the wanted
+/** The timing: the opening and the end keep their own pace, the blocks between them share what is left of the wanted
     length — within SPEED; a full-frame clip is never slowed down (no slow motion). What still does not fit goes to the
     opening / end. */
 /** an opening / end is slowed to ×0.6 at most (a 3 s cover → 5 s): a still frame held longer than that reads as stuck */
@@ -402,152 +341,49 @@ function fit(blocks: PlanBlock[], target: number) {
   return used + set(edges, target - used);
 }
 
-export function buildPlan(draft: Draft, frame: FrameId, target: number, assets: Asset[], sources: VideoSource[]): Plan {
-  const { usable, hidden } = presetsFor(frame), skipped: string[] = [];
+/** noEnd: no End logo added (the bumper) */
+export function buildPlan(draft: Draft, frame: FrameId, target: number, assets: Asset[], sources: VideoSource[], noEnd = false): Plan {
   const clips = clipsOf(assets), shots = screenshotsOf(assets), srcOf = (id: string) => sources.find(x => x.id === id);
-  const n = clips.length || shots.length || Math.min(MAX_STEPS, draft.steps.length || draft.brief.steps.length);
+  const endTpl = firstFor(scenesOfKind('end').filter(sc => !!sc.draw), frame);
   /** a block: its template, what it takes, how long it is on its own */
-  const block = (role: string, name: string, scene: Scene, a: Asset | undefined, inputs: Values, stepNo = 0): PlanBlock => {
-    const id = tplOf(scene, frame)!, sc = sceneById(id)!, src = a?.kind === 'clip' ? srcOf(a.source) : undefined;
+  const block = (id: string, a: Asset | undefined, inputs: Values, stepNo = 0): PlanBlock => {
+    const sc = sceneById(id)!, src = a?.kind === 'clip' ? srcOf(a.source) : undefined;
     const all = { ...autoInputs(sc.kind!, id, a, src, stepNo), ...inputs }, v = defaultValues(sc.config);
     for (const k of Object.keys(v)) if (k in all && accepts(sc.config![k], all[k])) v[k] = all[k];
-    return { role, name, sceneId: id, kind: sc.kind!, asset: a?.id ?? null, inputs, natural: durationOf(sc, v), speed: 1, seconds: 0 };
+    return { sceneId: id, kind: sc.kind!, asset: a?.id ?? null, inputs, natural: durationOf(sc, v), speed: 1, seconds: 0 };
   };
 
-  /** the 4 parts → the score */
-  const total = (x: Parts) => Math.round((x.duration * WEIGHTS.duration + x.purpose * WEIGHTS.purpose + x.assets * WEIGHTS.assets + x.steps * WEIGHTS.steps) / 100);
-  const durationPart = (natural: number, seconds: number) => { const off = Math.abs(seconds - target);
-    return Math.round(Math.max(0, Math.min(100 * (1 - Math.abs(Math.log2(natural / target))), 100 * (1 - (off > 1 ? off / target : 0))))); };
-
-  const presets: PlanPreset[] = [];
-  // the AI's own storyboards: scenes it chose among all the templates of the frame, for this description
-  for (const [si, st] of draft.stories.entries()) {
-    const why: string[] = [], need: string[] = [], blocks: PlanBlock[] = [], pics: number[] = [], usedSteps = new Set<number>();
-    let content = 0, nextStep = 0, skippedClips = 0;
-    for (const sc of st.scenes) {
-      if (sc.kind === 'step' || sc.kind === 'clip') {
-        const i = sc.step ? sc.step - 1 : nextStep; nextStep = i + 1;
-        const a = clips[i] ?? (sc.kind === 'step' ? shots[i] : undefined);
-        if (sc.kind === 'clip' && !a) { skippedClips++; continue; }   // nothing to play
-        if (usedSteps.has(i) && sc.kind === 'step') continue;
-        usedSteps.add(i);
-        const scene = sc.kind === 'step' ? 'step' : 'clip';
-        blocks.push(block(`${sc.kind}:${i + 1}`, sc.kind === 'step' ? `Bước ${i + 1}` : `Clip ${i + 1}`, scene, a,
-          sc.kind === 'step' ? { ...draft.steps[i], ...sc.inputs, ...(a ? {} : { screens: PLACEHOLDER_SCREEN }) } : {}, i + 1));
-        continue;
-      }
-      const first = sc.kind === 'cover' && !blocks.some(b => b.role === 'cover'), last = sc.kind === 'end' && sc === st.scenes[st.scenes.length - 1];
-      const role = first ? 'cover' : last ? 'end' : `content:${++content}`, title = sceneById(sc.sceneId)!.title.split(' · ')[0];
-      const b = block(role, first ? 'Mở đầu' : last ? 'Kết' : title, 'end', undefined, sc.inputs);   // 'end': placeholder scene, replaced below
-      const own = sceneById(sc.sceneId)!, all = { ...autoInputs(own.kind!, sc.sceneId, undefined, undefined, 0), ...sc.inputs }, v = defaultValues(own.config);
-      for (const k of Object.keys(v)) if (k in all && accepts(own.config![k], all[k])) v[k] = all[k];
-      blocks.push({ ...b, sceneId: sc.sceneId, kind: own.kind!, natural: durationOf(own, v) });
-      for (const [k, f] of aiFields(sc.sceneId)) if (f.type === 'image') { const u = sc.inputs[k] ?? ''; pics.push(!u ? ASSET_SCORE.noPicture : u.startsWith('/library/') ? ASSET_SCORE.libraryPicture : ASSET_SCORE.ownPicture); }
+  const need: string[] = [], blocks: PlanBlock[] = [], usedSteps = new Set<number>();
+  let nextStep = 0, noPicture = 0;
+  for (const sc of draft.story.scenes) {
+    if (sc.kind === 'step' || sc.kind === 'clip') {
+      const i = sc.step ? sc.step - 1 : nextStep; nextStep = i + 1;
+      const a = clips[i] ?? (sc.kind === 'step' ? shots[i] : undefined);
+      if (sc.kind === 'clip' && !a) continue;   // nothing to play
+      if (usedSteps.has(i) && sc.kind === 'step') continue;
+      usedSteps.add(i);
+      // a step with nothing to show yet: the phone stays, on the placeholder screen — a clip / screenshot put on the block
+      // later takes its place
+      blocks.push(block(sc.sceneId, a, sc.kind === 'step' ? { ...sc.inputs, ...(a ? {} : { screens: PLACEHOLDER_SCREEN }) } : {}, i + 1));
+      continue;
     }
-    if (!blocks.length) continue;
-    if (!blocks.some(b => b.role === 'end') && tplOf('end', frame)) blocks.push(block('end', 'Kết', 'end', undefined, {}));   // a clip ends on the logo
-    const kinds = new Set(blocks.map(b => b.sceneId)).size, stepBlocks = blocks.filter(b => b.kind === 'step' || b.kind === 'clip').length;
-    why.push(`${blocks.length} cảnh · ${kinds} template khác nhau`);
-    if (stepBlocks && clips.length) why.push(`Dùng ${Math.min(stepBlocks, clips.length)} đoạn video`);
-    const missing = pics.filter(x => x === ASSET_SCORE.noPicture).length;
-    if (missing) need.push(`${missing} hình chưa có (đang là placeholder)`);
-    if (stepBlocks && !clips.length && !shots.length) need.push('Bước chưa có video');
-    if (clips.length && usedSteps.size < clips.length) need.push(`Chưa dùng ${clips.length - usedSteps.size} đoạn video`);
-    const natural = blocks.reduce((x, b) => x + b.natural, 0), seconds = fit(blocks, target);
-    if (Math.abs(seconds - target) <= 1) why.push(`Vừa ${target} giây`); else need.push(`Dài ${seconds.toFixed(1)} giây (mục tiêu ${target})`);
-    const assetParts = [...(pics.length ? [pics.reduce((x, y) => x + y, 0) / pics.length] : []),
-      ...(clips.length ? [100 * usedSteps.size / clips.length] : stepBlocks ? [shots.length ? ASSET_SCORE.screenshots : ASSET_SCORE.noVideo] : [])];
-    const parts: Parts = {
-      duration: durationPart(natural, seconds), purpose: 100,   // composed for this description
-      assets: Math.round(assetParts.length ? assetParts.reduce((x, y) => x + y, 0) / assetParts.length : 100),
-      // a guide shows every step in a scene of its own; another kind of clip has no steps to cover
-      steps: draft.brief.type === 'guide' && n ? Math.round(100 * Math.min(1, usedSteps.size / n)) : 100,
-    };
-    presets.push({ id: `ai${si + 1}`, name: st.name, score: total(parts), parts, why: st.why ? [st.why, ...why] : why, need, blocks, seconds });
+    blocks.push(block(sc.sceneId, undefined, sc.inputs));
+    for (const [k, f] of aiFields(sc.sceneId)) if (f.type === 'image' && !MARK.test(k) && !sc.inputs[k]) noPicture++;
   }
-  for (const p of usable) {
-    const why: string[] = [], need: string[] = [], blocks: PlanBlock[] = [], asset: number[] = [];
-    if (p.opening) {
-      const id = tplOf(p.opening, frame)!, inputs = draft.content[id] ?? {}, pf = pictureField(id);
-      blocks.push(block('cover', p.opening === 'banner' ? 'Banner' : 'Bìa', p.opening, undefined, inputs));
-      if (p.opening === 'banner') why.push('Mở bằng banner');
-      if (pf) {
-        const u = inputs[pf] ?? '', mine = !!u && !u.startsWith('/library/');
-        asset.push(!u ? ASSET_SCORE.noPicture : mine ? ASSET_SCORE.ownPicture : ASSET_SCORE.libraryPicture);
-        if (!u) need.push(`Cần ${PICTURE_NAME[pf] ?? 'hình'}`); else why.push(mine ? `Dùng ${PICTURE_NAME[pf] ?? 'hình'} đã tải lên` : `${PICTURE_NAME[pf] ?? 'Hình'} lấy từ Library`);
-      }
-    }
-    if (p.body === 'step') {
-      // a preset keeps its chain of scenes whatever is missing: no step in the description → one Bước block to fill in
-      if (!n) need.push('Mô tả không có bước — điền nội dung cho Bước 1');
-      for (let i = 0; i < Math.max(1, n); i++) {
-        const a = clips[i] ?? shots[i];
-        // nothing to show yet: the phone stays, on the placeholder screen, so the scene is not text alone — a clip or
-        // screenshot put on the block later takes its place (App: onAsset drops this input)
-        blocks.push(block(`step:${i + 1}`, `Bước ${i + 1}`, 'step', a, { ...draft.steps[i], ...(a ? {} : { screens: PLACEHOLDER_SCREEN }) }, i + 1));
-      }
-      asset.push(clips.length ? ASSET_SCORE.video : shots.length ? ASSET_SCORE.screenshots : ASSET_SCORE.noVideo);
-      if (!n) { /* said above */ } else if (clips.length) why.push(`Dùng ${n} đoạn video cho ${n} bước`); else if (shots.length) why.push(`Dùng ${n} ảnh màn hình cho ${n} bước`); else need.push('Bước chưa có video');
-    } else if (!clips.length) {
-      // no recording yet: the Clip block stays, empty (its placeholder) — drop a video on it in the Inspector
-      blocks.push(block('clip:1', p.body === 'clip' ? 'Clip 1' : 'Clip toàn khung', 'clip', undefined, {}));
-      need.push('Chưa có video cho block Clip');
-      asset.push(0);
-    } else {
-      if (p.body === 'clip') {
-        clips.forEach((c, i) => blocks.push(block(`clip:${i + 1}`, `Clip ${i + 1}`, 'clip', c, {})));
-        why.push('Dùng toàn bộ video'); need.push('Clip không có chữ');
-      } else {   // the whole recording as one clip: from its first cut to its last
-        [...new Set(clips.map(c => c.source))].forEach((sid, i) => {
-          const mine = clips.filter(c => c.source === sid), src = srcOf(sid);
-          const span = { a: clipSpan(mine[0].units).a, b: clipSpan(mine[mine.length - 1].units).b };
-          blocks.push(block(`clip:${i + 1}`, 'Clip toàn khung', 'clip', undefined, src ? { video: src.video.url, start: span.a.toFixed(3), end: span.b.toFixed(3) } : {}));
-        });
-        if (clips.length > 1) need.push('Không chia bước');
-      }
-      asset.push(ASSET_SCORE.video);
-    }
-    blocks.push(block('end', 'End', 'end', undefined, draft.content[tplOf('end', frame)!] ?? {}));
-
-    const natural = blocks.reduce((t, b) => t + b.natural, 0), seconds = fit(blocks, target), off = Math.abs(seconds - target);
-    if (off <= 1) why.push(`Vừa ${target} giây`); else need.push(`Dài ${seconds.toFixed(1)} giây (mục tiêu ${target})`);
-    const parts: Parts = {
-      // how far the preset's own length is from the wanted one (×2 or ÷2 = 0), less what stretching could not make up
-      duration: durationPart(natural, seconds),
-      purpose: p.purpose[draft.brief.type],
-      assets: Math.round(asset.reduce((t, x) => t + x, 0) / asset.length),
-      steps: p.body === 'step' && !n ? 0 : p.steps,
-    };
-    presets.push({ id: p.id, name: p.name, score: total(parts), parts, why, need, blocks, seconds });
-  }
-  // the AI's storyboard for this description leads; the library's presets follow by score (the alternatives)
-  const ai = presets.filter(p => p.id.startsWith('ai')), lib = presets.filter(p => !p.id.startsWith('ai')).sort((a, b) => b.score - a.score);
-  return { frame, target, presets: [...ai, ...lib].slice(0, MAX_PRESETS), hidden, skipped };
+  if (!blocks.length) return { blocks, seconds: 0, need: ['Không có cảnh nào dựng được'] };
+  if (!noEnd && !blocks.some(b => b.kind === 'end') && endTpl) blocks.push(block(endTpl, undefined, {}));   // a clip ends on the logo
+  const stepBlocks = blocks.filter(b => b.kind === 'step' || b.kind === 'clip').length;
+  if (noPicture) need.push(`${noPicture} hình chưa có (đang là placeholder)`);
+  if (stepBlocks && !clips.length && !shots.length) need.push('Bước chưa có video');
+  if (clips.length && usedSteps.size < clips.length) need.push(`Chưa dùng ${clips.length - usedSteps.size} đoạn video`);
+  const seconds = fit(blocks, target);
+  if (Math.abs(seconds - target) > 1) need.push(`Dài ${seconds.toFixed(1)} giây (mục tiêu ${target})`);
+  return { blocks, seconds, need };
 }
 
-/* ---------- switching preset: what stays, what changes, what is set aside ---------- */
-export function diffPresets(cur: PlanPreset, next: PlanPreset, target: number) {
-  const part = (p: PlanPreset) => ({
-    cover: p.blocks.find(b => b.role === 'cover'), steps: p.blocks.filter(b => b.kind === 'step'), clips: p.blocks.filter(b => b.kind === 'clip'), end: p.blocks.find(b => b.role === 'end'),
-  });
-  const a = part(cur), b = part(next), keep: string[] = [], chg: string[] = [], park: string[] = [];
-  const title = (x?: PlanBlock) => x ? sceneById(x.sceneId)?.title ?? x.sceneId : '', pic = (x?: PlanBlock) => x ? pictureField(x.sceneId) : null;
-  if (a.cover && b.cover) {
-    keep.push('Headline, subline, chữ chip');
-    if (a.cover.sceneId !== b.cover.sceneId) chg.push(`Mở đầu: ${title(a.cover)} → ${title(b.cover)}`);
-    const pa = pic(a.cover), pb = pic(b.cover);
-    if (pb && pb !== pa) chg.push(b.cover.inputs[pb] ? `${PICTURE_NAME[pb] ?? 'Hình'}: AI đã chọn ở GĐ 4` : `${PICTURE_NAME[pb] ?? 'Hình'}: cần chọn`);
-    if (pa && pa !== pb && a.cover.inputs[pa]) park.push(`${PICTURE_NAME[pa] ?? 'Hình'} của bìa`);
-  } else if (a.cover) park.push('Headline, subline, chữ chip', ...(pic(a.cover) ? [`${PICTURE_NAME[pic(a.cover)!] ?? 'Hình'} của bìa`] : []));
-  else if (b.cover) chg.push(`Thêm mở đầu: ${title(b.cover)}`);
-  if (a.steps.length && b.steps.length) keep.push(`${b.steps.length} block Bước: nhãn, headline, video, điểm bấm`);
-  else if (a.steps.length) { park.push(`Chữ của ${a.steps.length} bước`); chg.push(b.clips.length > 1 ? `${a.steps.length} bước → ${b.clips.length} clip toàn khung, không chữ` : `${a.steps.length} bước nối thành 1 clip ${b.clips[0]?.seconds.toFixed(0) ?? ''} giây`); }
-  else if (b.steps.length) chg.push(`${a.clips.length} clip → ${b.steps.length} block Bước có chữ`);
-  else if (a.clips.length !== b.clips.length) chg.push(b.clips.length === 1 ? `${a.clips.length} đoạn video nối thành 1 clip` : `1 clip → ${b.clips.length} clip, mỗi đoạn một block`);
-  else if (a.clips.length) keep.push(`${a.clips.length} đoạn video`);
-  const ca = cur.blocks.filter(x => x.kind === 'content').length, cb = next.blocks.filter(x => x.kind === 'content').length;
-  if (ca && !cb) park.push(`${ca} cảnh nội dung của storyboard`); else if (cb && ca !== cb) chg.push(`${cb} cảnh nội dung mới (chữ do AI viết riêng cho storyboard)`);
-  if (a.end && b.end) keep.push('Block End');
-  if (Math.abs(next.seconds - cur.seconds) > .5) chg.push(`Tổng ${next.seconds.toFixed(1)} giây (đang ${cur.seconds.toFixed(1)}, mục tiêu ${target})`);
-  return { keep, chg, park };
+/** new speeds for the blocks on the timeline so the clip lasts `target` (the same pacing as buildPlan) */
+export function refitSpeeds(items: { kind: SceneKind; natural: number }[], target: number): number[] {
+  const blocks: PlanBlock[] = items.map(x => ({ sceneId: '', kind: x.kind, asset: null, inputs: {}, natural: x.natural, speed: 1, seconds: 0 }));
+  fit(blocks, target);
+  return blocks.map(b => b.speed);
 }

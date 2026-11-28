@@ -5,7 +5,7 @@ import { detectScenes, wholeVideoUnit } from './lib/detectScenes';
 import { refineTaps } from './lib/refineTaps';
 import { groupUnits, SPLIT_LEVELS, type SplitLevel } from './lib/groupUnits';
 import { clipStep, dropLeadingAuto } from './lib/stepClips';
-import type { SceneKind, Values } from './scenes/_kit/types';
+import { durationOf, overLimit, type SceneKind, type TextLimit, type Values } from './scenes/_kit/types';
 import { captureFrames, freezeTime, saveBlob, snapThumbs } from './lib/screenshots';
 import { HighlightEditor } from './components/HighlightEditor';
 import { ScreenFigure } from './components/ScreenFigure';
@@ -15,9 +15,13 @@ import { autoInputs, clipSpan } from './lib/blockInputs';
 import { sceneById, scenesOfKind } from './scenes/_kit/registry';
 import { IMAGE_MIME } from './scenes/_kit/ConfigPanel';
 import { LIB_ID, libraryName } from './components/LibraryPanel';
-import { AskAI } from './components/AskAI';
-import { PLACEHOLDER_SCREEN, rewriteField, type Applied, type PlanAudio, type PlanPreset } from './lib/aiPlan';
-import type { AiInputs } from './components/TemplateInputs';
+import { askDraft, buildPlan, PLACEHOLDER_SCREEN, refitSpeeds, type Draft, type Plan } from './lib/aiPlan';
+import { BUMPER_MAX, SCENARIOS, type Purpose } from './lib/scenarios';
+import { autoValues } from './components/TemplateInputs';
+import { valuesOf } from './components/clipStage';
+import { EMPTY_NEED, missing, NeedForm, nextSpot, primaryFrame, type Need, type NeedSpot } from './components/NeedForm';
+import { Mascot } from './components/Mascot';
+import { RenderStep } from './components/RenderStep';
 
 const fmtT = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 const slug = (s: string) => s.replace(/\.[^.]+$/, '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')
@@ -30,16 +34,30 @@ const dragAsset = (kind: Asset['kind'], id: string, url?: string) => ({
   draggable: true,
   onDragStart: (e: React.DragEvent) => {
     e.dataTransfer.setData(ASSET_MIME, `${kind}|${id}`); e.dataTransfer.effectAllowed = 'copy';
-    if (url) e.dataTransfer.setData(IMAGE_MIME, url);   // a picture also fits an image input of the Inspector
+    if (url) e.dataTransfer.setData(IMAGE_MIME, url);   // a picture also fits an image input of the Stock tab
   },
 });
 
 /** a block of the clip as the user set it: template + (step) the clip / image asset it takes */
 type BlockSpec = { key: string; kind: SceneKind; sceneId: string; asset: string | null; speed?: number; transition?: boolean };
 type AudioSpec = { key: string; asset: string; start: number; volume?: number; speed?: number };
-/** what "Ask AI" put in a block: its role in the preset, the AI's values, the fields the user had rewritten
-    ("Viết lại" — the version they chose follows into another preset, like an edit) */
-type AiFill = { role: string; values: Values; rewritten: string[] };
+/** what the AI put in a block: its template, its asset, its inputs — the block / a field keeps the AI tag while it still holds them */
+type AiFill = { sceneId: string; asset: string | null; values: Values };
+/** need form → detail panel (the clip in the main frame) → every frame + export */
+type Step = 'need' | 'edit' | 'render';
+const STAGE = { prepare: 'đọc asset', write: 'viết nội dung', fix: 'rút gọn chữ cho vừa' } as const;
+/** what the guide says next to each field of step 1 */
+const FIELD_TIP: Record<NeedSpot, string> = {
+  product: 'Chào bạn! Video này nói về sản phẩm nào?',
+  purpose: 'Video này để làm gì: khuyến mãi, hướng dẫn sử dụng hay giới thiệu tính năng?',
+  description: 'Mô tả ngắn nội dung bạn muốn nói — AI dựa vào đây để viết chữ cho từng cảnh.',
+  duration: 'Video dài bao lâu?',
+  frames: 'Chọn kích thước — chọn nhiều cũng được, mình chỉnh trên khung Ngang trước, cuối cùng xuất đủ các khung.',
+  files: '', submit: '',
+};
+const HELLO = 'AI đã suggest flow video phù hợp nhất với bạn. Muốn sửa scene nào, click vào scene đó nhé.';
+/** the frames of Render, in this order */
+const FRAME_ORDER: FrameId[] = ['ngang', 'doc'];
 let seq = 0;
 /** the first template of a kind in a frame */
 const tplFor = (kind: SceneKind, f: FrameId) => firstFor(scenesOfKind(kind), f);
@@ -48,6 +66,9 @@ function counterpart(id: string, kind: SceneKind, f: FrameId) {
   const base = id.replace(/-(doc|ngang)$/, '');
   return [base, `${base}-${f}`, `${base}-doc`, `${base}-ngang`].map(sceneById).find(sc => sc && sc.id !== id && sc.kind === kind && fitsFrame(sc, f))?.id ?? null;
 }
+/** a block's template in a frame: kept when it fits, else its counterpart there, else the first of its kind (none → kept) */
+const sceneIn = (b: { sceneId: string; kind: SceneKind }, f: FrameId) =>
+  fitsFrame(sceneById(b.sceneId), f) ? b.sceneId : counterpart(b.sceneId, b.kind, f) ?? tplFor(b.kind, f) ?? b.sceneId;
 const newBlock = (kind: SceneKind, f: FrameId, asset: string | null = null, sceneId?: string): BlockSpec | null => {
   const id = sceneId ?? tplFor(kind, f);
   return id ? { key: `b${++seq}`, kind, sceneId: id, asset } : null;
@@ -89,33 +110,35 @@ export default function App() {
   const [track, setTrack] = useState<AudioSpec[]>([]);
   const [frame, setFrame] = useState<FrameId>('ngang');
   /** another frame: each block takes its template's counterpart there (end ↔ end-doc, banner-ngang ↔ banner-doc…), else
-      the first template of its kind (none → kept, flagged and skipped). A square template fits both and stays. */
+      the first template of its kind (none → kept, flagged and skipped). A square template fits both and stays.
+      Not an edit: the AI's template moves along, so its blocks keep the AI tag. */
   function changeFrame(f: FrameId) {
     setFrame(f);
-    setSpecs(list => list.map(b => fitsFrame(sceneById(b.sceneId), f) ? b : { ...b, sceneId: counterpart(b.sceneId, b.kind, f) ?? tplFor(b.kind, f) ?? b.sceneId }));
+    setSpecs(list => list.map(b => ({ ...b, sceneId: sceneIn(b, f) })));
+    setAiFill(m => Object.fromEntries(Object.entries(m).map(([k, x]) => {
+      const b = specs.find(y => y.key === k);
+      return [k, b && b.sceneId === x.sceneId ? { ...x, sceneId: sceneIn(b, f) } : x];
+    })));
   }
   // template inputs changed by the user, per block key, over the automatic ones
   const [edits, setEdits] = useState<Record<string, Values>>({});
   // clip-wide inputs (logo, colour set…): one value for every block
   const [shared, setShared] = useState<Values>({});
-  // Ask AI: what the AI put in each block it made (by block key) — an input that differs from it was edited by the user
+  // the flow: the step shown, what the clip is about (the need form)
+  const [step, setStep] = useState<Step>('need');
+  const [need, setNeed] = useState<Need>(EMPTY_NEED);
+  /** what the AI was last asked with, and its answer (re-used when only the duration / frames change) */
+  const asked = useRef<{ need: Need; draft: Draft } | null>(null);
+  const [busyAI, setBusyAI] = useState(false), [stage, setStage] = useState(''), [aiErr, setAiErr] = useState('');
+  const abort = useRef<AbortController | null>(null);
+  // what the AI put in each block it made (by block key), the colour set it chose
   const [aiFill, setAiFill] = useState<Record<string, AiFill>>({});
-  // fields the user locked on those blocks (by block key), the field the AI is rewriting ("<key>.<field>"), and what
-  // the clip is about (the description + the brief) for that rewrite
-  const [locks, setLocks] = useState<Record<string, string[]>>({});
-  const [rewriting, setRewriting] = useState<string | null>(null);
-  const [aiContext, setAiContext] = useState('');
-  /** the inputs the user changed or locked on AI-made blocks, by the block's role */
-  const userEdits = () => {
-    const out: Record<string, Values> = {};
-    for (const b of specs) {
-      const f = aiFill[b.key], e = edits[b.key];
-      if (!f || !e) continue;
-      const hold = [...(locks[b.key] ?? []), ...f.rewritten], mine = Object.entries(e).filter(([k, v]) => (f.values[k] ?? null) !== v || hold.includes(k));
-      if (mine.length) out[f.role] = Object.fromEntries(mine);
-    }
-    return out;
-  };
+  const [aiTheme, setAiTheme] = useState<string | null>(null);
+  /** the guide's messages the user closed (✕) or got past — the next one shows */
+  const [seen, setSeen] = useState<Set<string>>(new Set());
+  const dismiss = (m: string) => setSeen(s => s.has(m) ? s : new Set(s).add(m));
+  /** the block selected in the studio (the guide follows it) */
+  const [selKey, setSelKey] = useState<string | null>(null);
 
   const groups = useMemo(() => split ? groupUnits(split.units, split.level).map(dropLeadingAuto) : [], [split?.units, split?.level]);
   const counts = useMemo(() => split ? (Object.keys(SPLIT_LEVELS) as SplitLevel[]).map(k => [k, groupUnits(split.units, k).length] as const) : [], [split?.units]);
@@ -286,47 +309,81 @@ export default function App() {
     }
     return id;
   }
-  /** Ask AI: a preset becomes the timeline (it replaces the blocks and the audio track). An input the user changed
-      after a preset was loaded follows its role ("cover", "step:2"…) into the new preset, when the block there has
-      that field — the words stay, only the chain of blocks changes. */
-  function applyPlan(preset: PlanPreset, planAudio: PlanAudio[], context: string): Applied {
-    const carried = userEdits(), ed: Record<string, Values> = {}, fill: Record<string, AiFill> = {};
-    const lockedBy = Object.fromEntries(specs.flatMap(b => aiFill[b.key] && locks[b.key]?.length ? [[aiFill[b.key].role, locks[b.key]]] : [])), lk: Record<string, string[]> = {};
-    let kept = 0;
-    const list = preset.blocks.flatMap(b => {
-      const spec = newBlock(b.kind, frame, b.asset, b.sceneId);
-      if (!spec) return [];
-      const cfg = sceneById(b.sceneId)?.config ?? {}, mine = Object.entries(carried[b.role] ?? {}).filter(([k]) => k in cfg && !cfg[k].shared);
-      kept += mine.length;
-      fill[spec.key] = { role: b.role, values: b.inputs, rewritten: [] };
-      ed[spec.key] = { ...b.inputs, ...Object.fromEntries(mine) };
-      const keep = (lockedBy[b.role] ?? []).filter((k: string) => k in cfg);
-      if (keep.length) lk[spec.key] = keep;
+  /** the blocks of the clip in another frame: each template's counterpart there (as changeFrame does) */
+  const blocksIn = (f: FrameId) => blocksOf(specs.map(b => ({ ...b, sceneId: sceneIn(b, f) })), assets);
+  /** a block's own length: its template's duration with the values it plays with */
+  const naturalOf = (b: ClipBlock) => { const sc = sceneById(b.sceneId); return sc ? durationOf(sc, valuesOf(b, edits[b.key] ?? {}, shared)) : 0; };
+
+  /* ---------- the AI: tags ---------- */
+  /** the block still holds what the AI put there: same template, same asset, every field of the template (but the
+      clip-wide ones) at the AI's value. Reorder / stretch do not count as edits. */
+  const isAiBlock = (key: string) => {
+    const f = aiFill[key], b = blocks.find(x => x.key === key);
+    if (!f || !b || b.sceneId !== f.sceneId || (b.asset ?? null) !== f.asset) return false;
+    const cfg = sceneById(b.sceneId)?.config ?? {}, base = autoValues(b.sceneId, b.auto), e = edits[key] ?? {};
+    return Object.keys(cfg).every(k => cfg[k].shared || (k in e ? e[k] : base[k]) === (k in f.values ? f.values[k] : base[k]));
+  };
+  const aiOf = (key: string) => aiFill[key] ? { values: aiFill[key].values, sceneId: aiFill[key].sceneId } : undefined;
+  /** texts the AI left over their limits (its one shortening failed), while the block still shows them */
+  const longNotes = blocks.flatMap(b => {
+    const f = aiFill[b.key];
+    if (!f || f.sceneId !== b.sceneId) return [];
+    const cfg = sceneById(b.sceneId)?.config ?? {}, base = autoValues(b.sceneId, b.auto), e = edits[b.key] ?? {};
+    return Object.entries(cfg).flatMap(([k, fd]) => {
+      const v = k in e ? e[k] : base[k];
+      const problem = fd.type === 'text' && k in f.values && v === f.values[k] ? overLimit(fd as TextLimit, v) : '';
+      return problem ? [`Scene ${b.label} chữ hơi dài (${fd.label}: ${problem}) — sửa ở tab Text.`] : [];
+    });
+  });
+
+  /* ---------- the AI: building the clip from the need ---------- */
+  /** a plan becomes the timeline: it replaces the blocks, their inputs and the audio track */
+  function loadPlan(plan: Plan, d: Draft, f: FrameId) {
+    const ed: Record<string, Values> = {}, fill: Record<string, AiFill> = {};
+    const list = plan.blocks.flatMap(b => {
+      const spec = newBlock(b.kind, f, b.asset, b.sceneId); if (!spec) return [];
+      ed[spec.key] = { ...b.inputs }; fill[spec.key] = { sceneId: b.sceneId, asset: b.asset, values: b.inputs };
       return [b.speed === 1 ? spec : { ...spec, speed: b.speed }];
     });
-    setSpecs(list); setEdits(ed); setAiFill(fill); setLocks(lk); setAiContext(context);
-    setTrack(planAudio.map(a => ({ key: `a${++seq}`, asset: a.asset, start: a.start, volume: a.volume })));
-    return { blocks: list.length, kept };
+    setSpecs(list); setEdits(ed); setAiFill(fill);
+    setShared(s => d.theme ? { ...s, theme: d.theme } : s); setAiTheme(d.theme);
+    setTrack(d.audio.map(a => ({ key: `a${++seq}`, asset: a.asset, start: a.start, volume: a.volume })));
+    setSeen(new Set());   // a new clip: the guide starts over
   }
-  /** Inspector of an AI-made block: lock a field, or have the AI write another version of a text */
-  const aiOf = (key: string): AiInputs | undefined => {
-    const f = aiFill[key], b = specs.find(x => x.key === key);
-    if (!f || !b) return undefined;
-    return {
-      values: f.values, locked: locks[key] ?? [], busy: rewriting?.startsWith(key + '.') ? rewriting.slice(key.length + 1) : null,
-      onLock: k => setLocks(m => ({ ...m, [key]: (m[key] ?? []).includes(k) ? m[key].filter(x => x !== k) : [...(m[key] ?? []), k] })),
-      onRewrite: async k => {
-        const now = edits[key]?.[k] ?? f.values[k] ?? '';
-        setRewriting(`${key}.${k}`); setNotice('');
-        try {
-          const v = await rewriteField(b.sceneId, k, now, aiContext);
-          setEdits(m => ({ ...m, [key]: { ...m[key], [k]: v } }));
-          setAiFill(m => m[key] ? { ...m, [key]: { ...m[key], values: { ...m[key].values, [k]: v }, rewritten: [...new Set([...m[key].rewritten, k])] } } : m);
-        } catch (e) { setNotice(e instanceof Error ? e.message : 'AI không viết lại được.'); }
-        finally { setRewriting(null); }
-      },
-    };
+  /** the AI is asked again when what the clip is about changes, or the duration goes to / from the bumper */
+  const needsAI = (n: Need) => {
+    const a = asked.current?.need;
+    return !a || a.product !== n.product || a.purpose !== n.purpose || a.description.trim() !== n.description.trim() ||
+      (a.duration <= BUMPER_MAX) !== (n.duration <= BUMPER_MAX);
   };
+  /** the user changed what the AI made (a block edited, added or removed) */
+  const edited = specs.some(b => !isAiBlock(b.key)) || Object.keys(aiFill).some(k => !specs.some(b => b.key === k));
+  async function submitNeed() {
+    const f = primaryFrame(need.frames), prev = asked.current?.need;
+    if (f !== frame) changeFrame(f);
+    if (!needsAI(need) && specs.length) {   // only the duration / frames changed: re-pace the blocks, no AI
+      if (prev && (prev.duration !== need.duration || primaryFrame(prev.frames) !== f)) {
+        // the blocks as they will be in the frame (changeFrame above), only those that play there count
+        const bs = blocksIn(f), plays = bs.map(b => fitsFrame(sceneById(b.sceneId), f));
+        const sp = refitSpeeds(bs.filter((_, i) => plays[i]).map(b => ({ kind: b.kind, natural: naturalOf(b) })), need.duration);
+        let j = 0;
+        const speeds = plays.map(ok => ok ? sp[j++] : null);
+        setSpecs(list => list.map((b, i) => speeds[i] == null ? b : { ...b, speed: speeds[i]! }));
+      }
+      asked.current = asked.current && { ...asked.current, need }; setAiErr(''); setStep('edit'); return;
+    }
+    const ac = new AbortController(); abort.current = ac; setBusyAI(true); setAiErr('');
+    try {
+      const mine = assets.filter(a => !a.id.startsWith(LIB_ID));
+      const d = await askDraft({ product: need.product, purpose: need.purpose as Purpose, description: need.description.trim(), frame: f, duration: need.duration, assets: mine, sources },
+        s => setStage(STAGE[s]), ac.signal);
+      if (ac.signal.aborted) return;
+      const sc = SCENARIOS.find(x => x.name === d.story.name);
+      loadPlan(buildPlan(d, f, need.duration, mine, sources, !!sc?.noEnd), d, f);
+      asked.current = { need, draft: d }; setStep('edit');
+    } catch (e) { if (!ac.signal.aborted) setAiErr(e instanceof Error ? e.message : 'Có lỗi khi gọi AI.'); }
+    finally { if (abort.current === ac) { setBusyAI(false); setStage(''); abort.current = null; } }
+  }
   const addAudio = (asset: string, start?: number) => setTrack(tr => {
     // default: after the last item on the track
     const s = start ?? tr.reduce((m, x) => Math.max(m, x.start + (audios.find(a => a.id === x.asset)?.dur ?? 0) / (x.speed ?? 1)), 0);
@@ -451,14 +508,62 @@ export default function App() {
     </div>
   );
 
+  /* ---------- the flow: need form · Render · the guide ---------- */
+  const fileName = sources[0] ? slug(sources[0].video.name) : 'clip';
+  const splitting = !!split || queued > 0;
+  const rebuild = needsAI(need);
+  const submitLabel = aiErr ? 'Thử lại' : !asked.current ? 'Tạo video' : rebuild ? 'Dựng lại' : 'Cập nhật';
+  /** a rebuild would replace what the user changed */
+  const overwrite = !!asked.current && edited && rebuild;
+  function cancelAI() {
+    abort.current?.abort(); abort.current = null;
+    setBusyAI(false); setStage('');
+  }
+  const needPanel = (
+    <NeedForm need={need} busy={busyAI} err={aiErr}
+      onNeed={n => { setNeed(n); setAiErr(''); if (!specs.length && n.frames.length) setFrame(primaryFrame(n.frames)); }}
+      onFiles={handleFiles} uploads={assets.filter(a => a.kind !== 'audio' && !a.id.startsWith(LIB_ID))} splitting={splitting}
+      notice={notice} onNoticeClose={() => setNotice('')}
+      reading={split?.phase === 'reading' ? { name: split.video.name, progress: split.progress } : null}
+      warn={overwrite ? 'AI sẽ dựng lại và thay các chỗ bạn đã sửa.' : ''}
+      onSubmit={submitNeed} onCancel={cancelAI} submitLabel={submitLabel} />
+  );
+  const renderPanel = step === 'render' && (
+    <RenderStep frames={FRAME_ORDER.filter(f => need.frames.includes(f)).map(f => ({ frame: f, blocks: f === frame ? blocks : blocksIn(f) }))}
+      edits={edits} shared={shared} audio={audioClips} fileName={fileName} onBack={() => setStep('edit')} />
+  );
+  const left = missing(need);
+  /** edit step, in order: the greeting (until a scene is clicked), the HDSD placeholder reminder, the long texts — each until closed / fixed */
+  const tips = [
+    ...(selKey ? [] : [HELLO]),
+    ...(need.purpose === 'guide' && blocks.some(b => b.kind === 'step' && !b.asset) ? ['Thả video quay màn hình ở tab Stock để thay màn hình mẫu nhé.'] : []),
+    ...longNotes,
+  ].filter(m => !seen.has(m));
+  /** step 1: the guide stands next to the field to fill next and says what it is for */
+  const spot = nextSpot(need);
+  const mascotText = step === 'need'
+    ? busyAI ? `Đang dựng video: ${stage || 'chuẩn bị'}`
+      : left.length ? FIELD_TIP[spot]
+      : aiErr ? `Ôi, có lỗi: ${aiErr}`
+      : splitting ? 'Đang tách video quay màn hình — duyệt cách tách xong là tạo video được nhé.'
+      : overwrite ? `AI sẽ dựng lại cả timeline và thay các chỗ bạn đã sửa — bấm "${submitLabel}" nếu chắc nhé.`
+      : need.purpose === 'guide' && !assets.some(a => a.kind === 'clip' && !a.id.startsWith(LIB_ID))
+        ? `Đủ rồi! Có video quay màn hình thì thả vào ô phía trên để AI viết đúng từng bước, không thì bấm "${submitLabel}" luôn nhé.`
+        : `Xong rồi! Bấm "${submitLabel}" để AI dựng flow video nhé.`
+    : step === 'edit' ? tips[0] ?? ''
+      : `Xem lại ${need.frames.length} khung rồi bấm Xuất nhé.`;
+
   return (
     <>
       <ClipBuilder
-        blocks={blocks} edits={edits} fileName={sources[0] ? slug(sources[0].video.name) : 'clip'}
+        blocks={blocks} edits={edits} fileName={fileName}
         assetPanel={assetPanel} assetCount={assets.length}
-        frame={frame} onFrame={changeFrame} aiOf={aiOf}
-        askAI={<AskAI frame={frame} onFrame={changeFrame} assets={assets} sources={sources} blocks={specs.length} aiBlocks={specs.filter(b => aiFill[b.key]).length}
-          edited={Object.values(userEdits()).reduce((n, v) => n + Object.keys(v).length, 0)} splitting={!!split || queued > 0} onFiles={handleFiles} onApply={applyPlan} />}
+        frame={frame} step={step} needPanel={needPanel} renderPanel={renderPanel}
+        mascot={<Mascot spot={step === 'need' ? 'form' : step === 'edit' ? 'timeline' : 'render'} text={mascotText} busy={busyAI}
+          anchor={step === 'need' ? `[data-nf="${busyAI || !left.length ? 'submit' : spot}"]` : undefined}
+          onClose={step === 'edit' ? () => dismiss(mascotText) : undefined} />}
+        onBack={() => setStep('need')} onApply={() => setStep('render')}
+        aiOf={aiOf} isAiBlock={isAiBlock} aiTheme={aiTheme} onSelect={k => { setSelKey(k); if (k) dismiss(HELLO); }}
         onEdits={(key, e) => setEdits(m => ({ ...m, [key]: e }))}
         shared={shared} onShared={setShared}
         onTemplate={(key, id) => patch(key, { sceneId: id })}

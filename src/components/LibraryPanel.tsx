@@ -1,5 +1,5 @@
-/* Tab "Library" of the Resources panel: the pictures of public/library (virtual:library, one folder = one group), ready
-   to use — drag one onto an image input of the Inspector (main visual, icon, logo…) or onto the video track (a step
+/* The Library (Stock tab of the detail panel): the pictures of public/library (virtual:library, one folder = one group), ready
+   to use — drag one onto an image input of the Stock tab (main visual, icon, logo…) or onto the video track (a step
    block, as an image asset), double-click to add a step block. Groups collapse / expand (all open while searching or
    filtering). The topic dropdown filters by MoMo service (public/library/tags.json). */
 import { useState } from 'react';
@@ -37,7 +37,7 @@ export function LibraryPanel({ onAdd, onPick, selected }: { onAdd?: (url: string
           <option key={t} value={t} disabled={!count.get(t) && topic !== t}>{t} ({count.get(t) ?? 0})</option>
         ))}
       </select>
-      <div className="hint" style={{ margin: 0 }}>{onPick ? 'Bấm một hình để chọn' : 'Kéo vào ô hình ở Inspector (main visual, icon, logo…) hoặc vào track Video · bấm đúp để thêm block bước'}</div>
+      <div className="hint" style={{ margin: 0 }}>{onPick ? 'Bấm một hình để chọn' : 'Kéo vào ô hình (main visual, icon, logo…) hoặc vào track Video · bấm đúp để thêm block bước'}</div>
       {!groups.size && <div className="hint" style={{ margin: 0 }}>Không có hình nào khớp{key && ` "${q}"`}{topic && ` chủ đề ${topic}`}.</div>}
       {[...groups].map(([g, list]) => (
         <div key={g} className="lib-grp">

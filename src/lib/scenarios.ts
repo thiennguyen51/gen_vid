@@ -1,7 +1,8 @@
 /* Scenarios of "Ask AI": a scenario is a way to tell a story — a chain of beats, in order. Each beat says what it has
    to do in the clip (`goal`, read by the model) and which scenes of src/scenes can play it (`templates`: any frame's;
-   the ones of the clip's frame are offered, the first is the default). The model reads the user's description, picks
-   the scenario that fits, and for each beat picks one of its scenes and writes that scene's inputs.
+   the ones of the clip's frame are offered, the first is the default). The model gets only the scenarios of the clip's
+   purpose (scenariosFor: Product feature has 2, the others 1; a 6 s clip gets the bumper), picks the one that fits the
+   user's description, and for each beat picks one of its scenes and writes that scene's inputs.
 
    To add a scenario: add an entry here. To let another scene play a beat: add its id to the beat's `templates` (the
    scene needs an `ai` line in its index.ts). Nothing else changes — the prompt is built from this list. */
@@ -20,13 +21,29 @@ export type Beat = {
   /** the story still works without it */
   optional?: boolean;
 };
-export type Scenario = { id: string; name: string; /** when this scenario fits (Vietnamese — sent to the model) */ when: string; beats: Beat[] };
+/** what the clip is for — chosen in the form; it picks the scenarios the model may use */
+export type Purpose = 'promo' | 'guide' | 'feature';
+export const PURPOSES: { id: Purpose; label: string }[] = [
+  { id: 'promo', label: 'Promotion' }, { id: 'guide', label: 'HDSD' }, { id: 'feature', label: 'Product feature' },
+];
+/** a clip this short is a bumper whatever its purpose */
+export const BUMPER_MAX = 6;
+export type Scenario = {
+  id: string; name: string;
+  /** when this scenario fits (Vietnamese — sent to the model) */
+  when: string;
+  /** the purposes it is offered for (none: picked by length only) */
+  purposes: Purpose[];
+  beats: Beat[];
+  /** no End logo added */
+  noEnd?: boolean;
+};
 
 const END: Beat = { id: 'end', name: 'Kết', goal: 'Kết clip bằng logo MoMo.', templates: ['end', 'end-doc', 'logo-end-doc'] };
 
 export const SCENARIOS: Scenario[] = [
   {
-    id: 'problem-solving', name: 'Vấn đề → Giải pháp',
+    id: 'problem-solving', name: 'Vấn đề → Giải pháp', purposes: ['feature'],
     when: 'Người dùng đang gặp một vấn đề, nỗi lo hoặc sự bất tiện, và một sản phẩm / tính năng MoMo giải quyết nó. Dùng khi mô tả nói về "khó", "lo", "mất thời gian", "không biết làm sao", hoặc muốn thuyết phục bằng tình huống đời thường.',
     beats: [
       { id: 'problem', name: 'Vấn đề', picture: 'người bối rối lo lắng',
@@ -43,7 +60,7 @@ export const SCENARIOS: Scenario[] = [
     ],
   },
   {
-    id: 'tutorial', name: 'Hướng dẫn từng bước',
+    id: 'tutorial', name: 'Hướng dẫn từng bước', purposes: ['guide'],
     when: 'Mô tả là hướng dẫn cách làm một việc trong app MoMo, có các thao tác theo thứ tự (chọn, nhập, bấm…), hoặc có video quay màn hình các thao tác.',
     beats: [
       { id: 'cover', name: 'Mở đầu', goal: 'Tên việc cần làm + dịch vụ: chip là tên dịch vụ, tiêu đề nói làm được gì.',
@@ -58,7 +75,7 @@ export const SCENARIOS: Scenario[] = [
     ],
   },
   {
-    id: 'feature-intro', name: 'Giới thiệu tính năng',
+    id: 'feature-intro', name: 'Giới thiệu tính năng', purposes: ['feature'],
     when: 'Mô tả giới thiệu một dịch vụ / tính năng: nó là gì, có lợi ích gì — không phải từng bước thao tác, không xoay quanh một vấn đề của người dùng.',
     beats: [
       { id: 'open', name: 'Mở đầu', goal: 'Tên tính năng + một câu nó là gì.',
@@ -75,7 +92,7 @@ export const SCENARIOS: Scenario[] = [
     ],
   },
   {
-    id: 'announcement', name: 'Khuyến mãi / Thông báo',
+    id: 'announcement', name: 'Khuyến mãi / Thông báo', purposes: ['promo'],
     when: 'Mô tả là một ưu đãi, chương trình khuyến mãi, hoặc một thông báo / thay đổi cần người dùng biết: có nội dung chính, điều kiện hoặc thời hạn.',
     beats: [
       { id: 'headline', name: 'Tin chính', goal: 'Tin chính trong tiêu đề: ưu đãi gì / thông báo gì; phần quan trọng nhất làm chip.',
@@ -87,4 +104,20 @@ export const SCENARIOS: Scenario[] = [
       END,
     ],
   },
+  {
+    id: 'bumper', name: 'Bumper 6 giây', purposes: [], noEnd: true,
+    when: 'Clip rất ngắn (6 giây): một thông điệp duy nhất, chữ + hình.',
+    beats: [
+      { id: 'open', name: 'Mở màn', goal: 'Một thông điệp chính thật ngắn: tên sản phẩm / ưu đãi + một câu. Có hình.',
+        templates: ['cover-mv', 'banner-ngang', 'cover-icon3d', 'banner-doc', 'banner-a30', 'banner-finhub'] },
+      { id: 'close', name: 'Kết', optional: true,
+        goal: 'Chỉ khi mô tả có một câu chốt / lời kêu gọi: chữ + hình chốt thông điệp. Không lặp lại cảnh mở màn.',
+        // no End-kind card here (ai-endcard-ngang): a bumper has no End logo
+        templates: ['callout-ngang', 'story-chip-doc'] },
+    ],
+  },
 ];
+
+/** the scenarios the model may choose from: the bumper for a 6 s clip, else the ones of the purpose */
+export const scenariosFor = (purpose: Purpose, duration: number) =>
+  duration <= BUMPER_MAX ? SCENARIOS.filter(s => s.id === 'bumper') : SCENARIOS.filter(s => s.purposes.includes(purpose));

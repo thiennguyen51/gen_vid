@@ -10,7 +10,7 @@ function useHash() {
   return h;
 }
 
-/* #/            → studio: một màn hình dựng clip (resources · preview · inspector · timeline)
+/* #/            → studio: một màn hình dựng clip (panel trái: form nhu cầu / chi tiết · preview · timeline; bước Render: các khung)
    #/scenes      → (debug) danh sách scene
    #/scenes/<id> → (debug) so bản React / canvas của 1 scene */
 export default function Root() {
