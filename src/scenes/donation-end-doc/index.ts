@@ -10,6 +10,7 @@ export default defineScene({
     + 'trái tim thu nhỏ ×3.1 → 1 rồi đập theo nhịp, đường điện tim chạy lặp mỗi 1.1 s, 2 nhân vật trượt vào từ 2 bên, '
     + '2 dòng chữ trắng trồi lên. Card và tim có vân thêu. 6.44 s.',
   kind: 'end',
+  ai: 'Kết dọc CHỈ cho nội dung quyên góp / thiện nguyện: trái tim + 2 dòng chữ.',
   isNew: true,             // from src/scenes_extra
   width: 1080,
   height: 1920,

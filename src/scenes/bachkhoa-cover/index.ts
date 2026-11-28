@@ -8,6 +8,7 @@ export default defineScene({
   title: 'Bách khoa · Bìa',
   description: 'Bìa "Bách khoa Toàn Thư Xài App Thời Nay" (bachkhoa1.mp4 0 – 2.96 s; cùng bố cục bachkhoa2 / 3): khung đen + card hồng nhạt khuyết góc, dải barcode "momo" đổi ô mỗi 0.1875 s, logo + huy hiệu An toàn Bảo mật. 2 dòng tiêu đề căn giữa hiện lần lượt (hồng → đen, trồi lên), chữ viết tay hồng tự viết ra, dòng phụ hiện sau cùng.',
   kind: 'cover',
+  ai: 'Mở đầu kiểu "mẹo dùng app / giải thích tính năng": tiêu đề 2–3 dòng có một cụm chữ viết tay, dòng phụ có chữ đậm. Không có hình.',
   isNew: true,             // from src/scenes_extra
   leave: 'text',         // exit: text rows leave + dip to black (leave.ts)
   width: 1920,

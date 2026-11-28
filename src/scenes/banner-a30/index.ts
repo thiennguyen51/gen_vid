@@ -9,6 +9,7 @@ export default defineScene({
   title: 'Banner · dọc minh hoạ (A30)',
   description: 'Theo new_templates/*A30_MMHOADON_Dọc: không logo, không card — ảnh minh hoạ nền trong suốt hiện mờ dần và trượt vào từ phải; chữ hiện từng từ (0.18 s/từ, hồng → đen); chip hồng mở từ giữa rồi nảy 3D. 6 s.',
   kind: 'cover',            // a banner can open a clip of its frame
+  ai: 'Mở đầu dọc gọn: tiêu đề + ảnh minh hoạ nền trong suốt. 6 giây.',
   width: 1080,
   height: 1920,
   duration: DURATION.a30,

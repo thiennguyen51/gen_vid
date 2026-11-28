@@ -9,6 +9,7 @@ export default defineScene({
   title: 'Banner · dọc gõ chữ (FinHub)',
   description: 'Theo new_templates/*FinHub_Dọc: huy hiệu dịch vụ trên cùng, headline cỡ lớn được gõ từng ký tự sau con trỏ hồng (0.83–1.87 s), subline hiện sau; card vào như bản dọc; chip vàng. 9 s.',
   kind: 'cover',            // a banner can open a clip of its frame
+  ai: 'Mở đầu dọc, tiêu đề lớn gõ từng chữ — hợp nội dung tài chính.',
   width: 1080,
   height: 1920,
   duration: DURATION.finhub,

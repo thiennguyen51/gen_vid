@@ -9,6 +9,7 @@ export default defineScene({
   title: 'Bước · điện thoại + highlight',
   description: 'Theo legacy/design/Step.png: "Bước N" + headline (chip giữa câu, headline 2 cho lần bấm thứ 2), điện thoại trong card, màn hình tối trừ chỗ cần bấm (viền hồng), chấm tap. Điện thoại phát đoạn clip nếu có (mỗi màn chạy tới trước lần bấm, đứng hình cho highlight + tap, switch chạy live, màn sau phát từ lúc nhấn); không có clip thì lần lượt từng ảnh trong mảng hình (camera đi tới từng nút); không có ảnh thì ẩn điện thoại. Cuối bước (0.75s): chữ rời đi, điện thoại hạ xuống sau card, camera và hoạ tiết nền về vị trí nghỉ — khung cuối trùng khung đầu, các bước nối liền.',
   kind: 'step',
+  ai: 'MỘT thao tác trong app: nhãn "Bước N" + headline + điện thoại phát đoạn quay màn hình của bước đó. Mỗi bước hướng dẫn một cảnh.',
   width: 1920,
   height: 1080,
   duration: durationOf,

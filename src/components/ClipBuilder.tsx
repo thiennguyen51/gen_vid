@@ -16,10 +16,9 @@ import { CanvasStage, Fit, useClock, useSceneResources } from '../scenes/_kit/st
 import { accepts, defaultValues, durationOf, posterOf, type RegisteredScene, type SceneKind, type Values } from '../scenes/_kit/types';
 import { AUDIO_SPEED, FPS, VOLUME, canExportVideo, clampAudioSpeed, clampVolume, exportClip, type ClipSegment } from '../lib/exportVideo';
 import { saveBlob } from '../lib/screenshots';
-import { TemplateInputs, autoValues, editedFields } from './TemplateInputs';
+import { TemplateInputs, autoValues, editedFields, type AiInputs } from './TemplateInputs';
 import { TemplateSelect } from './TemplatePreview';
 import { LibraryPanel } from './LibraryPanel';
-import { AskAI } from './AskAI';
 import { LEAVE_KEY } from '../scenes/_kit/leave';
 import { GroupHead, useCollapsed } from './Collapse';
 import '../scenes/_kit/scenes.css';
@@ -94,6 +93,10 @@ type Props = {
   onLibrary: (url: string, name: string) => void;
   frame: FrameId;
   onFrame: (f: FrameId) => void;
+  /** the "Ask AI" button of the top bar (it loads a whole clip into the timeline, so the page owns it) */
+  askAI: ReactNode;
+  /** a block made by "Ask AI": what the AI wrote in it + the actions on its fields (undefined: not an AI block) */
+  aiOf?: (key: string) => AiInputs | undefined;
 };
 
 const fmt = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
@@ -364,7 +367,7 @@ export function ClipBuilder(p: Props) {
         <div className="seg cb-frame" title="Khung của clip">
           {(Object.keys(FRAMES) as FrameId[]).map(f => <button key={f} className={f === p.frame ? 'on' : ''} onClick={() => p.onFrame(f)}>{FRAMES[f].label}</button>)}
         </div>
-        <AskAI frame={p.frame} />
+        {p.askAI}
         <a className="st-lic" href="/THIRD_PARTY_NOTICES.txt" target="_blank" rel="noreferrer" title="Thư viện mã nguồn mở dùng trong app và giấy phép của chúng">Giấy phép</a>
         <div className="cb-exp">
           {exporting != null
@@ -526,7 +529,7 @@ export function ClipBuilder(p: Props) {
                 {(() => { const n = editedFields(cur.b.sceneId, cur.b.auto, edits[cur.b.key] ?? {}).size; return n ? ` · ${n} input đã sửa` : ''; })()}
               </div>
               {sharedL.length > 0 && <div className="hint" style={{ margin: '0 0 8px' }}>{sharedL.join(', ')}: dùng chung cả clip — đổi ở đây thì mọi block đổi theo.</div>}
-              <TemplateInputs sceneId={cur.b.sceneId} auto={cur.b.auto} edits={{ ...edits[cur.b.key], ...sharedOf(cur.b.sceneId, wide) }} onChange={e => setInputs(cur.b, e)} />
+              <TemplateInputs sceneId={cur.b.sceneId} auto={cur.b.auto} edits={{ ...edits[cur.b.key], ...sharedOf(cur.b.sceneId, wide) }} onChange={e => setInputs(cur.b, e)} ai={p.aiOf?.(cur.b.key)} />
             </div>
           </>
         )}

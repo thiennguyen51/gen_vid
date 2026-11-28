@@ -10,6 +10,7 @@ export default defineScene({
     + 'Ví Nhân Ái) hiện dần từ mờ nhoè, cả cụm thu nhỏ chậm về giữa khung. Post 1 30 s dùng cùng bố cục với huy hiệu '
     + 'Heo Đất MoMo (momo/logo/badge_heodat.webp). 1080×1920, 3 s.',
   kind: 'end',
+  ai: 'Kết dọc: logo MoMo + huy hiệu đối tác trên nền hồng.',
   isNew: true,             // from src/scenes_extra
   width: 1080,
   height: 1920,

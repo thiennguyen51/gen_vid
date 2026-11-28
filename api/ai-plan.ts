@@ -1,0 +1,168 @@
+/* POST /api/ai-plan — the AI side of "Ask AI" (src/components/AskAI.tsx, src/lib/aiPlan.ts).
+   The page sends what it knows (description, frame, target length, the templates of the frame — each with what it is
+   for and its input fields —, the names of the user's pictures, a screenshot of each step); this function adds the instructions, calls the model
+   and returns its JSON. The API key stays here (environment variables), never in the page.
+
+   The provider is OpenRouter (any other OpenAI-compatible chat-completions endpoint works through AI_BASE_URL):
+     AI_API_KEY   (required)  the OpenRouter key (sk-or-…)
+     AI_BASE_URL  (optional)  default https://openrouter.ai/api/v1 — the function posts to <AI_BASE_URL>/chat/completions
+     AI_MODEL     (optional)  an OpenRouter model id, "<vendor>/<model>" — default openai/gpt-4o-mini
+     AI_VISION    (optional)  "0" = never send screenshots (model without image input)
+
+   Runs as a Vercel function (web handler, Node runtime) and, in `yarn dev` / `yarn preview`, as a middleware of the Vite
+   server (vite.config.ts → aiApi) reading the same variables from .env.local. Kept in one file with no imports so both
+   load it as is.
+
+   mode "plan": one call — read the description (a brief), choose the scenario that fits (the page sends the scenarios:
+                each a chain of beats, each beat with its goal and the scenes that can play it — src/lib/scenarios.ts)
+                and write, for each beat, one scene with the inputs of its template. Two plans: the best scenario and
+                the next. What each scene is for and which inputs it takes comes with the scene (its `ai` text and
+                config, src/scenes/<id>/). src/lib/aiPlan.ts does the rest: checking, pictures, timing, the timeline.
+   mode "fix" : stage 5's rewrite — texts that are over their template's limits come back shorter.
+   mode "rewrite": another version of one text field (Inspector → "Viết lại"), within its limits. */
+
+type Env = Record<string, string | undefined>;
+type Part = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } };
+type Message = { role: 'system' | 'user'; content: string | Part[] };
+
+const MAX_BODY = 4_000_000, MAX_SHOTS = 12, TIMEOUT = 55_000;
+
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
+
+const PLAN_RULES = `Bạn là đạo diễn của MoMo Studio. Từ mô tả của người dùng, bạn chọn KỊCH BẢN hợp nhất rồi viết nội dung cho từng cảnh của kịch bản đó.
+
+Dữ liệu gửi kèm:
+- "scenarios": các kịch bản có sẵn. Mỗi kịch bản có "when" (dùng khi nào) và "beats" — chuỗi các nhịp của câu chuyện, theo đúng thứ tự. Mỗi nhịp có "goal" (nhịp này phải làm gì, viết thế nào) và "templates" (các template được phép dùng cho nhịp đó).
+- "templates": mô tả từng template — "use" (dùng cho việc gì), "seconds" (dài bao lâu), "fields" (các ô của nó).
+
+Cách làm:
+1. Đọc mô tả, ghi "brief".
+2. Chọn kịch bản có "when" khớp nhất với điều người dùng muốn. Trả về 2 phương án trong "plans": kịch bản hợp nhất đứng trước, rồi kịch bản hợp thứ nhì (hai kịch bản khác nhau).
+3. Với mỗi phương án, đi qua các nhịp theo thứ tự. Mỗi nhịp một cảnh (nhịp ghi "scenes" thì theo số đó; nhịp "optional" chỉ thêm khi mô tả có nội dung cho nó). Mỗi cảnh: chọn MỘT template trong "templates" của nhịp đó — cái có "use" hợp nội dung nhất — và viết "inputs" làm đúng "goal" của nhịp.
+4. Clip hướng dẫn: thao tác không cần bấm (ví dụ "mở app") không phải là bước. "steps_count" có số thì có đúng chừng đó bước, viết theo các ảnh màn hình "Bước N" kèm theo; là null thì lấy bước từ mô tả (nhiều nhất "max_steps").
+
+Cách điền "inputs" (một giá trị cho mỗi ô trong "fields" của template, theo đúng "name"):
+- "text": mỗi dòng không quá "maxChars" ký tự, không quá "maxLines" dòng, xuống dòng bằng \\n — đếm trước khi viết. "example" là chữ mẫu cho thấy cách ngắt dòng và cách đánh dấu chữ cần nhấn của ô đó (ví dụ "…", *…*, […], **…**, nghĩa của chúng ghi trong "label"): dùng đúng kiểu đánh dấu đó cho 1–3 từ cần nhấn, không chép lại chữ mẫu. Ô không có gì để viết thì để "".
+- "choice": một "value" trong "options", hoặc bỏ qua.
+- "image": viết 2–5 từ nói hình cần có, theo "goal" của nhịp và chủ đề của clip (ví dụ "người bối rối", "hoá đơn điện") — Studio sẽ tìm hình. Nếu người dùng có hình hợp trong "pictures" thì ghi đúng tên hình đó.
+- Chữ tiếng Việt, giọng MoMo: ngắn, rõ, thân thiện. CHỈ dùng thông tin có trong mô tả: không bịa tính năng, số liệu, khuyến mãi, cam kết. Mô tả quá ít thông tin thì viết ít, nói chung chung về đúng tên dịch vụ — đừng tự thêm chi tiết.
+
+Chỉ trả về JSON:
+{
+  "brief": { "type": "guide | promo | notice | intro", "service": "tên dịch vụ / tính năng cụ thể", "chip": "tên đó trong 2–3 từ", "title": "tiêu đề clip", "sub": "dòng phụ", "message": "thông điệp chính", "steps": ["các bước, nếu là hướng dẫn"] },
+  "plans": [
+    { "scenario": "<id kịch bản>", "why": "vì sao kịch bản này hợp, một câu",
+      "scenes": [ { "beat": "<id nhịp>", "template": "<id template của nhịp đó>", "inputs": { "<name của ô>": "giá trị" } } ] }
+  ]
+}`;
+
+const FIX_RULES = `Bạn rút gọn chữ cho template video của MoMo. Mỗi mục trong "items" là một đoạn chữ đang vượt giới hạn của template: "maxChars" là số ký tự tối đa của dòng dài nhất (không tính ký tự đánh dấu * " _ [ ] { }), "maxLines" là số dòng tối đa.
+Viết lại từng mục cho vừa giới hạn: giữ ý chính, giữ tiếng Việt có dấu, giữ dấu ngoặc kép thẳng quanh chữ highlight nếu đang có, không viết tắt khó hiểu. ĐẾM ký tự từng dòng: mỗi dòng không quá "maxChars" ký tự, không quá "maxLines" dòng, xuống dòng bằng \\n. Nếu chia dòng vẫn không vừa thì bỏ bớt từ phụ (ví dụ "Hướng dẫn", "trên MoMo") cho tới khi vừa.
+Chỉ trả về JSON: { "fixes": { "<id của mục>": "chữ mới" } }`;
+
+const REWRITE_RULES = `Bạn viết lại một ô chữ trong template video của MoMo. Dữ liệu gồm "context" (clip nói về gì), "template", "field" (tên ô), "value" (chữ đang có), "example" (chữ mẫu của ô — cho biết kiểu đánh dấu và cách ngắt dòng), "maxChars" (số ký tự tối đa của dòng dài nhất, không tính ký tự đánh dấu * " _ [ ] { }), "maxLines".
+Viết MỘT phương án khác với "value": cùng ý, đúng dịch vụ và thao tác trong context, cách diễn đạt khác. Vừa giới hạn. Giữ kiểu đánh dấu của "value" (ví dụ "…" quanh chữ highlight). Xuống dòng bằng \\n; "multiline" false thì chỉ một dòng. Tiếng Việt có dấu, giọng MoMo: ngắn, rõ, thân thiện. Không bịa số liệu, khuyến mãi.
+Chỉ trả về JSON: { "value": "chữ mới" }`;
+
+const str = (v: unknown, max: number) => (typeof v === 'string' ? v : '').slice(0, max);
+
+/** the model's answer as JSON (some models wrap it in a ``` block or add a sentence around it) */
+function parseAnswer(s: string): unknown {
+  const t = s.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  try { return JSON.parse(t); } catch { /* look for the object inside */ }
+  const a = t.indexOf('{'), b = t.lastIndexOf('}');
+  if (a >= 0 && b > a) return JSON.parse(t.slice(a, b + 1));
+  throw new Error('not JSON');
+}
+
+function messagesOf(body: Record<string, unknown>, vision: boolean): Message[] | string {
+  if (body.mode === 'fix') {
+    const items = Array.isArray(body.items) ? body.items.slice(0, 80) : [];
+    if (!items.length) return 'Không có chữ nào cần rút gọn.';
+    return [{ role: 'system', content: FIX_RULES }, { role: 'user', content: JSON.stringify({ items }) }];
+  }
+  if (body.mode === 'rewrite') {
+    const value = str(body.value, 600);
+    if (!value.trim()) return 'Ô này chưa có chữ để viết lại.';
+    const data = { context: str(body.context, 3000), template: str(body.template, 120), field: str(body.field, 120), value, example: str(body.example, 300),
+      multiline: !!body.multiline, maxChars: typeof body.maxChars === 'number' ? body.maxChars : null, maxLines: typeof body.maxLines === 'number' ? body.maxLines : null };
+    return [{ role: 'system', content: REWRITE_RULES }, { role: 'user', content: JSON.stringify(data) }];
+  }
+  if (body.mode !== 'plan') return 'mode phải là "plan", "fix" hoặc "rewrite".';
+  const description = str(body.description, 6000).trim();
+  if (!description) return 'Thiếu mô tả clip.';
+  if (!Array.isArray(body.templates) || !body.templates.length) return 'Thiếu danh sách template.';
+  const data = {
+    description, frame: body.frame, duration: body.duration,
+    steps_count: typeof body.steps_count === 'number' ? body.steps_count : null, max_steps: typeof body.max_steps === 'number' ? body.max_steps : 6,
+    pictures: Array.isArray(body.pictures) ? body.pictures : [],
+    scenarios: Array.isArray(body.scenarios) ? body.scenarios : [],
+    templates: body.templates,
+  };
+  const shots = (Array.isArray(body.shots) ? body.shots : [])
+    .filter((s): s is { label: string; dataURL: string } => !!s && typeof s.label === 'string' && typeof s.dataURL === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(s.dataURL))
+    .slice(0, MAX_SHOTS);
+  const text = `Dữ liệu:\n${JSON.stringify(data)}`;
+  const user: Message = !vision || !shots.length ? { role: 'user', content: text } : {
+    role: 'user',
+    content: [
+      { type: 'text', text: text + '\n\nẢnh màn hình của các asset (nhãn đứng trước mỗi ảnh):' },
+      ...shots.flatMap((s): Part[] => [{ type: 'text', text: s.label.slice(0, 120) }, { type: 'image_url', image_url: { url: s.dataURL } }]),
+    ],
+  };
+  return [{ role: 'system', content: PLAN_RULES }, user];
+}
+
+export async function plan(req: Request, env: Env): Promise<Response> {
+  if (req.method !== 'POST') return json(405, { error: 'Chỉ nhận POST.' });
+  const key = env.AI_API_KEY;
+  if (!key) return json(503, { error: 'Chưa cấu hình AI: đặt biến môi trường AI_API_KEY (và AI_BASE_URL, AI_MODEL nếu không dùng mặc định) — trên Vercel, hoặc trong .env.local khi chạy yarn dev.', code: 'not_configured' });
+  const raw = await req.text();
+  if (raw.length > MAX_BODY) return json(413, { error: 'Dữ liệu gửi lên quá lớn.' });
+  let body: Record<string, unknown>;
+  try { body = JSON.parse(raw); if (!body || typeof body !== 'object') throw 0; } catch { return json(400, { error: 'Body phải là JSON.' }); }
+
+  const base = (env.AI_BASE_URL || 'https://openrouter.ai/api/v1').replace(/\/+$/, ''), model = env.AI_MODEL || 'openai/gpt-4o-mini';
+  const withImages = messagesOf(body, env.AI_VISION !== '0');
+  if (typeof withImages === 'string') return json(400, { error: withImages });
+  const textOnly = messagesOf(body, false) as Message[];
+  const hasImages = withImages.some(m => typeof m.content !== 'string');
+  // not every provider / model takes JSON mode or pictures: on a 400, try again without them
+  const tries: { messages: Message[]; jsonMode: boolean }[] = [
+    { messages: withImages, jsonMode: true }, { messages: withImages, jsonMode: false },
+    ...(hasImages ? [{ messages: textOnly, jsonMode: false }] : []),
+  ];
+  let last = '';
+  for (const t of tries) {
+    let r: Response;
+    try {
+      r = await fetch(`${base}/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+        body: JSON.stringify({ model, messages: t.messages, ...(t.jsonMode ? { response_format: { type: 'json_object' } } : {}) }),
+        signal: AbortSignal.timeout(TIMEOUT),
+      });
+    } catch (e) {
+      const timeout = e instanceof Error && e.name === 'TimeoutError';
+      return json(504, { error: timeout ? 'AI trả lời quá lâu — thử lại, hoặc rút gọn mô tả / bớt asset.' : `Không gọi được dịch vụ AI (${base}).` });
+    }
+    if (!r.ok) {
+      last = (await r.text().catch(() => '')).slice(0, 300);
+      if (r.status === 400) continue;
+      const why = r.status === 401 || r.status === 403 ? 'key không hợp lệ hoặc không có quyền dùng model' : r.status === 429 ? 'hết hạn mức / quá nhiều yêu cầu' : `lỗi ${r.status}`;
+      return json(502, { error: `Dịch vụ AI từ chối: ${why}.`, detail: last });
+    }
+    const out = await r.json().catch(() => null) as { choices?: { message?: { content?: unknown } }[]; usage?: unknown; model?: string } | null;
+    const content = out?.choices?.[0]?.message?.content;
+    const answer = typeof content === 'string' ? content : Array.isArray(content) ? content.map(p => (p as { text?: string })?.text ?? '').join('') : '';
+    try { return json(200, { data: parseAnswer(answer), model: out?.model ?? model, usage: out?.usage ?? null, sawImages: t.messages === withImages && hasImages }); }
+    catch { return json(502, { error: 'AI trả về nội dung không phải JSON — thử lại.', detail: answer.slice(0, 300) }); }
+  }
+  return json(502, { error: 'Dịch vụ AI không nhận yêu cầu (400).', detail: last });
+}
+
+/* Vercel: web-standard handler */
+export function POST(req: Request) {
+  return plan(req, process.env);
+}

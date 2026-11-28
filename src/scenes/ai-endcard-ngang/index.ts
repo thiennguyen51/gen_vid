@@ -8,6 +8,7 @@ export default defineScene({
   title: 'End card AI · chữ hồng + nút Ví Trả Sau',
   description: 'Theo 0331 Demo AI.mp4 (2560×1440 → 1920×1080, 15.5–18 s): tiêu đề hồng đậm 3 dòng bên trái, dòng "đã có trả sau." chữ thường, nút "Ví Trả Sau" + logo MoMo bên dưới, trên footage (người cầm bánh mì). Bản gốc cắt thẳng vào khung này: chữ không có hiệu ứng vào. Footage: ảnh tĩnh (đã xoá chữ) hoặc video.',
   kind: 'end',
+  ai: 'Kết bằng lời kêu gọi: tiêu đề hồng 2–3 dòng + dòng thường + nút, trên ảnh nền.',
   isNew: true,             // from src/scenes_extra
   width: 1920,
   height: 1080,

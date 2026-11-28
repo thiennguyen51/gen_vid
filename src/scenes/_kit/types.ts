@@ -121,6 +121,10 @@ export type SceneKind = 'cover' | 'clip' | 'step' | 'content' | 'end';
 export type SceneDef<V = Values> = {
   title: string;
   kind?: SceneKind;         // listed as a template of that kind (no kind = only in the scene gallery)
+  /** for "Ask AI": what the scene is for and when to use it, in a sentence or two (Vietnamese — it is sent to the model
+      with the scene's kind, length and input fields). No `ai` = the AI is not offered this template. A scene that only
+      suits one campaign says so ("CHỈ cho …"). */
+  ai?: string;
   /** an exit for a template without its own (see leave.ts): 'text' = text rows leave as a step's + dip to black, 'fade' = dip to black */
   leave?: 'text' | 'fade';
   isNew?: boolean;          // brought in from src/scenes_extra, not tried in real clips yet — tagged "New"

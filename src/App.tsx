@@ -11,10 +11,13 @@ import { HighlightEditor } from './components/HighlightEditor';
 import { ScreenFigure } from './components/ScreenFigure';
 import { StepClip } from './components/StepClip';
 import { ASSET_MIME, ClipBuilder, firstFor, fitsFrame, type AssetRef, type AudioClip, type ClipBlock, type FrameId } from './components/ClipBuilder';
-import { COVER_INPUTS, NO_INPUTS, TEMP_TITLE, stepInputs } from './components/TemplatePreview';
+import { autoInputs, clipSpan } from './lib/blockInputs';
 import { sceneById, scenesOfKind } from './scenes/_kit/registry';
 import { IMAGE_MIME } from './scenes/_kit/ConfigPanel';
 import { LIB_ID, libraryName } from './components/LibraryPanel';
+import { AskAI } from './components/AskAI';
+import { PLACEHOLDER_SCREEN, rewriteField, type Applied, type PlanAudio, type PlanPreset } from './lib/aiPlan';
+import type { AiInputs } from './components/TemplateInputs';
 
 const fmtT = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 const slug = (s: string) => s.replace(/\.[^.]+$/, '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')
@@ -22,7 +25,6 @@ const slug = (s: string) => s.replace(/\.[^.]+$/, '').normalize('NFD').replace(/
 const shotName = (base: string, i: number, j: number) => `${base}_doan-${String(i + 1).padStart(2, '0')}_man-${j + 1}.png`;
 const isImage = (f: File) => /^image\//.test(f.type) || /\.(png|jpe?g|webp|gif|avif)$/i.test(f.name);
 const isAudio = (f: File) => /^audio\//.test(f.type) || /\.(mp3|m4a|aac|wav|ogg|flac)$/i.test(f.name);
-const clipSpan = (u: Unit[]) => ({ a: u[0].a, b: u[u.length - 1].end });
 /** asset list → timeline (ClipBuilder reads it on drop) */
 const dragAsset = (kind: Asset['kind'], id: string, url?: string) => ({
   draggable: true,
@@ -35,6 +37,9 @@ const dragAsset = (kind: Asset['kind'], id: string, url?: string) => ({
 /** a block of the clip as the user set it: template + (step) the clip / image asset it takes */
 type BlockSpec = { key: string; kind: SceneKind; sceneId: string; asset: string | null; speed?: number; transition?: boolean };
 type AudioSpec = { key: string; asset: string; start: number; volume?: number; speed?: number };
+/** what "Ask AI" put in a block: its role in the preset, the AI's values, the fields the user had rewritten
+    ("Viết lại" — the version they chose follows into another preset, like an edit) */
+type AiFill = { role: string; values: Values; rewritten: string[] };
 let seq = 0;
 /** the first template of a kind in a frame */
 const tplFor = (kind: SceneKind, f: FrameId) => firstFor(scenesOfKind(kind), f);
@@ -47,8 +52,6 @@ const newBlock = (kind: SceneKind, f: FrameId, asset: string | null = null, scen
   const id = sceneId ?? tplFor(kind, f);
   return id ? { key: `b${++seq}`, kind, sceneId: id, asset } : null;
 };
-/** a step block with no clip: text only (the template hides the phone) */
-const NO_ASSET: Values = { headline: TEMP_TITLE, headline2: '', video: '', subs: '[]', screens: '[]' };
 
 /** the recording being split: read → choose how to cut (review) → its clips go into the assets */
 type Split = { source: string; video: VideoInfo; units: Unit[]; level: SplitLevel; phase: 'reading' | 'review'; progress: number; again: boolean };
@@ -95,12 +98,30 @@ export default function App() {
   const [edits, setEdits] = useState<Record<string, Values>>({});
   // clip-wide inputs (logo, colour set…): one value for every block
   const [shared, setShared] = useState<Values>({});
+  // Ask AI: what the AI put in each block it made (by block key) — an input that differs from it was edited by the user
+  const [aiFill, setAiFill] = useState<Record<string, AiFill>>({});
+  // fields the user locked on those blocks (by block key), the field the AI is rewriting ("<key>.<field>"), and what
+  // the clip is about (the description + the brief) for that rewrite
+  const [locks, setLocks] = useState<Record<string, string[]>>({});
+  const [rewriting, setRewriting] = useState<string | null>(null);
+  const [aiContext, setAiContext] = useState('');
+  /** the inputs the user changed or locked on AI-made blocks, by the block's role */
+  const userEdits = () => {
+    const out: Record<string, Values> = {};
+    for (const b of specs) {
+      const f = aiFill[b.key], e = edits[b.key];
+      if (!f || !e) continue;
+      const hold = [...(locks[b.key] ?? []), ...f.rewritten], mine = Object.entries(e).filter(([k, v]) => (f.values[k] ?? null) !== v || hold.includes(k));
+      if (mine.length) out[f.role] = Object.fromEntries(mine);
+    }
+    return out;
+  };
 
   const groups = useMemo(() => split ? groupUnits(split.units, split.level).map(dropLeadingAuto) : [], [split?.units, split?.level]);
   const counts = useMemo(() => split ? (Object.keys(SPLIT_LEVELS) as SplitLevel[]).map(k => [k, groupUnits(split.units, k).length] as const) : [], [split?.units]);
 
   /* ---------- adding files ---------- */
-  async function handleFiles(list: FileList | null) {
+  async function handleFiles(list: FileList | File[] | null) {
     if (!list) return;
     const skipped: string[] = [];
     for (const f of [...list]) {
@@ -226,24 +247,17 @@ export default function App() {
   const clipLabel = (c: ClipAsset) => `Đoạn ${c.n}` + (sources.length > 1 ? ` · ${srcOf(c.source)?.video.name ?? ''}` : '') +
     ` · ${fmtT(clipSpan(c.units).a)}–${fmtT(clipSpan(c.units).b)}`;
 
-  const blocks: ClipBlock[] = (() => {
+  /** the blocks of the timeline: each spec with its label and the inputs its asset gives it */
+  const blocksOf = (specs: BlockSpec[], assets: Asset[]): ClipBlock[] => {
     let n = 0, m = 0, c = 0;
     return specs.map(b => {
-      if (b.kind === 'clip') {   // the cut clip, full frame: the file + its start / end in it
-        const a = assets.find(x => x.id === b.asset), src = a?.kind === 'clip' ? srcOf(a.source) : undefined;
-        const auto: Values = a?.kind === 'clip' && src ? { video: src.video.url, start: clipSpan(a.units).a.toFixed(3), end: clipSpan(a.units).b.toFixed(3) } : {};
-        return { key: b.key, kind: b.kind, label: `Clip ${++m}`, sceneId: b.sceneId, asset: a?.kind === 'clip' ? a.id : null, auto };
-      }
-      // cover: the temporary title for the clip's own covers (title / chip / sub); a banner keeps its own sample text
-      if (b.kind !== 'step') return { key: b.key, kind: b.kind, label: b.kind === 'cover' ? 'Cover' : b.kind === 'end' ? 'End' : `Cảnh ${++c}`, sceneId: b.sceneId,
-        auto: b.kind === 'cover' && sceneById(b.sceneId)?.config?.title ? COVER_INPUTS : NO_INPUTS };
-      const a = assets.find(x => x.id === b.asset), label = `Bước ${++n}`, src = a?.kind === 'clip' ? srcOf(a.source) : undefined;
-      const auto = a?.kind === 'clip' && src ? stepInputs(a.units, n, src.video.url)
-        : a?.kind === 'image' ? { ...NO_ASSET, label, screens: JSON.stringify([{ src: a.url, hl: '', pop: '' }]) }
-        : { ...NO_ASSET, label };
-      return { key: b.key, kind: b.kind, label, sceneId: b.sceneId, asset: a && a.kind !== 'audio' ? a.id : null, auto };
+      const a = assets.find(x => x.id === b.asset), src = a?.kind === 'clip' ? srcOf(a.source) : undefined;
+      const label = b.kind === 'clip' ? `Clip ${++m}` : b.kind === 'step' ? `Bước ${++n}` : b.kind === 'cover' ? 'Cover' : b.kind === 'end' ? 'End' : `Cảnh ${++c}`;
+      const asset = b.kind === 'clip' ? (a?.kind === 'clip' ? a.id : null) : b.kind === 'step' ? (a && a.kind !== 'audio' ? a.id : null) : undefined;
+      return { key: b.key, kind: b.kind, label, sceneId: b.sceneId, ...(asset !== undefined ? { asset } : {}), auto: autoInputs(b.kind, b.sceneId, a, src, n) };
     }).map((x, i): ClipBlock => ({ ...x, speed: specs[i].speed ?? 1, transition: !!specs[i].transition }));
-  })();
+  };
+  const blocks = blocksOf(specs, assets);
   /** add a block: cover first, end last, a step / clip before the end (or at `index`) */
   function addBlock(kind: SceneKind, asset: string | null = null, index?: number, sceneId?: string) {
     const b = newBlock(kind, frame, asset, sceneId); if (!b) return;
@@ -272,6 +286,47 @@ export default function App() {
     }
     return id;
   }
+  /** Ask AI: a preset becomes the timeline (it replaces the blocks and the audio track). An input the user changed
+      after a preset was loaded follows its role ("cover", "step:2"…) into the new preset, when the block there has
+      that field — the words stay, only the chain of blocks changes. */
+  function applyPlan(preset: PlanPreset, planAudio: PlanAudio[], context: string): Applied {
+    const carried = userEdits(), ed: Record<string, Values> = {}, fill: Record<string, AiFill> = {};
+    const lockedBy = Object.fromEntries(specs.flatMap(b => aiFill[b.key] && locks[b.key]?.length ? [[aiFill[b.key].role, locks[b.key]]] : [])), lk: Record<string, string[]> = {};
+    let kept = 0;
+    const list = preset.blocks.flatMap(b => {
+      const spec = newBlock(b.kind, frame, b.asset, b.sceneId);
+      if (!spec) return [];
+      const cfg = sceneById(b.sceneId)?.config ?? {}, mine = Object.entries(carried[b.role] ?? {}).filter(([k]) => k in cfg && !cfg[k].shared);
+      kept += mine.length;
+      fill[spec.key] = { role: b.role, values: b.inputs, rewritten: [] };
+      ed[spec.key] = { ...b.inputs, ...Object.fromEntries(mine) };
+      const keep = (lockedBy[b.role] ?? []).filter((k: string) => k in cfg);
+      if (keep.length) lk[spec.key] = keep;
+      return [b.speed === 1 ? spec : { ...spec, speed: b.speed }];
+    });
+    setSpecs(list); setEdits(ed); setAiFill(fill); setLocks(lk); setAiContext(context);
+    setTrack(planAudio.map(a => ({ key: `a${++seq}`, asset: a.asset, start: a.start, volume: a.volume })));
+    return { blocks: list.length, kept };
+  }
+  /** Inspector of an AI-made block: lock a field, or have the AI write another version of a text */
+  const aiOf = (key: string): AiInputs | undefined => {
+    const f = aiFill[key], b = specs.find(x => x.key === key);
+    if (!f || !b) return undefined;
+    return {
+      values: f.values, locked: locks[key] ?? [], busy: rewriting?.startsWith(key + '.') ? rewriting.slice(key.length + 1) : null,
+      onLock: k => setLocks(m => ({ ...m, [key]: (m[key] ?? []).includes(k) ? m[key].filter(x => x !== k) : [...(m[key] ?? []), k] })),
+      onRewrite: async k => {
+        const now = edits[key]?.[k] ?? f.values[k] ?? '';
+        setRewriting(`${key}.${k}`); setNotice('');
+        try {
+          const v = await rewriteField(b.sceneId, k, now, aiContext);
+          setEdits(m => ({ ...m, [key]: { ...m[key], [k]: v } }));
+          setAiFill(m => m[key] ? { ...m, [key]: { ...m[key], values: { ...m[key].values, [k]: v }, rewritten: [...new Set([...m[key].rewritten, k])] } } : m);
+        } catch (e) { setNotice(e instanceof Error ? e.message : 'AI không viết lại được.'); }
+        finally { setRewriting(null); }
+      },
+    };
+  };
   const addAudio = (asset: string, start?: number) => setTrack(tr => {
     // default: after the last item on the track
     const s = start ?? tr.reduce((m, x) => Math.max(m, x.start + (audios.find(a => a.id === x.asset)?.dur ?? 0) / (x.speed ?? 1)), 0);
@@ -401,7 +456,9 @@ export default function App() {
       <ClipBuilder
         blocks={blocks} edits={edits} fileName={sources[0] ? slug(sources[0].video.name) : 'clip'}
         assetPanel={assetPanel} assetCount={assets.length}
-        frame={frame} onFrame={changeFrame}
+        frame={frame} onFrame={changeFrame} aiOf={aiOf}
+        askAI={<AskAI frame={frame} onFrame={changeFrame} assets={assets} sources={sources} blocks={specs.length} aiBlocks={specs.filter(b => aiFill[b.key]).length}
+          edited={Object.values(userEdits()).reduce((n, v) => n + Object.keys(v).length, 0)} splitting={!!split || queued > 0} onFiles={handleFiles} onApply={applyPlan} />}
         onEdits={(key, e) => setEdits(m => ({ ...m, [key]: e }))}
         shared={shared} onShared={setShared}
         onTemplate={(key, id) => patch(key, { sceneId: id })}
@@ -411,7 +468,11 @@ export default function App() {
         onSpeed={(key, speed) => patch(key, { speed })}
         onTransition={(key, on) => patch(key, { transition: on })}
         assets={assetRefs}
-        onAsset={(key, asset) => patch(key, { asset })}
+        onAsset={(key, asset) => {
+          patch(key, { asset });
+          // an AI-made step shown on the placeholder screen: the asset's own screens take over
+          setEdits(m => m[key]?.screens === PLACEHOLDER_SCREEN ? { ...m, [key]: Object.fromEntries(Object.entries(m[key]).filter(([k]) => k !== 'screens')) } : m);
+        }}
         onDropAsset={(asset, index) => asset.startsWith(LIB_ID) ? addBlock('step', libraryAsset(asset.slice(LIB_ID.length)), index)
           : addBlock(assets.find(a => a.id === asset)?.kind === 'clip' ? clipKind : 'step', asset, index)}
         onLibrary={(url, name) => addBlock('step', libraryAsset(url, name))}

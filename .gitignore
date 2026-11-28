@@ -5,3 +5,7 @@ dist
 legacy
 new_templates
 sample_recording.mp4
+.env
+.env.*
+!.env.example
+ai-plan.log

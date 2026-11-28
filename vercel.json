@@ -4,6 +4,7 @@
   "installCommand": "yarn install --frozen-lockfile",
   "buildCommand": "yarn build",
   "outputDirectory": "dist",
+  "functions": { "api/ai-plan.ts": { "maxDuration": 60 } },
   "headers": [
     {
       "source": "/assets/(.*)",

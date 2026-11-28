@@ -9,6 +9,7 @@ export default defineScene<Values>({
   title: 'Kudos · ảnh kết',
   description: 'Theo kudos.mp4 (Mo Kudos 2025, 39.44–44 s: slide kết "Top các … Bảng Vàng Kudos lầu 6"). Cùng bố cục với danh sách: cột chữ trái nhô lên từng dòng (Display 71 + Sans 62.6), card góc khuyết bên phải (cảnh trước để lại ở mép phải) trở về cùng ảnh trong 0.7 s.',
   kind: 'content',
+  ai: 'CHỈ cho nội dung chương trình Kudos: slide chữ + ảnh trong card, làm cảnh tóm tắt.',
   isNew: true,             // from src/scenes_extra
   leave: 'fade',         // exit: dip to black (leave.ts) — chip / bullet boxes would stay behind leaving text
   width: 1920,

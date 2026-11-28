@@ -1,8 +1,9 @@
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, loadEnv, type Connect, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { plan } from './api/ai-plan';
 
 /* virtual:library — the pictures in public/library (one folder = one group), listed when the app is built / served,
    so files dropped there show up in the Library tab without touching the code. public/library/tags.json gives each
@@ -94,8 +95,35 @@ function notices(): Plugin {
   };
 }
 
+/* /api/ai-plan in `yarn dev` and `yarn preview`: the Vercel function of api/ai-plan.ts, run by this server. Its
+   variables (AI_API_KEY, AI_BASE_URL, AI_MODEL…) come from the environment or .env.local — never from the page. */
+/** the log of the AI calls made through the dev server (git-ignored) */
+const AI_LOG = path.join(ROOT, 'ai-plan.log');
+function aiApi(): Plugin {
+  const handler = (mode: string): Connect.NextHandleFunction => async (req, res) => {
+    const env = { ...loadEnv(mode, ROOT, ''), ...process.env };
+    const chunks: Buffer[] = [];
+    for await (const c of req) chunks.push(c as Buffer);
+    const r = await plan(new Request('http://localhost/api/ai-plan', { method: req.method, body: req.method === 'POST' ? Buffer.concat(chunks) : undefined }), env)
+      .catch(() => new Response(JSON.stringify({ error: 'Lỗi trong /api/ai-plan.' }), { status: 500 }));
+    const out = await r.text();
+    // dev only: what was asked and what the model answered, one JSON line per call (screenshots left out)
+    try {
+      const b = JSON.parse(Buffer.concat(chunks).toString() || '{}'), shots = Array.isArray(b.shots) ? b.shots.length : 0;
+      delete b.shots; delete b.library;
+      fs.appendFileSync(AI_LOG, JSON.stringify({ at: new Date().toISOString(), status: r.status, request: { ...b, shots }, response: JSON.parse(out) }) + '\n');
+    } catch { /* logging never breaks the call */ }
+    res.statusCode = r.status; res.setHeader('Content-Type', 'application/json; charset=utf-8'); res.end(out);
+  };
+  return {
+    name: 'momo-ai-api',
+    configureServer(server) { server.middlewares.use('/api/ai-plan', handler(server.config.mode)); },
+    configurePreviewServer(server) { server.middlewares.use('/api/ai-plan', handler(server.config.mode)); },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), library(), notices()],
+  plugins: [react(), library(), notices(), aiApi()],
   build: {
     rollupOptions: {   // the (L)GPL packages in a chunk named after them (THIRD_PARTY_NOTICES.txt points at it)
       output: {
