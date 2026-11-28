@@ -2,9 +2,9 @@
    shared by Scene.tsx and canvas.ts.
    Same family as _banner (pink stripes, notched card, "momo" bands on the right edge, logo bottom-left) but its own
    geometry and motion: the card opens from the middle while the KV zooms out, the headline rises in, then blinks pink. */
-import { eOut, ph } from '../_kit/anim';
-import { roundPoly } from '../_banner/layout';
-import { measure } from '../_momo/layout';
+import { eOut, ph } from '../../scenes/_kit/anim';
+import { roundPoly } from '../../scenes/_banner/layout';
+import { measure } from '../../scenes/_momo/layout';
 
 export const W = 1920, H = 1080;
 export const BG = '#FDEBF4', INK = '#000000';   // CSS twin: .root

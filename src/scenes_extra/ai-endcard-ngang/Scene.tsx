@@ -1,8 +1,8 @@
 /* Design version: footage, text rows, "Ví Trả Sau" pill. Fixed styling: scene.module.css; positions: shared.ts.
    canvas.ts draws the same things. */
 import { useLayoutEffect, useRef, type CSSProperties } from 'react';
-import type { SceneProps } from '../_kit/types';
-import { useFontsVersion } from '../_momo/Cover';
+import type { SceneProps } from '../../scenes/_kit/types';
+import { useFontsVersion } from '../../scenes/_momo/Cover';
 import { LOGO_WHITE, layoutOf, lineBox, type Piece, type pillGeom } from './shared';
 import type { Values } from './config';
 import s from './scene.module.css';

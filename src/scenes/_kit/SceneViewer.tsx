@@ -42,7 +42,7 @@ export function SceneViewer({ scene }: { scene: RegisteredScene }) {
         <a className="lnk" href="#/scenes">← Tất cả scene</a>
         <h2>{scene.title} <code>{scene.id}</code></h2>
         {scene.description && <p className="hint">{scene.description}</p>}
-        <div className="hint">{scene.width}×{scene.height} · {+duration.toFixed(2)}s · {fps}fps · <code>src/scenes/{scene.id}/</code></div>
+        <div className="hint">{scene.width}×{scene.height} · {+duration.toFixed(2)}s · {fps}fps · <code>src/{scene.dir}/{scene.id}/</code></div>
       </div>
 
       <div className="sc-tools">

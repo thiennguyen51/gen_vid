@@ -1,7 +1,7 @@
 /* Render version of Scene.tsx: footage, text rows, pill — the same layers, numbers 1:1 with it and with
    scene.module.css (comments name the CSS rule each part mirrors). */
-import type { DrawFn, SceneImages, SceneVideos } from '../_kit/types';
-import { baselineIn } from '../_kit/canvas';
+import type { DrawFn, SceneImages, SceneVideos } from '../../scenes/_kit/types';
+import { baselineIn } from '../../scenes/_kit/canvas';
 import { PILL, PILL_FILL, layoutOf, lineBox, sansFont, type Piece, type pillGeom } from './shared';
 import type { Values } from './config';
 

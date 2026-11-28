@@ -1,8 +1,8 @@
 /* Design version: the picture (footage, caption card, "Ví Trả Sau" pill) zoomed about (962, 571). Fixed styling:
    scene.module.css; positions / zoom: shared.ts. canvas.ts draws the same things. */
 import { useId, useLayoutEffect, useRef, type CSSProperties } from 'react';
-import type { SceneProps } from '../_kit/types';
-import { useFontsVersion } from '../_momo/Cover';
+import type { SceneProps } from '../../scenes/_kit/types';
+import { useFontsVersion } from '../../scenes/_momo/Cover';
 import { LOGO_WHITE, NGANG, NGANG_BAR, WAVE, layoutOf, lineBox, texCss, tilesFor, wavesD, zoomCopies, type CardGeom, type Frame, type Piece, type pillGeom } from './shared';
 import type { Values } from './config';
 import s from './scene.module.css';

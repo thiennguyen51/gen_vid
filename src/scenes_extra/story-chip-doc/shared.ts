@@ -20,8 +20,8 @@
                  behind; ~0.17 s for "nhịp thở" (348 px), longer words a bit slower (w / 2000 px/s, ≤ 0.4 s)
    Order: a line's plain text (+ its chips) is one step, each script word is the next step. Steps are 0.24 s apart in
    most headlines (h1, h2, h3); h4 0.16, h5 0.20, h6 / h7 0.04 — a config field. Leaving: hard cut (none animated). */
-import { FD } from '../_kit/canvas';
-import { EASE, clamp, cubicBezier, mix, ph } from '../_kit/anim';
+import { FD } from '../../scenes/_kit/canvas';
+import { EASE, clamp, cubicBezier, mix, ph } from '../../scenes/_kit/anim';
 
 /* ---------- fonts + text measuring (Momo Trust Display headlines, Momo Signature script words) ----------
    Positions come from canvas metrics, which are the font's own metrics in CSS too (a line box with line-height =

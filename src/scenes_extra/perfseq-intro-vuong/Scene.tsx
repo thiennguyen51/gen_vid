@@ -1,8 +1,8 @@
 /* Design (React) version of the question-intro card. Geometry / motion: shared.ts; fixed styling: scene.module.css. */
 import type { CSSProperties } from 'react';
-import type { SceneProps } from '../_kit/types';
-import { mix } from '../_kit/anim';
-import { useFontsVersion } from '../_momo/Cover';
+import type { SceneProps } from '../../scenes/_kit/types';
+import { mix } from '../../scenes/_kit/anim';
+import { useFontsVersion } from '../../scenes/_momo/Cover';
 import { IN, chipW, exitS, introPath, introRows, openS, rowColor, rowDy, runAt, scriptBox, scriptFont, scriptK, typedN } from './shared';
 import type { Values } from './config';
 import s from './scene.module.css';

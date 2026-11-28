@@ -1,9 +1,9 @@
 /* Render (canvas) version of Scene.tsx — same pieces, same order; the scene.module.css rule each piece mirrors is named
    next to it. */
-import type { DrawFn, SceneImages } from '../_kit/types';
-import { drawFit } from '../_kit/canvas';
-import { stripes } from '../_momo/cover.canvas';
-import { BAND_TEX } from '../_banner/layout';
+import type { DrawFn, SceneImages } from '../../scenes/_kit/types';
+import { drawFit } from '../../scenes/_kit/canvas';
+import { stripes } from '../../scenes/_momo/cover.canvas';
+import { BAND_TEX } from '../../scenes/_banner/layout';
 import { fontStr, measureW, type Run, QR_TEXT, type CardText, type CardValues, type Row, type Seg, BANDS, BG, CARD, CHIP, CTA, CW, CH, LOGO, QR, TEXT, bandCells, cardPath, cardRows, cardTop, chipReveal, ctaDepth, ctaGeom, qrScale, rowColor, sideStripes, stripesD } from './shared';
 import type { Values } from './config';
 

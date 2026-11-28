@@ -1,0 +1,62 @@
+/* Design version (Scene.tsx) of the performance ad in the vuong frame, 1200×1200: the fixed styling. Positions and
+   sizes come from shared.ts (the measured Spec VUONG) through the layout of the values (text widths, images,
+   config) or the motion of the frame, so they are set inline with what moves. Config colours (themeOf in shared.ts)
+   and Spec numbers arrive as custom properties set on the element: --bg, --wave, --chip, --cta, --bw (and the dark
+   glow's --x --y --rx --ry). */
+.root{position:absolute;inset:0;overflow:hidden}
+
+/* frame-sized layers: the ad, background pieces, card clips, the KV layer (they fill their frame-sized parent) */
+.ad, .bg, .bgDark, .tet, .glow, .waves, .card, .kv{position:absolute;left:0;top:0;width:100%;height:100%}
+.ad{overflow:hidden}
+
+/* ---------- PerfBackground ---------- */
+.bg{background:var(--bg)}
+.bgDark{background:#000}
+/* Tết clouds (TET_URL in shared.ts) */
+.tet{object-fit:cover}
+/* dark style (no measured dark layout in this frame): pink glow under the KV, elliptic, low in the card box. Geometry
+   from the card box (darkGlow in shared.ts: --x --y --rx --ry); stops = darkGlow().stops */
+.glow{background:radial-gradient(var(--rx) var(--ry) at var(--x) var(--y), rgba(236,40,140,.85) 0%, rgba(160,20,100,.45) 35%, rgba(0,0,0,0) 100%)}
+/* waves: stripes in the wave colour, alpha ramp along x (stop-opacity per stop: waveStops in shared.ts) */
+.waveStop{stop-color:var(--wave)}
+
+/* ---------- text runs (Text): one line each, top = baseline − the font's ascent; line-height = ascent + descent
+   (lineBox in shared.ts) and size / weight inline (fitted per block) ---------- */
+.display, .sans{position:absolute;white-space:pre}
+.display{font-family:var(--fd)}                     /* = FD in _kit/canvas.ts: headline, chips, CTA */
+.sans{font-family:var(--f)}                         /* = FS: subline, badge */
+
+/* ---------- "…" chip (ChipView): opens from its centre — a clip box 2 px beyond the chip's top / bottom over a
+   frame-sized layer; lifts once: 3D side, face, white border (width / alpha follow the lift) ---------- */
+.chipClip{position:absolute;overflow:hidden}
+.chipLayer{position:absolute}
+/* face: theme colour with "/" stripes; stripes and radius scale with the chip height (CHIP_ST in shared.ts) → inline */
+.chipFace{position:absolute}
+.chipSide{position:absolute}
+.chipBorder{position:absolute;box-sizing:border-box;border-style:solid}
+
+/* ---------- CTA (CtaView, ctaGeom in shared.ts): striped 3D side (depth animated), face in the CTA colour, white line
+   2 px wide, 2 px in from the face's edge ---------- */
+.ctaSide{position:absolute}
+.ctaFace{position:absolute;border-radius:5px;background:var(--cta)}                   /* = ctaGeom().r */
+.ctaLine{position:absolute;box-sizing:border-box;border:2px solid #fff;border-radius:3px}  /* = ctaGeom().line, r − rim */
+
+/* ---------- PerfCard ---------- */
+/* light card: clip of the card outline (F.d, animated) filled with the wave colour, KV inside */
+.card{background:var(--wave)}
+/* "red" ads (22 / 29 / 33 / 34 / 79): red horizontal ramp across the card box (= RED_CARD in shared.ts) */
+.red{position:absolute;top:0;height:100%;background:linear-gradient(90deg, #D52448 0%, #DA3A5E 50%, #B80A28 100%)}
+/* KV pictures in the KV box (L.vis): cover in a card, contain without one (tet) */
+.kvCover{position:absolute;object-fit:cover}
+.kvContain{position:absolute;object-fit:contain}
+
+/* ---------- PerfLogos, PerfBadge ---------- */
+.logo{position:absolute}
+/* service badge: white pill, theme-colour border (--bw = Spec.badge.border), radius 12; or the icon picture alone */
+.badge{position:absolute;box-sizing:border-box;background:#fff;border:var(--bw) solid var(--chip);border-radius:12px}
+.badgeIcon{position:absolute}
+
+/* ---------- PerfBands: 2 columns of cells per group; texture cell of momo/bands.png (inline: url + cell size) or
+   solid pink (= BAND_SOLID in shared.ts), a new draw every tick ---------- */
+.band{position:absolute}
+.bandSolid{position:absolute;background:#F58CBC}

@@ -14,9 +14,9 @@
    The Design version's copies of these numbers (CARD.box, BG, BANDS, LOGO, CHIP colours, QR, CTA) are in
    scene.module.css — change both. */
 import type { CSSProperties } from 'react';
-import { EASE, cubicBezier, lerp, mix, ph } from '../_kit/anim';
-import { FD, FS } from '../_kit/canvas';
-import { roundPoly } from '../_banner/layout';
+import { EASE, cubicBezier, lerp, mix, ph } from '../../scenes/_kit/anim';
+import { FD, FS } from '../../scenes/_kit/canvas';
+import { roundPoly } from '../../scenes/_banner/layout';
 
 /* ---------- text: weighted fonts (Momo Trust Sans 200–800 / Display / system Arial), measured with one canvas context
    so the Design (DOM) and Render (canvas) versions place every run at the same x ---------- */

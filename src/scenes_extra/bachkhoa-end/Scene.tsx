@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
-import type { SceneProps } from '../_kit/types';
-import { useFontsVersion, useImageSize } from '../_momo/Cover';
+import type { SceneProps } from '../../scenes/_kit/types';
+import { useFontsVersion, useImageSize } from '../../scenes/_momo/Cover';
 import type { Values } from './config';
 import { ASSET, BUTTONS, CARET, FONT, GLOW_D, HL, PHONE, RIM_W, SCREEN, TOP_LIGHT, endText, metrics, phoneDy, screenLayout, type FOOTER } from './shared';
 import s from './scene.module.css';
@@ -10,12 +10,12 @@ import s from './scene.module.css';
 const cssUrl = (u: string) => `url(${new URL(u, document.baseURI).href})`;
 
 const FOOT = { end: [s.logoEnd, s.badgeEnd] };   // = FOOTER.end
-function Footer({ at = 'end' }: { at?: keyof typeof FOOTER }) {
+function Footer({ at = 'end', badge: url }: { at?: keyof typeof FOOTER; badge: string }) {
   const [logo, badge] = FOOT[at];
   return (
     <>
       <img className={logo} src={ASSET.logo} alt="" />
-      <img className={badge} src={ASSET.badge} alt="" />
+      {url && <img className={badge} src={url} alt="" style={{ width: 'auto' }} />}
     </>
   );
 }
@@ -63,7 +63,7 @@ export function Scene({ t, values: v }: SceneProps<Values>) {
           {r.caret && <div className={s.caret} style={{ left: r.caret.x, top: r.base + r.dy - CARET.up }} />}
         </div>
       ))}
-      <Footer at="end" />
+      <Footer at="end" badge={v.badge} />
     </div>
   );
 }

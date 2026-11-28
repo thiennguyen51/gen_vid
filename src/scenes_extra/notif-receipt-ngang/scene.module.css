@@ -12,7 +12,7 @@
 /* white "momo" (x 64 – 158, y 925 – 1013) — = RC.logo (h = 95 · 235 / 253) */
 .logo{position:absolute;left:64px;top:925px;width:95px;height:calc(95px * 235 / 253)}
 
-/* ---------- phase A: iOS notification (top-left) ----------
+/* ---------- phase A: iOS notification (laid out top-left; moved to (notifX, notifY) by translate(dx, dy) inline) ----------
    Pops in scaled about (--ax, --ay) — the anchor moves with the card's right edge; --w = card width (grows for longer
    text) — both from notifBox. --text = ink of the text (= RC.notif.text.color). */
 .notif{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:var(--ax) var(--ay);--text:#313131}

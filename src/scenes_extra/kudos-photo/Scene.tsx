@@ -2,9 +2,9 @@
    Fixed styling in scene.module.css; inline only what is computed (values of t, text placement from font metrics, cell
    positions, config colours as custom properties). Geometry + motion: shared.ts; canvas.ts draws the same. */
 import type { CSSProperties, ReactNode } from 'react';
-import type { SceneProps } from '../_kit/types';
-import { bandPattern } from '../_momo/motion';
-import { stripesCss, useFontsVersion } from '../_momo/Cover';
+import type { SceneProps } from '../../scenes/_kit/types';
+import { bandPattern } from '../../scenes/_momo/motion';
+import { stripesCss, useFontsVersion } from '../../scenes/_momo/Cover';
 import { ASSET, BANDS, CHIP_A, CHIP_B, CHIP_STRIPES, CONTENT_K, PHOTO, PHOTO_HEAD, PHOTO_SUB, bandTick, cardPts, chipOpen, lineBox,
   photoIn, roundPath, rowRise, textLines, type Chip, type Fam, type Pt, type TLine } from './shared';
 import type { Values } from './config';

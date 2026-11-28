@@ -13,8 +13,8 @@
    The Design version's copies of the fixed numbers (ANCHOR, HEAD.div, SIGN, COINS, BTN) are in scene.module.css —
    change both. */
 import type { CSSProperties } from 'react';
-import { cubicBezier, lerp, ph } from '../_kit/anim';
-import { FD, FS } from '../_kit/canvas';
+import { cubicBezier, lerp, ph } from '../../scenes/_kit/anim';
+import { FD, FS } from '../../scenes/_kit/canvas';
 
 /* ---------- text: weighted fonts (Momo Trust Sans 200–800 / Display / system Arial), measured with one canvas context
    so the Design (DOM) and Render (canvas) versions place every run at the same x ---------- */

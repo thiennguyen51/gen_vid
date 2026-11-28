@@ -1,12 +1,12 @@
 /* Shared by the Design (Scene.tsx) and Render (canvas.ts) versions: frame, wordmark and colour helpers, then the logo
    intro and its service icons — everything a pure function of t. */
-import { EASE, clamp, lerp, ph } from '../_kit/anim';
+import { EASE, clamp, lerp, ph } from '../../scenes/_kit/anim';
 
 export const W = 1080, H = 1920;
 
 /** fixed pictures (public/momo/logo/) */
 export const LOGO_ASSET = {
-  wordmark: 'momo/logo/wordmark.png',            // white "momo", 274×252, cut from post2 0 s (alpha from the pink)
+  wordmark: '/momo/logo/wordmark.png',            // white "momo", 274×252, cut from post2 0 s (alpha from the pink)
 };
 export const WORDMARK = { w: 274, h: 252 };
 
@@ -195,8 +195,7 @@ export function handAt(t: number, b: Button | null) {
      from 6.46 s everything drifts outward (camera push into the button, under the end reveal) */
 
 /** default pictures, cut round from the clip (disk fills the square) — index = Slot.icon */
-export const ICONS = ['bulb', 'bill', 'plane-teal', 'drop', 'bus', 'sim', 'piggy', 'phone', 'plane-orange', 'sim-wifi', 'cap', 'tv']
-  .map(n => `momo/logo/icons/${n}.webp`);
+export const ICONS = Array.from({ length: 12 }, () => '/momo/placeholder/icon_3d.svg');   // placeholders (the source's round service icons: public/momo/logo/icons)
 
 export type Slot = { icon: number; in: number; inD: number; out?: number; outD?: number; f0: number; k: number[] };
 export const SLOTS: Slot[] = [

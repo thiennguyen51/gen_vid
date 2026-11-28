@@ -1,9 +1,9 @@
 /* Render version of Scene.tsx — same layers and numbers (shared.ts); comments name the rule of scene.module.css
    each step mirrors. */
-import type { DrawFn } from '../_kit/types';
-import { layer } from '../_kit/canvas';
-import { notchD } from '../_momo/layout';
-import { BAND, BAND_SOLID, bandPattern } from '../_momo/motion';
+import type { DrawFn } from '../../scenes/_kit/types';
+import { layer } from '../../scenes/_kit/canvas';
+import { notchD } from '../../scenes/_momo/layout';
+import { BAND, BAND_SOLID, bandPattern } from '../../scenes/_momo/motion';
 import { CP, bandTick, captionFrame, clipTime, fontOf, frameSpec, notifBox, notifPop, type Fam, type Placed, type Zoom } from './shared';
 import type { Values } from './config';
 

@@ -1,6 +1,8 @@
 /* Automation API for the MCP server (mcp/server.mjs): the server opens this app in a headless Chrome and calls
    window.studio.* — the same code the UI uses (scene registry, canvas versions, exportClip, the split of a recording).
-   Local files reach the page as /__file/<encoded absolute path> (served by the server through a Playwright route);
+   From Ask AI (yarn dev) the calls reach the user's own tab instead (bridge at the end), and loadTimeline puts a clip on
+   its timeline. Local files reach the page as /__file/<encoded absolute path> (served by the server: a Playwright
+   route, or the dev server);
    they are turned into blob: URLs here so <video> can seek them.
    Results too big for one call (MP4, screenshots) are kept in `results` and pulled in base64 chunks. */
 import { SCENES, sceneById } from './scenes/_kit/registry';
@@ -16,6 +18,7 @@ import { groupUnits, SPLIT_LEVELS, type SplitLevel } from './lib/groupUnits';
 import { clipStep, dropLeadingAuto } from './lib/stepClips';
 import { freezeTime, snapThumbs } from './lib/screenshots';
 import { probeVideo } from './lib/video';
+import { idOf, refOf, studioApp, type AssetLite, type TimelineLoad } from './studioLink';
 import { COVER_INPUTS, TEMP_TITLE, stepInputs } from './components/TemplatePreview';
 import type { Unit, VideoInfo } from './types';
 
@@ -52,10 +55,10 @@ async function valuesOf(id: string, inputs: Values = {}) {
     v[k] = String(val);
   }
   for (const [k, f] of Object.entries(cfg)) {
-    if (f.type === 'image' || f.type === 'video') v[k] = await localize(v[k] ?? '');
+    if (f.type === 'image' || f.type === 'video') v[k] = await localize(assetUrl(v[k] ?? '', `"${k}"`));
     if (f.type === 'images' || f.type === 'shots') {
       const items = f.type === 'images' ? parseImages(v[k]) : parseShots(v[k]);
-      for (const it of items) it.src = await localize(it.src);
+      for (const it of items) it.src = await localize(assetUrl(it.src, `"${k}"`));
       v[k] = JSON.stringify(items);
     }
   }
@@ -82,7 +85,7 @@ function listTemplates() {
   return SCENES.map(s => ({
     id: s.id, title: s.title, kind: s.kind ?? 'khác', width: s.width, height: s.height,
     frame: s.width === s.height ? 'vuong (ngang + doc, viền đen)' : sameSize(s, 'ngang') ? 'ngang' : sameSize(s, 'doc') ? 'doc' : `khác (${s.width}×${s.height})`,
-    duration: +durationOf(s, defaultValues(s.config)).toFixed(2), canRender: !!s.draw, isNew: !!s.isNew, transition: s.leave ?? null, description: s.description ?? '',
+    duration: +durationOf(s, defaultValues(s.config)).toFixed(2), canRender: !!s.draw, isNew: !!s.isNew, beta: !!s.beta, transition: s.leave ?? null, description: s.description ?? '',
   }));
 }
 function describeTemplate(id: string) {
@@ -184,7 +187,57 @@ async function pull(key: string, offset: number, len: number) {
   return d.slice(d.indexOf(',') + 1);
 }
 
-/* ---------- audio track: local files, each at its start (missing start → after the previous item), volume and speed ---------- */
+/* ---------- assets of the Asset tab ("asset:<id>", studioLink.ts) ---------- */
+/** the asset a ref names (null: not a ref), of one of the kinds given */
+function assetRef<K extends AssetLite['kind']>(ref: string | undefined, at: string, ...kinds: K[]): Extract<AssetLite, { kind: K }> | null {
+  const id = ref ? idOf(ref) : null;
+  if (id == null) return null;
+  const a = studioApp().assets().find(x => x.id === id);
+  if (!a) throw new Error(`${at}: không có asset "${ref}" — xem list_assets`);
+  if (!kinds.includes(a.kind as K)) throw new Error(`${at}: ${ref} là ${a.kind}, ở đây chỉ nhận ${kinds.join(' / ')}`);
+  return a as Extract<AssetLite, { kind: K }>;
+}
+/** an input value naming an asset → its URL (a picture, a recording); other values as they are */
+const assetUrl = (v: string, at: string) => assetRef(v, at, 'image', 'clip', 'recording')?.url ?? v;
+const r2 = (v: number) => +v.toFixed(2);
+/** the Asset tab: pictures, audio, recordings with their clips (each "asset:<id>"), and whether the timeline uses them */
+function listAssets() {
+  const app = studioApp(), all = app.assets(), tl = app.timeline();
+  const used = new Set([...tl.blocks.map(b => b.asset), ...tl.audio.map(a => a.asset)]);
+  const ref = (a: AssetLite) => ({ ref: refOf(a.id), name: a.name, ...(used.has(a.id) ? { on_timeline: true } : {}) });
+  return {
+    images: all.flatMap(a => a.kind === 'image' ? [{ ...ref(a), size: a.w ? `${a.w}×${a.h}` : undefined, library: a.library || undefined }] : []),
+    audio: all.flatMap(a => a.kind === 'audio' ? [{ ...ref(a), duration: r2(a.dur) }] : []),
+    recordings: all.flatMap(a => a.kind !== 'recording' ? [] : [{
+      ref: refOf(a.id), name: a.name, duration: r2(a.dur),
+      clips: a.clips.map(id => all.find(c => c.id === id)).flatMap(c => c?.kind === 'clip' ? [{ ...ref(c), segment: c.n, start: r2(c.start), end: r2(c.end), screens: c.units.length }] : []),
+    }]),
+  };
+}
+/** pictures of assets: a clip's screens (freeze frames before each tap), or the picture itself — JPEG ≤ h px tall */
+async function assetImages(refs: string[], h: number) {
+  const out: { ref: string; screen: number; dataURL: string }[] = [];
+  for (const ref of refs) {
+    const a = assetRef(ref, ref, 'clip', 'image');
+    if (!a) throw new Error(`"${ref}" không phải asset (dạng asset:<id>)`);
+    if (a.kind === 'image') out.push({ ref, screen: 1, dataURL: await scaleJPEG(a.url, h) });
+    else for (const [j, u] of a.units.entries()) if (u.thumbURL) out.push({ ref, screen: j + 1, dataURL: await scaleJPEG(u.thumbURL, h) });
+  }
+  return out;
+}
+/** the timeline: frame, blocks (template, asset, edited inputs), audio, clip-wide inputs */
+function getTimeline() {
+  const t = studioApp().timeline(), names = new Map(studioApp().assets().map(a => [a.id, a.name]));
+  return {
+    frame: t.frame, shared_inputs: t.shared,
+    blocks: t.blocks.map((b, i) => ({ index: i + 1, kind: b.kind, template: b.template, ...(b.asset ? { asset: refOf(b.asset), asset_name: names.get(b.asset) } : {}),
+      inputs: b.inputs, ...(b.speed !== 1 ? { speed: b.speed } : {}), ...(b.transition ? { transition: true } : {}) })),
+    audio: t.audio.map(a => ({ asset: refOf(a.asset), name: names.get(a.asset), start: r2(a.start), volume: a.volume, speed: a.speed })),
+  };
+}
+
+/* ---------- audio track: local files or audio assets ("asset:<id>"), each at its start (missing start → after the previous
+   item), volume and speed ---------- */
 type AudioIn = { url: string; start?: number; volume?: number; speed?: number };
 const audioDur = (url: string) => new Promise<number>((res, rej) => {
   const a = new Audio(); a.preload = 'metadata';
@@ -192,14 +245,15 @@ const audioDur = (url: string) => new Promise<number>((res, rej) => {
   a.addEventListener('error', () => rej(new Error('Không đọc được file audio')), { once: true });
   a.src = url;
 });
-async function audioTrack(items: AudioIn[] = []): Promise<(AudioItem & { dur: number })[]> {
-  const out: (AudioItem & { dur: number })[] = [];
+async function audioTrack(items: AudioIn[] = []): Promise<(AudioItem & { dur: number; asset?: string })[]> {
+  const out: (AudioItem & { dur: number; asset?: string })[] = [];
   let cursor = 0;
   for (const it of items) {
     if (it.volume != null && !(it.volume >= VOLUME.min && it.volume <= VOLUME.max)) throw new Error(`audio ${out.length + 1}: volume chỉ nhận ${VOLUME.min} – ${VOLUME.max}`);
     if (it.speed != null && !(it.speed >= AUDIO_SPEED.min && it.speed <= AUDIO_SPEED.max)) throw new Error(`audio ${out.length + 1}: speed chỉ nhận ${AUDIO_SPEED.min} – ${AUDIO_SPEED.max}`);
-    const speed = it.speed ?? 1, url = await localize(it.url), dur = await audioDur(url) / speed, start = it.start ?? cursor;
-    out.push({ url, start, dur, volume: it.volume ?? 1, speed }); cursor = start + dur;
+    const a = assetRef(it.url, `audio ${out.length + 1}`, 'audio');
+    const speed = it.speed ?? 1, url = a ? a.url : await localize(it.url), dur = (a ? a.dur : await audioDur(url)) / speed, start = it.start ?? cursor;
+    out.push({ url, start, dur, volume: it.volume ?? 1, speed, ...(a ? { asset: a.id } : {}) }); cursor = start + dur;
   }
   return out;
 }
@@ -297,25 +351,32 @@ async function stepImages(id: string, h: number, only?: number[]) {
     clip + no template → the full-frame Clip template; image → a step (the image in the phone). */
 type BuildBlock = {
   kind?: SceneKind; template?: string;
-  clip?: { analysis_id: string; segment: number }; image?: string;
+  clip?: { analysis_id: string; segment: number }; image?: string; asset?: string;
   title?: string; title2?: string; label?: string; inputs?: Values; speed?: number; transition?: boolean;
 };
 const NO_ASSET: Values = { headline: TEMP_TITLE, headline2: '', video: '', subs: '[]', screens: '[]' };
 const tplFor = (kind: SceneKind, f: FrameId) => firstFor(SCENES.filter(sc => sc.kind === kind), f);
-async function buildClip(frame: FrameId, blocks: BuildBlock[], audio: AudioIn[] = [], job?: string) {
+/** a block resolved: its template, the clip / image it carries, the inputs the page fills in (`auto`, as the UI does for
+    an asset) and the ones given (`given`: title / label → the template's fields, + inputs) */
+type Planned = { kind: SceneKind; template: string; clip?: { id: string; a: Analysis; segment: number }; image?: string; asset?: string; auto: Values; given: Values; speed?: number; transition?: boolean };
+function planClip(frame: FrameId, blocks: BuildBlock[]) {
   if (!FRAMES[frame]) throw new Error(`Khung "${frame}" không có — dùng ngang hoặc doc`);
   if (!blocks.length) throw new Error('Cần ít nhất 1 block');
-  const segs: Segment[] = [], untitled: number[] = [];
+  const rows: Planned[] = [], untitled: number[] = [];
   let n = 0;
   for (const [i, b] of blocks.entries()) {
     const at = `block ${i + 1}`;
-    const kind = b.template ? sceneOf(b.template).kind : b.kind ?? (b.clip ? 'clip' : b.image ? 'step' : undefined);
-    if (!kind) throw new Error(`${at}: cần template, kind, clip hoặc image`);
+    const as = assetRef(b.asset, at, 'clip', 'image');   // a clip / picture of the Asset tab
+    if (as && (b.clip || b.image)) throw new Error(`${at}: chỉ một trong asset / clip / image`);
+    const kind = b.template ? sceneOf(b.template).kind : b.kind ?? (b.clip || as?.kind === 'clip' ? 'clip' : b.image || as ? 'step' : undefined);
+    if (!kind) throw new Error(`${at}: cần template, kind, asset, clip hoặc image`);
+    if (as && !(kind === 'step' || (kind === 'clip' && as.kind === 'clip'))) throw new Error(`${at}: ${b.asset} (${as.kind}) chỉ gắn được vào block ${as.kind === 'clip' ? 'clip / step' : 'step'}`);
     const template = b.template ?? tplFor(kind, frame);
     if (!template) throw new Error(`${at}: chưa có template loại "${kind}" cho khung ${FRAMES[frame].label}`);
     const sc = sceneOf(template);
     if (!fitsFrame(sc, frame)) throw new Error(`${at}: template ${template} là ${sc.width}×${sc.height}, không hợp khung ${FRAMES[frame].label}`);
-    let g: Unit[] | null = null, a: Analysis | undefined;
+    let g: Unit[] | null = as?.kind === 'clip' ? as.units : null, a: Analysis | undefined;
+    const video = as?.kind === 'clip' ? as.url : undefined;
     if (b.clip) {
       a = analyses.get(b.clip.analysis_id);
       if (!a) throw new Error(`${at}: không còn kết quả phân tích "${b.clip.analysis_id}" — phân tích lại video`);
@@ -324,21 +385,29 @@ async function buildClip(frame: FrameId, blocks: BuildBlock[], audio: AudioIn[] 
     }
     const cfg = sc.config ?? {}, titleField = 'title' in cfg ? 'title' : 'headline' in cfg ? 'headline' : null;
     let auto: Values = {};
-    if (kind === 'clip') auto = g && a ? { video: a.info.url, start: g[0].a.toFixed(3), end: g[g.length - 1].end.toFixed(3) } : {};
+    const src = video ?? a?.info.url, pic = as?.kind === 'image' ? as.url : b.image;
+    if (kind === 'clip') auto = g && src ? { video: src, start: g[0].a.toFixed(3), end: g[g.length - 1].end.toFixed(3) } : {};
     else if (kind === 'step') {
       const label = `Bước ${++n}`;
-      auto = g && a ? stepInputs(g, n, a.info.url) : b.image ? { ...NO_ASSET, label, screens: JSON.stringify([{ src: b.image, hl: '', pop: '' }]) } : { ...NO_ASSET, label };
+      auto = g && src ? stepInputs(g, n, src) : pic ? { ...NO_ASSET, label, screens: JSON.stringify([{ src: pic, hl: '', pop: '' }]) } : { ...NO_ASSET, label };
       auto.headline = TEMP_TITLE;
       if (b.title == null) untitled.push(i + 1);
     } else if (kind === 'cover' && 'title' in cfg) auto = { ...COVER_INPUTS };
-    if (b.title != null && titleField) auto[titleField] = b.title;
-    if (b.title2 != null) auto.headline2 = b.title2;
-    if (b.label != null) auto.label = b.label;
+    const given: Values = {};
+    if (b.title != null && titleField) given[titleField] = b.title;
+    if (b.title2 != null) given.headline2 = b.title2;
+    if (b.label != null) given.label = b.label;
     // keep only the fields the template declares (automatic ones it does not use are not "unknown")
-    const own = Object.fromEntries(Object.entries(auto).filter(([k]) => k in cfg));
+    const own = (v: Values) => Object.fromEntries(Object.entries(v).filter(([k]) => k in cfg));
     if (b.speed != null && !(b.speed >= SPEED.min && b.speed <= SPEED.max)) throw new Error(`${at}: speed chỉ nhận ${SPEED.min} – ${SPEED.max}`);
-    segs.push({ template, inputs: { ...own, ...b.inputs }, speed: b.speed, transition: b.transition });
+    rows.push({ kind, template, ...(b.clip && a ? { clip: { id: b.clip.analysis_id, a, segment: b.clip.segment } } : {}), ...(b.image ? { image: b.image } : {}), ...(as ? { asset: as.id } : {}),
+      auto: own(auto), given: { ...own(given), ...b.inputs }, speed: b.speed, transition: b.transition });
   }
+  return { rows, untitled };
+}
+async function buildClip(frame: FrameId, blocks: BuildBlock[], audio: AudioIn[] = [], job?: string) {
+  const { rows, untitled } = planClip(frame, blocks);
+  const segs: Segment[] = rows.map(r => ({ template: r.template, inputs: { ...r.auto, ...r.given }, speed: r.speed, transition: r.transition }));
   const r = await segmentsOf(segs), track = await audioTrack(audio);
   const total = clipDuration(r.segs);
   const F = FRAMES[frame], blob = await exportClip(r.segs, progress(job), undefined, track.filter(t => t.start < total), { w: F.w, h: F.h });
@@ -347,6 +416,31 @@ async function buildClip(frame: FrameId, blocks: BuildBlock[], audio: AudioIn[] 
     blocks: segs.map((g, i) => `${i + 1}. ${g.template}`), untitled, unknown: r.unknown,
     audio: track.map(t => ({ start: +t.start.toFixed(2), end: +Math.min(total, t.start + t.dur).toFixed(2), cut: t.start + t.dur > total, volume: t.volume, speed: t.speed })),
   };
+}
+
+/* ---------- the clip onto the Studio's own timeline (Ask AI in the page: the tools run in the user's tab) ---------- */
+const fileName = (u: string) => decodeURIComponent(u.startsWith('/__file/') ? u.slice(8) : u).split('/').pop() || 'file';
+/** blocks + audio onto the timeline (App, studioLink.ts): replace it, or append (before its end block, if it has one) */
+async function loadTimeline(frame: FrameId, blocks: BuildBlock[], audio: AudioIn[] = [], mode: 'replace' | 'append' = 'replace') {
+  const app = studioApp();
+  if (mode === 'append' && app.timeline().frame !== frame) throw new Error(`Timeline đang là khung ${app.timeline().frame} — nối thêm phải cùng khung`);
+  const { rows, untitled } = planClip(frame, blocks), unknown: string[] = [], analysesOut: TimelineLoad['analyses'] = {};
+  const out: TimelineLoad['blocks'] = [];
+  for (const [i, r] of rows.entries()) {
+    // checked as for a render (text limits, choices); local files of the given inputs → blob: URLs
+    const v = await valuesOf(r.template, r.given), cfg = sceneOf(r.template).config ?? {};
+    unknown.push(...v.unknown.map(k => `block ${i + 1} (${r.template}): ${k}`));
+    const inputs = Object.fromEntries(Object.keys(r.given).filter(k => k in cfg).map(k => [k, v.values[k]]));
+    if (r.clip) analysesOut[r.clip.id] = { info: r.clip.a.info, units: r.clip.a.units, steps: r.clip.a.steps };
+    out.push({ kind: r.kind, template: r.template, inputs, speed: r.speed, transition: r.transition,
+      ...(r.asset ? { asset: r.asset } : {}),
+      ...(r.clip ? { clip: { analysis: r.clip.id, segment: r.clip.segment } } : {}),
+      ...(r.image ? { image: { url: await localize(r.image), name: fileName(r.image) } } : {}) });
+  }
+  const track = await audioTrack(audio);
+  app.load({ frame, mode, blocks: out, analyses: analysesOut,
+    audio: track.map((t, i) => ({ ...(t.asset ? { asset: t.asset } : {}), url: t.url, name: fileName(audio[i].url), dur: t.dur * (t.speed ?? 1), start: t.start, volume: t.volume ?? 1, speed: t.speed ?? 1 })) });
+  return { mode, blocks: rows.map((r, i) => `${i + 1}. ${r.template}${r.asset ? ` (${refOf(r.asset)})` : ''}`), untitled, unknown, audio: track.map(t => ({ start: +t.start.toFixed(2), end: +(t.start + t.dur).toFixed(2), volume: t.volume, speed: t.speed })) };
 }
 
 /** shortcut: [cover] → every segment of a recording (as steps, or full-frame clips) → [end] */
@@ -370,8 +464,26 @@ function tutorial(id: string, steps: StepIn[], cover: Block | null, end: Block |
 const studio = {
   ready: true,
   listTemplates, describeTemplate, renderFrames, renderVideo, textBoxes, listLibrary,
-  analyze, relevel, stepImages, buildClip, tutorial,
+  analyze, relevel, stepImages, buildClip, tutorial, loadTimeline, listAssets, assetImages, getTimeline,
   pull, drop: (key: string) => results.delete(key),
 };
 (window as unknown as { studio: typeof studio }).studio = studio;
 export type Studio = typeof studio;
+
+/* ---------- Ask AI bridge (yarn dev): the MCP server of a prompt calls window.studio of the tab that sent it, through
+   the dev server (scripts/ask-claude.ts) and Vite's HMR socket — ack at once, then the result or the error ---------- */
+const w = window as unknown as { __momoTab?: string };
+/** this tab, for the dev server to reach it (kept across hot updates) */
+export const TAB = w.__momoTab ??= Math.random().toString(36).slice(2, 10);
+if (import.meta.hot) {
+  const hot = import.meta.hot;
+  hot.on('momo:call', async (m: { id: string; tab: string; fn: string; args: unknown[] }) => {
+    if (m.tab !== TAB) return;
+    hot.send('momo:ack', { id: m.id });
+    try {
+      const fn = (studio as Record<string, unknown>)[m.fn];
+      if (typeof fn !== 'function') throw new Error(`Không có lệnh ${m.fn}`);
+      hot.send('momo:result', { id: m.id, value: await fn(...m.args) });
+    } catch (e) { hot.send('momo:result', { id: m.id, error: String((e as Error)?.message ?? e) }); }
+  });
+}

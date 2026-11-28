@@ -3,7 +3,7 @@
 
    Text syntax (every text field): one row per line; the parts between * are pink, e.g.
      "Xây *\"bức tường xanh\"*"   →  Xây (ink) + "bức tường xanh" (pink). */
-import { FS } from '../_kit/canvas';
+import { FS } from '../../scenes/_kit/canvas';
 import type { Values } from './config';
 
 /* ---------- rich text ---------- */
@@ -60,7 +60,7 @@ export type PillSpec = { x: number; y: number; h: number; ink: string };
 export const PILL = { padL: .34, gap: .3, sq: 1.255, logo: .58, r: .12, size: .565, ring: 3 };
 /** PILL.ring and these fills also in .pill, .square (scene.module.css) */
 export const PILL_FILL = { edge: '#FCEEF3', mid: '#FFFFFF', sq0: '#EE5387', sq1: '#A41258', ring: 'rgba(255,222,236,.9)' };
-export const LOGO_WHITE = 'momo/callout/logo_white.png';
+export const LOGO_WHITE = '/momo/callout/logo_white.png';
 export function pillGeom(P: PillSpec, label: string, align: 'left' | 'right' = 'left') {
   const size = P.h * PILL.size, tw = measure(label, size, 700);
   const wWhite = P.h * PILL.padL + tw + P.h * PILL.gap, w = wWhite + P.h * PILL.sq;

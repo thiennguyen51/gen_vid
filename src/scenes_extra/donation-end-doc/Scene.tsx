@@ -1,8 +1,8 @@
 /* Design (React) version of the donation end card (shared.ts: geometry + motion; scene.module.css: fixed styling). */
 import { useId, type CSSProperties } from 'react';
-import type { SceneProps } from '../_kit/types';
-import { mix } from '../_kit/anim';
-import { useFontsVersion } from '../_momo/Cover';
+import type { SceneProps } from '../../scenes/_kit/types';
+import { mix } from '../../scenes/_kit/anim';
+import { useFontsVersion } from '../../scenes/_momo/Cover';
 import { BAND_FADE, BANDS_D, CARD_D, CARD_STITCH, ECG_D, HEART, HEART_D, HEART_STITCH, H, PEOPLE, STITCH_D, STITCH_INK, TEXT, W,
   ecgTrim, heartScale, lineBox, measure, peopleDx, textDy, type Fam } from './shared';
 import type { Values } from './config';

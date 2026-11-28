@@ -11,7 +11,7 @@
    Values of a block = template defaults < what the page passes (`auto`) < the user's edits < the clip-wide fields
    (`shared` fields: logo, colour set… — one value for every block). */
 import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
-import { sceneById, scenesOfKind } from '../scenes/_kit/registry';
+import { sceneById, scenesOfKind, tagOf } from '../scenes/_kit/registry';
 import { CanvasStage, Fit, useClock, useSceneResources } from '../scenes/_kit/stage';
 import { accepts, defaultValues, durationOf, posterOf, type RegisteredScene, type SceneKind, type Values } from '../scenes/_kit/types';
 import { AUDIO_SPEED, FPS, VOLUME, canExportVideo, clampAudioSpeed, clampVolume, exportClip, type ClipSegment } from '../lib/exportVideo';
@@ -171,7 +171,7 @@ function TemplateBox({ scene, kind, wide, onAdd, onClose }: { scene: RegisteredS
         </Fit>
       </div>
       <div className="cb-tbox-i">
-        <b>{scene.title}{scene.isNew && <em className="tag-new">New</em>}<button className="lnk asset-x" onClick={onClose} title="Đóng xem trước">✕</button></b>
+        <b>{scene.title}{tagOf(scene) && <em className={scene.beta ? 'tag-new tag-beta' : 'tag-new'}>{tagOf(scene)}</em>}<button className="lnk asset-x" onClick={onClose} title="Đóng xem trước">✕</button></b>
         <span>{dur.toFixed(1)}s</span>
       </div>
       <button className="btn pri sm" onClick={onAdd}>+ Thêm vào timeline</button>
@@ -397,7 +397,7 @@ export function ClipBuilder(p: Props) {
                     <button key={sc.id} className={tplScene?.id === sc.id ? 'on' : ''} draggable title={sc.description?.split('. ')[0]}
                       onClick={() => setTpl({ kind: k, id: sc.id })}
                       onDoubleClick={() => p.onAdd(k, sc.id)}
-                      onDragStart={e => { e.dataTransfer.setData(TEMPLATE_MIME, `${k}|${sc.id}`); e.dataTransfer.effectAllowed = 'copy'; }}>{sc.title}{sc.isNew && <em className="tag-new">New</em>}</button>
+                      onDragStart={e => { e.dataTransfer.setData(TEMPLATE_MIME, `${k}|${sc.id}`); e.dataTransfer.effectAllowed = 'copy'; }}>{sc.title}{tagOf(sc) && <em className={sc.beta ? 'tag-new tag-beta' : 'tag-new'}>{tagOf(sc)}</em>}</button>
                   ))}</div>}
                 </div>
               ) : null;

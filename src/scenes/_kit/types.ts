@@ -123,7 +123,8 @@ export type SceneDef<V = Values> = {
   kind?: SceneKind;         // listed as a template of that kind (no kind = only in the scene gallery)
   /** an exit for a template without its own (see leave.ts): 'text' = text rows leave as a step's + dip to black, 'fade' = dip to black */
   leave?: 'text' | 'fade';
-  isNew?: boolean;          // brought in from src/scenes_extra, not tried in real clips yet — tagged "New"
+  isNew?: boolean;          // brought in from the extra pack (src/scenes_extra), not tried in real clips yet — tagged "New"
+  beta?: boolean;           // waiting for the user's review (its inputs were reworked) — tagged "Beta" instead of "New"
   description?: string;
   width: number;            // px of the output frame (1920×1080, 1080×1920…)
   height: number;
@@ -137,7 +138,7 @@ export type SceneDef<V = Values> = {
   assets?: SceneAssets;
 };
 
-export type RegisteredScene = SceneDef & { id: string };
+export type RegisteredScene = SceneDef & { id: string; /** its folder under src/ */ dir: 'scenes' | 'scenes_extra' };
 
 export const defineScene = <V,>(s: SceneDef<V>) => s;
 export const durationOf = (s: SceneDef, v: Values) => typeof s.duration === 'function' ? s.duration(v) : s.duration;

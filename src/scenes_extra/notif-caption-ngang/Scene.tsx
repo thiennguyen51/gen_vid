@@ -2,10 +2,10 @@
    fixed styling: scene.module.css). Inline: what changes per frame (band cells, pop, caption glyphs) and what is measured
    from the text / badge image (notif box, notch, badge width). */
 import { useLayoutEffect, useRef, type CSSProperties } from 'react';
-import type { SceneProps } from '../_kit/types';
-import { notchD } from '../_momo/layout';
-import { BAND, bandPattern } from '../_momo/motion';
-import { useFontsVersion, useImageSize } from '../_momo/Cover';
+import type { SceneProps } from '../../scenes/_kit/types';
+import { notchD } from '../../scenes/_momo/layout';
+import { BAND, bandPattern } from '../../scenes/_momo/motion';
+import { useFontsVersion, useImageSize } from '../../scenes/_momo/Cover';
 import { CP, bandTick, captionFrame, clipTime, frameSpec, lineBox, notifBox, notifPop, type Fam, type Placed, type Zoom } from './shared';
 import type { Values } from './config';
 import s from './scene.module.css';

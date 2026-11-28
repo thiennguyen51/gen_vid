@@ -1,8 +1,8 @@
-/* Render version of Scene.tsx + scene.module.css — backdrop, confetti, card (clip) + names, text, bands, footer.
+/* Render version of Scene.tsx + scene.module.css — backdrop, card (clip) + names, confetti, text, bands, footer.
    Same pieces, same numbers (comments name the CSS rule). */
-import type { DrawFn, SceneImages } from '../_kit/types';
-import { bandPattern } from '../_momo/motion';
-import { stripes } from '../_momo/cover.canvas';
+import type { DrawFn, SceneImages } from '../../scenes/_kit/types';
+import { bandPattern } from '../../scenes/_momo/motion';
+import { stripes } from '../../scenes/_momo/cover.canvas';
 import { BANDS, BG, CHIP_A, CHIP_B, CHIP_STRIPES, CONFETTI, FOOTER, H, NAMES, PLATE, W, bandTick, cardPts, chipOpen, confetti, fontOf,
   listFrame, nameDx, roundPath, rowRise, userText, type Chip, type Item, type Pt, type TLine } from './shared';
 import type { Values } from './config';
@@ -24,7 +24,12 @@ function drawBackdrop(ctx: Ctx, img: SceneImages) {
   ctx.fillStyle = BG; ctx.fillRect(0, 0, W, H);                         // .bg
   ctx.drawImage(img.plate, PLATE.x, PLATE.y, PLATE.w, PLATE.h);          // .plate
 }
-const drawFooter = (ctx: Ctx, img: SceneImages) => ctx.drawImage(img.footer, FOOTER.x, FOOTER.y, FOOTER.w, FOOTER.h);   // .footer
+/** .footer: the footer input, object-fit: contain, object-position: left center */
+function drawFooter(ctx: Ctx, img: SceneImages) {
+  const im = img.footer; if (!im) return;
+  const k = Math.min(FOOTER.w / im.width, FOOTER.h / im.height), w = im.width * k, h = im.height * k;
+  ctx.drawImage(im, FOOTER.x, FOOTER.y + (FOOTER.h - h) / 2, w, h);
+}
 
 /** Bands: .bands at (BANDS.x, BANDS.y), .cell 27 × 26.875 per cell, .solid / .tex (texture stretched to the cell) */
 function drawBands(ctx: Ctx, t: number, img: SceneImages) {
@@ -105,10 +110,10 @@ function drawConfetti(ctx: Ctx, t: number, starts: number[]) {
 export const draw: DrawFn<Values> = (ctx, t, img, v) => {
   const f = listFrame(v, t);
   drawBackdrop(ctx, img);
-  drawConfetti(ctx, t, f.P.bursts);
   drawCard(ctx, cardPts(f.card.D, f.card.dy, f.card.k), v.cardColor, () => {
     for (const pg of f.pages) if (pg.on) drawNames(ctx, t, pg, v.nameColor, f.card.dx0);
   });
+  drawConfetti(ctx, t, f.P.bursts);
   drawText(ctx, f.lines, t);
   drawBands(ctx, t, img);
   drawFooter(ctx, img);

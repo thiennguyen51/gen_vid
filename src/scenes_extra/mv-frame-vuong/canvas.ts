@@ -1,7 +1,7 @@
 /* Canvas port of Scene.tsx (comments name the element / CSS rule of scene.module.css; numbers from shared.ts). */
-import type { DrawFn } from '../_kit/types';
-import { drawFit } from '../_kit/canvas';
-import { stripes } from '../_momo/cover.canvas';
+import type { DrawFn } from '../../scenes/_kit/types';
+import { drawFit } from '../../scenes/_kit/canvas';
+import { stripes } from '../../scenes/_momo/cover.canvas';
 import type { Values } from './config';
 import { BG, CREDIT, LOGO, WHITE, W, H, WIN, WIN_D, chipStripe, coverRect, layout, videoTime } from './shared';
 

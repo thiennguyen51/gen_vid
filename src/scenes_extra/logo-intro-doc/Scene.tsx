@@ -1,8 +1,8 @@
 /* Design (React) version: fixed styling in scene.module.css; every piece is placed from the t-functions of
    shared.ts (no @keyframes) — only the per-frame values (boxes, opacity, blur, clip-path, alpha colours) inline. */
 import { useId, type CSSProperties } from 'react';
-import { parseImages, type SceneProps } from '../_kit/types';
-import { useImageSize } from '../_momo/Cover';
+import { parseImages, type SceneProps } from '../../scenes/_kit/types';
+import { useImageSize } from '../../scenes/_momo/Cover';
 import {
   rgba, W, H, WORDMARK, HAND, ORBITS, RING_DY, THIN_W, TINT_STOPS, WIPE_BLUR, WIPE_C, buttonAt, handAt, orbitsAt, palette, pinkAt,
   pulsesAt, revealAt, tintColor, wordmarkAt, SLOTS, slotAt,

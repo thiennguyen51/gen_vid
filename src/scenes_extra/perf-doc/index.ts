@@ -1,4 +1,4 @@
-import { defineScene } from '../_kit/types';
+import { defineScene } from '../../scenes/_kit/types';
 import { BANDS_URL, DURATION, PERF_FONTS, TET_URL } from './shared';
 import { Scene } from './Scene';
 import { draw } from './canvas';
@@ -7,6 +7,9 @@ import { config } from './config';
 export default defineScene({
   title: 'Perf · dọc 1080×1920',
   description: 'Theo quảng cáo performance techday 1358033572728066 (1080×1920, 0 – 6 s): bố cục perf-vuong trong khung dọc, nội dung nằm giữa (vùng an toàn story). Card có góc khuyết trên-trái, trên-phải (chỗ cho dải barcode) và dưới-trái; card nâng mép trên rồi hạ xuống để lộ chữ, chữ hiện từng dòng (hồng → đen), chip mở, chip nhấc 3D.',
+  kind: 'cover',
+  isNew: true,             // from src/scenes_extra
+  leave: 'fade',         // exit: dip to black (leave.ts)
   width: 1080,
   height: 1920,
   duration: DURATION,

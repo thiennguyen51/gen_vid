@@ -4,9 +4,9 @@
    from behind its edge), PerfCta, PerfCard (+ KV, pop-out), PerfLogos, PerfBadge, PerfBands; dark (measured): the card
    before the text, which is painted over it. */
 import { useId, useMemo, type CSSProperties, type ReactNode } from 'react';
-import type { SceneProps } from '../_kit/types';
-import { sideHull, sideStripes } from '../_momo/motion';
-import { stripesCss, useFontsVersion, useImageSize } from '../_momo/Cover';
+import type { SceneProps } from '../../scenes/_kit/types';
+import { sideHull, sideStripes } from '../../scenes/_momo/motion';
+import { stripesCss, useFontsVersion, useImageSize } from '../../scenes/_momo/Cover';
 import { BADGE_INK, BANDS_URL, BAND_TEX, CHIP_ST, TET_URL, bandCells, bandSolid, ctaGeom, lineBox, perfAt, perfLayout, textOverCard, waveStops, wavesD, type Chip, type LayoutValues, type PerfFrame, type PerfLayout, type Theme } from './shared';
 import type { Values } from './config';
 import css from './scene.module.css';

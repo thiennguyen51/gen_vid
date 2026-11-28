@@ -1,9 +1,9 @@
 /* Canvas port of Scene.tsx + scene.module.css (same pieces, same order; the CSS rule each piece mirrors is named next to
    it). */
-import type { DrawFn } from '../_kit/types';
-import { mix } from '../_kit/anim';
-import { stripes } from '../_momo/cover.canvas';
-import { drawFit } from '../_kit/canvas';
+import type { DrawFn } from '../../scenes/_kit/types';
+import { mix } from '../../scenes/_kit/anim';
+import { stripes } from '../../scenes/_momo/cover.canvas';
+import { drawFit } from '../../scenes/_kit/canvas';
 import { CHIP, IN, chipW, exitS, fontStr, introPath, introRows, openS, rowColor, rowDy, scriptFont, scriptK, typedN, type IRow, type Run, type Seg } from './shared';
 import type { Values } from './config';
 

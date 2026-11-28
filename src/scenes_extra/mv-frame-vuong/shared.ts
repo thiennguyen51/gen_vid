@@ -1,9 +1,9 @@
 /* Khung MV vuông — measured on 18_1x1_O1M.mp4 (1080×1080, 25 fps): a static 1:1 frame around the 16:9 music video.
    Nothing in the frame moves (title, chip and credit are there from frame 0, unchanged through the clip); only the MV plays.
    Shared by Scene.tsx and canvas.ts. */
-import { FS } from '../_kit/canvas';
-import { mix } from '../_kit/anim';
-import { roundPoly } from '../_banner/layout';
+import { FS } from '../../scenes/_kit/canvas';
+import { mix } from '../../scenes/_kit/anim';
+import { roundPoly } from '../../scenes/_banner/layout';
 
 export const W = 1080, H = 1080;
 export const BG = '#000000', WHITE = '#FFFFFF';   // CSS twins: .root, .txt

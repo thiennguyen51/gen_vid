@@ -1,7 +1,7 @@
 /* Render version of Scene.tsx — same layers, numbers from shared.ts; comments name the rule of scene.module.css
    each step mirrors. */
-import type { DrawFn } from '../_kit/types';
-import { layer, outerShadow } from '../_kit/canvas';
+import type { DrawFn } from '../../scenes/_kit/types';
+import { layer, outerShadow } from '../../scenes/_kit/canvas';
 import { ST, bgZoom, clipTime, fontOf, groupZoom, stackFrame, type Fam, type Placed, type StackCard, type Zoom } from './shared';
 import type { Values } from './config';
 

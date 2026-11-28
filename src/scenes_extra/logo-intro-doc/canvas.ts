@@ -1,7 +1,7 @@
 /* Canvas port of Scene.tsx — same pieces, same order; numbers from shared.ts, fixed styling from scene.module.css
    (comments name the rule). */
-import { imageKey, parseImages, type DrawFn, type SceneImages } from '../_kit/types';
-import { drawFit, layer } from '../_kit/canvas';
+import { imageKey, parseImages, type DrawFn, type SceneImages } from '../../scenes/_kit/types';
+import { drawFit, layer } from '../../scenes/_kit/canvas';
 import {
   rgba, W, H, WORDMARK, HAND, ORBITS, RING_DY, THIN_W, TINT_STOPS, WIPE_BLUR, WIPE_C, buttonAt, handAt, orbitsAt, palette, pinkAt,
   pulsesAt, revealAt, tintColor, wordmarkAt, SLOTS, slotAt, type Button, type Palette,

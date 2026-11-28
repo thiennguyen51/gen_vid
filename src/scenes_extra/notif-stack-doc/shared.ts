@@ -7,8 +7,8 @@
    4 off). Newest card opaque white, the one before ~.93, older ones ~.8 (white over the footage, lighter at the bottom).
    Also here: easings fitted on the source frames, text markup + measurement, the footage clock. Pure functions — the
    Design (Scene.tsx) and Render (canvas.ts) versions both use them. */
-import { FD, FS } from '../_kit/canvas';
-import { clamp, cubicBezier } from '../_kit/anim';
+import { FD, FS } from '../../scenes/_kit/canvas';
+import { clamp, cubicBezier } from '../../scenes/_kit/anim';
 
 /* ---------- easings (fitted on 25 fps reads) ---------- */
 /** AE "expo" ease-out: the remaining distance halves every d/10 s (d = 0.4 s: every frame at 25 fps) */

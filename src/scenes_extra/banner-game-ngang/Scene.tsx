@@ -1,9 +1,9 @@
 /* Design (React) version. Fixed styling: scene.module.css; every value that moves comes from shared.ts as a function
    of t (applied inline). */
 import { useId, type CSSProperties } from 'react';
-import type { SceneProps } from '../_kit/types';
-import { lineBox } from '../_momo/layout';
-import { useFontsVersion } from '../_momo/Cover';
+import type { SceneProps } from '../../scenes/_kit/types';
+import { lineBox } from '../../scenes/_momo/layout';
+import { useFontsVersion } from '../../scenes/_momo/Cover';
 import type { Values } from './config';
 import { STRIPES_D, STRIPE_FADE, TEXT, W, H, bandCells, cardD, cardIn, headLines, headSize, lineIn, textColor } from './shared';
 import s from './scene.module.css';

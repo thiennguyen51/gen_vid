@@ -1,7 +1,7 @@
 /* Render (canvas) version of Scene.tsx — same layers, same order. Fixed styling mirrors scene.module.css. */
-import type { DrawFn, SceneImages } from '../_kit/types';
-import { mix } from '../_kit/anim';
-import { scaleAbout } from '../_kit/canvas';
+import type { DrawFn, SceneImages } from '../../scenes/_kit/types';
+import { mix } from '../../scenes/_kit/anim';
+import { scaleAbout } from '../../scenes/_kit/canvas';
 import { BADGE, BAND, BAND_FADE, BANDS_D, CARD_D, CARD_STITCH, ECG_D, ECG_W, HEART, HEART_D, HEART_STITCH, H, LOGO, OUTER, PEOPLE, SHADOW,
   STITCH_D, STITCH_INK, TEXT, W, ecgTrim, fontOf, heartScale, measure, peopleDx, slotRect, textDy } from './shared';
 import type { Values } from './config';

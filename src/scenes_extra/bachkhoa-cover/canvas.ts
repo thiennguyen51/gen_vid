@@ -1,19 +1,19 @@
 /* Render version: same frame + pieces as Scene.tsx (drawCard / drawBands / drawFooter / drawPieces mirror its Card /
    Bands / Footer / Pieces; CSS rules of scene.module.css named below). coverFrame = coverParts' title + sub pieces;
    their fonts = .title / .titleScript / .sub / .subBold / .subScript in scene.module.css. */
-import type { DrawFn, SceneImages } from '../_kit/types';
+import type { DrawFn, SceneImages } from '../../scenes/_kit/types';
 import type { Values } from './config';
-import { BAND, BLACK, CARD_BG, CARD_D, FOOTER, H, PINK, SEAM, W, bandCells, coverFrame, type Piece, type Rect } from './shared';
+import { BAND, BLACK, CARD_BG, FOOTER, H, PINK, SEAM, W, badgeW, bandCells, cardD, coverFrame, type Piece } from './shared';
 
 type Ctx = CanvasRenderingContext2D;
-let cardPath: Path2D | null = null;
-const cardClip = () => (cardPath ??= new Path2D(CARD_D));
+const cardPaths = new Map<string, Path2D>();
+const cardClip = (d: string) => { let p = cardPaths.get(d); if (!p) { p = new Path2D(d); cardPaths.set(d, p); } return p; };
 
-/** Card: black frame (.black), then the card shape filled (.card: clip-path CARD_D, background --fill); `inside` draws clipped to the card */
-function drawCard(ctx: Ctx, fill = CARD_BG, inside?: () => void) {
+/** Card: black frame (.black), then the card shape `d` filled (.card: clip-path, background --fill); `inside` draws clipped to the card */
+function drawCard(ctx: Ctx, d: string, fill = CARD_BG, inside?: () => void) {
   ctx.fillStyle = BLACK; ctx.fillRect(0, 0, W, H);
   ctx.save();
-  ctx.clip(cardClip());
+  ctx.clip(cardClip(d));
   ctx.fillStyle = fill; ctx.fillRect(0, 0, W, H);
   inside?.();
   ctx.restore();
@@ -31,9 +31,11 @@ function drawBands(ctx: Ctx, ts: number, img: SceneImages) {
 }
 
 /** Footer: .logo / .badge */
-function drawFooter(ctx: Ctx, img: SceneImages, at: keyof typeof FOOTER = 'card') {
-  const f = FOOTER[at], d = (im: HTMLImageElement, r: Rect) => ctx.drawImage(im, r.x, r.y, r.w, r.h);
-  d(img.logo, f.logo); d(img.badge, f.badge);
+/** badge: the service badge picture (its input), drawn at the logo's height with its own width */
+function drawFooter(ctx: Ctx, img: SceneImages, b: HTMLImageElement | null, at: keyof typeof FOOTER = 'card') {
+  const f = FOOTER[at];
+  ctx.drawImage(img.logo, f.logo.x, f.logo.y, f.logo.w, f.logo.h);
+  if (b) ctx.drawImage(b, f.badge.x, f.badge.y, b.naturalWidth * f.badge.h / b.naturalHeight, f.badge.h);
 }
 
 /** Pieces — span (.piece + the scene's font class) at (x, base + dy), clip-path inset up to clipRight for a script word */
@@ -48,7 +50,7 @@ function drawPieces(ctx: Ctx, pieces: Piece[]) {
 }
 
 export const draw: DrawFn<Values> = (ctx, t, img, v) => {
-  drawCard(ctx, undefined, () => drawPieces(ctx, coverFrame(t, v)));
+  drawCard(ctx, cardD(v.badge ? badgeW(img.badge) : null), undefined, () => drawPieces(ctx, coverFrame(t, v)));
   drawBands(ctx, t, img);
-  drawFooter(ctx, img);
+  drawFooter(ctx, img, v.badge ? img.badge : null);
 };

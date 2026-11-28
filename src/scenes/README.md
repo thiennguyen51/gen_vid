@@ -3,6 +3,8 @@
 Mỗi scene là **1 thư mục**. Bản **React (DOM)** là mẫu chuẩn: bố cục, hiệu ứng, animation viết bằng React + CSS thông thường. Bản **canvas** port lại đúng như vậy để xuất video ngay trên trình duyệt.
 Xem / so sánh: `yarn dev` → http://localhost:5173/#/scenes
 
+Template gốc của Studio nằm ở `src/scenes/<id>/`; template lấy từ gói extra **đã duyệt** nằm ở `src/scenes_extra/<id>/` (cùng cấu trúc, import kit qua `../../scenes/_kit/…`, gắn `isNew`); gói gốc chưa duyệt để nguyên ở `src/scenes_extra_review/` (không nạp, không type-check). Registry quét cả hai thư mục `scenes` và `scenes_extra`; id = tên thư mục, không được trùng. Template mới chép sang, đã đổi ô nhập nhưng chưa được duyệt, gắn thêm `beta: true` → hiện tag **Beta** (thay cho New) ở tab Template, xem trước, `#/scenes`; `list_templates` của MCP có `beta`. Duyệt xong thì bỏ `beta`.
+
 ```
 src/scenes/
   _kit/                 dùng chung (không phải scene)

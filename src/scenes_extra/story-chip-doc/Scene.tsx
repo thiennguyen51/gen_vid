@@ -1,8 +1,8 @@
 /* Design (React) version of the story headline (shared.ts: layout + motion; scene.module.css: fixed styling). */
 import { useLayoutEffect, useMemo, useRef, type CSSProperties } from 'react';
-import type { SceneProps } from '../_kit/types';
-import { stripesCss, useFontsVersion } from '../_momo/Cover';
-import { chipStripes } from '../_momo/motion';
+import type { SceneProps } from '../../scenes/_kit/types';
+import { stripesCss, useFontsVersion } from '../../scenes/_momo/Cover';
+import { chipStripes } from '../../scenes/_momo/motion';
 import { chipStripe, headlineFrame, headlineLayout, lineBox, sizeOf, stepOf, type ChipPiece, type Fam, type ScriptPiece } from './shared';
 import type { Values } from './config';
 import s from './scene.module.css';

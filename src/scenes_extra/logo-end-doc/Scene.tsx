@@ -1,8 +1,8 @@
 /* Design (React) version: shot → flat colour, lockup blurred / faded in, slow zoom-out (values from shared.ts);
    fixed styling in scene.module.css. */
 import type { CSSProperties } from 'react';
-import type { SceneProps } from '../_kit/types';
-import { useImageSize } from '../_momo/Cover';
+import type { SceneProps } from '../../scenes/_kit/types';
+import { useImageSize } from '../../scenes/_momo/Cover';
 import { endAt, lockup } from './shared';
 import type { Values } from './config';
 import s from './scene.module.css';

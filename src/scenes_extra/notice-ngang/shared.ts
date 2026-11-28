@@ -4,8 +4,8 @@
    (Display, black) + title rows (Display, accent pink) + bullet paragraphs (Sans, **bold** runs, pink "›" dots, wrapped
    to the text column), illustration panel on the right (body + a shorter strip on its left, square corners), "momo"
    barcode bands over the panel's right edge. */
-import { eOut, lerp, mix, ph } from '../_kit/anim';
-import { FD, FS } from '../_kit/canvas';
+import { eOut, lerp, mix, ph } from '../../scenes/_kit/anim';
+import { FD, FS } from '../../scenes/_kit/canvas';
 
 export const W = 1920, H = 1080;
 export const INK = '#000000';
@@ -13,8 +13,8 @@ export const INK = '#000000';
 export const PANEL_FILL = '#FAEF7B';   // CSS twin: .panel
 
 export const ASSET = {
-  logo: 'momo/logo.png',      // 253×235, ink 64–167 × 64–159 → drawn 96 tall
-  bands: 'momo/bands.png',    // 54×947, groups at png rows 0 / 368 / 736 → drawn ×1.0054 (groups at y 64 / 434 / 804)
+  logo: '/momo/logo.png',      // 253×235, ink 64–167 × 64–159 → drawn 96 tall
+  bands: '/momo/bands.png',    // 54×947, groups at png rows 0 / 368 / 736 → drawn ×1.0054 (groups at y 64 / 434 / 804)
 };
 export const LOGO = { x: 64, y: 64, w: 96 * 253 / 235, h: 96 };             // CSS twin: .logo
 export const BANDS = { x: 1801, y: 64, w: 54 * 1.0054, h: 947 * 1.0054 };   // CSS twin: .bands
@@ -196,7 +196,7 @@ const sineIn = (u: number) => 1 - Math.cos(u * Math.PI / 2);
 const sineOut = (u: number) => Math.sin(u * Math.PI / 2);
 const quadOut = (u: number) => 1 - (1 - u) ** 2;
 
-export const DURATION = 10;
+export const DURATION = 6;   // the source's 10 s, cut: everything is in at 1 s, 5 s kept to read
 
 /* ---------- panel ---------- */
 export function panelIn(t: number) {

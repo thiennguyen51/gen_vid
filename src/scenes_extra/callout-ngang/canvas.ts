@@ -2,8 +2,8 @@
    the zoom centre — mirrored tiles around it when smaller than the frame, averaged copies for the streaks (as Scene.tsx).
    The pieces are the same layers as Scene.tsx, numbers 1:1 with it and with scene.module.css (comments name the CSS
    rule each part mirrors). */
-import type { DrawFn, SceneImages, SceneVideos } from '../_kit/types';
-import { baselineIn, layer } from '../_kit/canvas';
+import type { DrawFn, SceneImages, SceneVideos } from '../../scenes/_kit/types';
+import { baselineIn, layer } from '../../scenes/_kit/canvas';
 import { BAND_TEX, NGANG, NGANG_BAR, PILL, PILL_FILL, WAVE, WHITE, ZOOM, layoutOf, lineBox, sansFont, tilesFor, wavesD, zoomCopies, type CardGeom, type Frame, type Piece, type pillGeom } from './shared';
 import type { Values } from './config';
 

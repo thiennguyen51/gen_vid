@@ -3,9 +3,9 @@
    0 s question: rows at 0 / .08 / .16 / .24 s (rise + pink → black), the handwritten row wiped in (62.7 % at once, the
    rest over 0.8 s); illustration: first picture until 2.0 s (the bulb lights), then the question picture.
    3.60 s cut: chip opens from its centre (no rise), rows at +.16 / +.24 s; the illustration changes with the cut. */
-import { EASE, clamp, cubicBezier, mix, ph } from '../_kit/anim';
-import { FD, FS } from '../_kit/canvas';
-import { bandPattern } from '../_momo/motion';
+import { EASE, clamp, cubicBezier, mix, ph } from '../../scenes/_kit/anim';
+import { FD, FS } from '../../scenes/_kit/canvas';
+import { bandPattern } from '../../scenes/_momo/motion';
 import type { Values } from './config';
 
 /* ---------- layout ----------
@@ -15,7 +15,7 @@ import type { Values } from './config';
    on the panel's right edge. Text column on the left: headlines (Display, with handwritten Signature words in green),
    or a green striped chip + description (Sans bold). */
 export const ASSET = {
-  bg: 'momo/howto/bg.webp',              // f 3.60 (text cleared at the cut), panel area flattened
+  bg: '/momo/howto/bg.webp',              // f 3.60 (text cleared at the cut), panel area flattened
 };
 
 /* ---------- colours (sampled) ---------- */
@@ -248,7 +248,7 @@ export function chipAt(b: ChipBlock, t: number, S: number, rise: boolean) {
 }
 
 /* ---------- howto-cover ---------- */
-export const Q_END = 3.6, DUR = 7.12, BULB = 2;
+export const Q_END = 3.6, DUR = 6.1, BULB = 2;   // DUR: the source's 7.12 s, cut — still from ~4.1 s, 2 s kept
 export const hasChip = (v: Values) => !!(v.chip.trim() || v.desc.trim());
 export const durationOf = (v: Values) => (hasChip(v) ? DUR : Q_END);
 

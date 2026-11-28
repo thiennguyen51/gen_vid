@@ -1,8 +1,8 @@
 /* Render (canvas) version of Scene.tsx — the same pieces in the same order. Fixed styling mirrors scene.module.css. */
-import type { DrawFn, SceneImages, SceneVideos } from '../_kit/types';
-import { drawFit } from '../_kit/canvas';
-import { stripes } from '../_momo/cover.canvas';
-import { chipStripes } from '../_momo/motion';
+import type { DrawFn, SceneImages, SceneVideos } from '../../scenes/_kit/types';
+import { drawFit } from '../../scenes/_kit/canvas';
+import { stripes } from '../../scenes/_momo/cover.canvas';
+import { chipStripes } from '../../scenes/_momo/motion';
 import { H, HL, W, chipStripe, fontOf, headlineFrame, headlineLayout, sizeOf, stepOf, type ChipPiece, type ScriptPiece } from './shared';
 import type { Values } from './config';
 

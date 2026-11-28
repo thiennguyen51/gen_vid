@@ -3,6 +3,8 @@ import react from '@vitejs/plugin-react';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { askClaude } from './scripts/ask-claude';
+import { agentDev } from './scripts/agent-dev';
 
 /* virtual:library — the pictures in public/library (one folder = one group), listed when the app is built / served,
    so files dropped there show up in the Library tab without touching the code. public/library/tags.json gives each
@@ -95,7 +97,7 @@ function notices(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), library(), notices()],
+  plugins: [react(), library(), notices(), askClaude(), agentDev()],
   build: {
     rollupOptions: {   // the (L)GPL packages in a chunk named after them (THIRD_PARTY_NOTICES.txt points at it)
       output: {

@@ -1,7 +1,7 @@
 /* Canvas port of Scene.tsx (same order; comments name the element / CSS rule of scene.module.css; numbers from shared.ts). */
-import type { DrawFn } from '../_kit/types';
-import { drawFit, scaleAbout } from '../_kit/canvas';
-import { fontOf } from '../_momo/layout';
+import type { DrawFn } from '../../scenes/_kit/types';
+import { drawFit, scaleAbout } from '../../scenes/_kit/canvas';
+import { fontOf } from '../../scenes/_momo/layout';
 import type { Values } from './config';
 import { BANDS, BG, CARD_FILL, GAME_LOGO, INTRO, KV, LOGO, STRIPE, STRIPES_D, STRIPE_FADE, TEXT, W, H, bandCells, cardD, cardIn, headLines, headSize, lineIn, textColor } from './shared';
 

@@ -1,8 +1,8 @@
 /* Design (React) version. Fixed styling: scene.module.css; text fit and positions shared with the canvas: shared.ts;
    the MV <video> is seeked to t (no playback). */
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import type { SceneProps } from '../_kit/types';
-import { stripesCss, useFontsVersion } from '../_momo/Cover';
+import type { SceneProps } from '../../scenes/_kit/types';
+import { stripesCss, useFontsVersion } from '../../scenes/_momo/Cover';
 import type { Values } from './config';
 import { WIN_D, chipStripe, coverRect, layout, lineBoxOf, videoTime } from './shared';
 import s from './scene.module.css';

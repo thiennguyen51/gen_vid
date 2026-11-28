@@ -2,8 +2,8 @@
    by the builders below on the shared.ts geometry, then drawn op by op. The Design version (Scene.tsx +
    scene.module.css) renders the same geometry as JSX, element for element; each op names the CSS rule it mirrors, and
    each op kind does here what its CSS does there. */
-import type { DrawFn, SceneImages, Values as KitValues } from '../_kit/types';
-import { layer } from '../_kit/canvas';
+import type { DrawFn, SceneImages, Values as KitValues } from '../../scenes/_kit/types';
+import { layer } from '../../scenes/_kit/canvas';
 import { IMAGE_FIELDS, type Values } from './config';
 import {
   BAND, ILL, PANEL, PANEL_FILL, SCRIPT, SRC, WIDE, bandCellsAt, endAt, flightAt, illDx, panelD, rowsAt, sunburstX,

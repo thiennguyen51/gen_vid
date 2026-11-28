@@ -1,6 +1,6 @@
 /* Canvas port of Scene.tsx (same layers; comments name the rule in scene.module.css). */
-import type { DrawFn } from '../_kit/types';
-import { drawFit, scaleAbout } from '../_kit/canvas';
+import type { DrawFn } from '../../scenes/_kit/types';
+import { drawFit, scaleAbout } from '../../scenes/_kit/canvas';
 import { W, H, ZOOM_C, endAt, lockup } from './shared';
 import type { Values } from './config';
 

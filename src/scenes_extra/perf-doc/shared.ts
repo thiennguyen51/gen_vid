@@ -9,9 +9,9 @@
    n628), service badge in the card's bottom-left notch, "momo" bands on the card's right edge.
    Shared by Design (Scene.tsx) and Render (canvas.ts): the measured spec, layout, motion, the model of a frame
    (layout of the values, state at t) and small paint specs. */
-import { EASE, cubicBezier, eIn, eOut, lerp, mix, ph } from '../_kit/anim';
-import { FD, FS } from '../_kit/canvas';
-import { roundPoly } from '../_banner/layout';
+import { EASE, cubicBezier, eIn, eOut, lerp, mix, ph } from '../../scenes/_kit/anim';
+import { FD, FS } from '../../scenes/_kit/canvas';
+import { roundPoly } from '../../scenes/_banner/layout';
 import type { Values } from './config';
 
 export type Pt = [number, number];
@@ -417,7 +417,7 @@ export type LayoutValues = Pick<Values, 'headline' | 'sub' | 'cta' | 'badge' | '
 /** the frame's spec with the logo row's y and the card box of the values ("x0,y0,x1,y1"; for a card whose top edge follows the text, y0 is
     ignored). The bands stay on the card's right edge; under-the-text frames (vuong / doc) keep the logo row and the
     badge on the card's left edge (doc ads 10 / 13: card and logo both at x 128 / 116) */
-export function specOf(cardBox: string, logoY = '', style: Style = 'waves') {
+export function specOf(cardBox = '', logoY = '', style: Style = 'waves') {
   const S0 = style === 'dark' ? darkSpec(DOC) : DOC, ly = parseFloat(logoY), n = (cardBox ?? '').split(',').map(Number);
   const S = isFinite(ly) ? { ...S0, logo: { ...S0.logo, y: ly } } : S0;
   if (n.length !== 4 || !n.every(isFinite) || n[2] <= n[0] || n[3] <= n[1]) return S;
@@ -506,7 +506,7 @@ export function perfAt(L: PerfLayout, t: number) {
 export type PerfFrame = ReturnType<typeof perfAt>;
 
 /* ---------- paint: small paint specs shared by Scene.tsx and canvas.ts ---------- */
-export const BANDS_URL = 'momo/bands.png', TET_URL = 'momo/perf/tet_clouds.webp';
+export const BANDS_URL = '/momo/bands.png', TET_URL = '/momo/perf/tet_clouds.webp';
 
 /** chip face stripes "/" (ad 35, chip 60 px tall: period 18.7, dark 7, first dark band 6 px in) */
 export const CHIP_ST = (h: number) => ({ period: h * .311, dark: h * .117, phase: h * .1, radius: h * .055 });

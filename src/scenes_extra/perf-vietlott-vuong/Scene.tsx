@@ -1,9 +1,9 @@
 /* Design (React) version of techday ad 24. Positions / motion: shared.ts (all computed from t); fixed styling:
    scene.module.css. */
 import type { CSSProperties } from 'react';
-import type { SceneProps } from '../_kit/types';
-import { mix } from '../_kit/anim';
-import { useFontsVersion } from '../_momo/Cover';
+import type { SceneProps } from '../../scenes/_kit/types';
+import { mix } from '../../scenes/_kit/anim';
+import { useFontsVersion } from '../../scenes/_momo/Cover';
 import { measureW, runAt, BTN, BULBS, COINS, F, HEAD, SIGN, VL, blockT, bulbLit, coinDx, coinsVis, confetti, dividerDots, dividerK, headLayout, jackpotNumber, signT, sizeFor, subA, subDy, wordT, btnY } from './shared';
 import type { Values } from './config';
 import s from './scene.module.css';

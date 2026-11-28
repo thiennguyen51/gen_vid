@@ -15,9 +15,9 @@
                (kid left edge ±2 px); hidden before (not on the card at 26.64 s)
      headline  each line rises 76 px with the same curve in 0.44 s, line 1 from 0.27 s, line 2 0.08 s later (±1 px)
    Shared by the Design (Scene.tsx) and Render (canvas.ts) versions. */
-import { FD } from '../_kit/canvas';
-import { EASE, cubicBezier, ph } from '../_kit/anim';
-import { roundPoly } from '../_banner/layout';
+import { FD } from '../../scenes/_kit/canvas';
+import { EASE, cubicBezier, ph } from '../../scenes/_kit/anim';
+import { roundPoly } from '../../scenes/_banner/layout';
 
 /* ---------- fonts + text measuring (Momo Trust Display headline) ----------
    Positions come from canvas metrics, which are the font's own metrics in CSS too (a line box with line-height =

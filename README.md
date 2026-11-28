@@ -11,7 +11,7 @@ yarn build         # typecheck + build ra dist/
 Thử với `legacy/samples/input/ScreenRecording_11-13-2026 16-32-51.mp4` → phải ra **Gọn 4 bước / Chi tiết 6 bước** (như spec).
 
 ## Giao diện
-`#/` là **một màn hình dựng clip** ([ClipBuilder.tsx](src/components/ClipBuilder.tsx)): thanh trên (khung Ngang / Dọc, ✨ Ask AI — **demo UI**, chưa gọi model: ô nhập mô tả + đính kèm video quay màn hình / hình / audio (📎, kéo thả, dán, 🖼 Từ Library; file ghi là `asset:<tên>`), kết quả dạng chữ hoặc input tool MCP (`analyze_recording` cho video, rồi `build_clip` với bước gắn đoạn clip / hình, track audio) do một hàm giả lập trong [AskAI.tsx](src/components/AskAI.tsx) dựng, 🎬 Xuất video) · **Resources** bên trái — tab **Template** (tên template của khung; bấm → xem trước ở đáy tab, kéo / bấm đúp → thêm) và tab **Asset** (kéo thả file, tách video, danh sách asset — [App.tsx](src/App.tsx)), tab **Library** (hình có sẵn trong `public/library`, mỗi thư mục một nhóm — thêm / bỏ file là tab tự cập nhật; lọc theo chủ đề — dịch vụ MoMo, gắn trong `public/library/tags.json` (`topics` = thứ tự bộ lọc, `tags` = `"<thư mục>/<file>": [chủ đề…]`; file mới chưa có trong đó chỉ hiện ở "Tất cả"); kéo vào ô hình ở Inspector hoặc track Video, bấm đúp để thêm block bước; MCP dùng được qua đường dẫn app `/library/<thư mục>/<file>` — [LibraryPanel.tsx](src/components/LibraryPanel.tsx), danh sách do plugin `virtual:library` trong [vite.config.ts](vite.config.ts) tạo) · **Preview** ở giữa · **Inspector** bên phải (template, asset, input của block đang chọn) · **Timeline** ở dưới. Duyệt cách tách video quay màn hình mở thành hộp thoại. `#/scenes` là trang debug riêng (so bản React / canvas từng scene).
+`#/` là **một màn hình dựng clip** ([ClipBuilder.tsx](src/components/ClipBuilder.tsx)): thanh trên (khung Ngang / Dọc, ✨ Ask AI — ô nhập mô tả + đính kèm video quay màn hình / hình / audio (📎, kéo thả, dán, 🖼 Từ Library), kết quả dạng chữ + từng lệnh tool ([AskAI.tsx](src/components/AskAI.tsx)); gọi AI qua `/api/agent` (xem *Ask AI qua API*: Claude, nhà cung cấp chuẩn OpenAI, hoặc giả lập khi chưa có key) hoặc, khi chạy `yarn dev` trên máy có Claude CLI, qua CLI, 🎬 Xuất video) · **Resources** bên trái — tab **Template** (tên template của khung; bấm → xem trước ở đáy tab, kéo / bấm đúp → thêm) và tab **Asset** (kéo thả file, tách video, danh sách asset — [App.tsx](src/App.tsx)), tab **Library** (hình có sẵn trong `public/library`, mỗi thư mục một nhóm — thêm / bỏ file là tab tự cập nhật; lọc theo chủ đề — dịch vụ MoMo, gắn trong `public/library/tags.json` (`topics` = thứ tự bộ lọc, `tags` = `"<thư mục>/<file>": [chủ đề…]`; file mới chưa có trong đó chỉ hiện ở "Tất cả"); kéo vào ô hình ở Inspector hoặc track Video, bấm đúp để thêm block bước; MCP dùng được qua đường dẫn app `/library/<thư mục>/<file>` — [LibraryPanel.tsx](src/components/LibraryPanel.tsx), danh sách do plugin `virtual:library` trong [vite.config.ts](vite.config.ts) tạo) · **Preview** ở giữa · **Inspector** bên phải (template, asset, input của block đang chọn) · **Timeline** ở dưới. Duyệt cách tách video quay màn hình mở thành hộp thoại. `#/scenes` là trang debug riêng (so bản React / canvas từng scene).
 
 ## Luồng
 1. Thả video → `probeVideo` (đọc kích thước, thời lượng; video không đọc được → hướng dẫn HEVC).
@@ -45,11 +45,39 @@ Biến môi trường: `CHROME_PATH` (mặc định Chrome đã cài), `MOMO_OUT
 | `analyze_recording` | video quay màn hình → các **đoạn** (mốc thời gian, vùng bấm, popup) — chỉ JSON; gọi lại với `analysis_id` + `level` để đổi Gọn / Chi tiết |
 | `get_segment_images` | ảnh màn hình từng đoạn (mặc định cao 600px) hoặc lưu ra thư mục (`save_dir`, không tốn token) |
 | `build_clip` | như mục Dựng clip: `frame` ngang / doc, `blocks` (mỗi block: `template` hoặc `kind`, + `clip: { analysis_id, segment }` / `image`, `title`, `inputs`; đoạn clip không ghi kind → template Clip toàn khung, `kind: "step"` → điện thoại + highlight), `audio: [{ file, start, volume, speed }]` (`volume` 0–2, `speed` 0.5–2 giữ cao độ, mặc định 1) |
+| `list_assets` · `get_asset_images` · `get_timeline` | chỉ từ Ask AI trong trang: tab Asset (hình, audio, video đã tách — mỗi mục `asset:<id>`), ảnh màn hình của đoạn clip / hình, timeline hiện tại |
+| `open_in_studio` | chỉ từ Ask AI trong trang: cùng `blocks` / `audio` như `build_clip` (+ block `asset: "asset:<id>"`) nhưng không render — đặt clip lên timeline của tab đang mở; `mode: replace` (mặc định) thay timeline, `append` nối thêm trước block end |
 | `make_tutorial` | lối tắt: [cover] → mọi đoạn (`as`: `step` có tiêu đề, hoặc `clip` toàn khung) → [end], + audio |
 
 Input đều là chuỗi; ảnh / video là **đường dẫn tuyệt đối trên máy** (server chỉ cho trang đọc đúng các file được truyền vào)
 hoặc đường dẫn của app (`/momo/...`). Tool dài (xuất video, tách bước) gửi tiến độ nếu client hỗ trợ.
 Thử trên `public/momo/sample_recording.mp4` (15s): tách 4 đoạn; `make_tutorial` cover + 4 bước + end + audio → 1920×1080 36,7s; `build_clip` khung dọc banner + 2 đoạn clip + audio → 1080×1920 15,5s.
+
+## Ask AI qua API
+
+Popup Ask AI mặc định gọi **`/api/agent`** ([api/agent.ts](api/agent.ts)) — Vercel function, `yarn dev` cũng phục vụ qua [scripts/agent-dev.ts](scripts/agent-dev.ts). Trang và server nói chung một định dạng: tin nhắn / câu trả lời kiểu Messages API (khối `text`, `tool_use`, `tool_result`, `stop_reason`). **Vòng lặp chạy trong trang** ([src/ai/agent.ts](src/ai/agent.ts)): gửi hội thoại → nhận câu trả lời → chạy các `tool_use` trên `window.studio` của tab (tuần tự) → gửi kết quả lại, đến khi model kết thúc (tối đa 20 vòng). Server chỉ giữ key và thêm system prompt + danh sách tool ([src/ai/tools.ts](src/ai/tools.ts): `list_templates`, `describe_template`, `list_library`, `list_assets`, `get_asset_images`, `get_timeline`, `open_in_studio` — `mode: replace | append`). Hỏi tiếp gửi lại cả hội thoại, *Cuộc mới* xoá.
+
+**Asset của popup = asset của tab Asset** ([src/studioLink.ts](src/studioLink.ts)): tệp đính kèm trong popup được thêm vào tab Asset (hình / audio ngay, video tự tách theo cách mặc định, không hỏi duyệt — chip hiện "đang tách…", chờ xong mới gửi được), hình Library cũng thành asset; chọn asset có sẵn bằng *📂 Từ Asset* hoặc kéo từ tab Asset thả vào popup. Bỏ chip chỉ bỏ khỏi tin nhắn (asset vẫn ở tab); xoá asset ở tab thì chip mất theo. AI gọi asset bằng `asset:<id>` (block: `asset`, audio: `file`, ô hình của template cũng nhận được); `list_assets` thấy cả asset người dùng tự thêm, `get_timeline` đọc clip đang có để sửa / nối thêm.
+
+Nhà cung cấp (biến môi trường — trên Vercel đặt ở dashboard, local đặt trong `.env.local`, không commit):
+
+| `AI_PROVIDER` | Cần | Ghi chú |
+|---|---|---|
+| `mock` (mặc định khi không có key) | — | [api/_mock.ts](api/_mock.ts): trả lời đúng định dạng, lập kế hoạch theo quy tắc cố định (list_templates + list_library + analyze_recording → describe_template → open_in_studio → tóm tắt) |
+| `anthropic` | `ANTHROPIC_API_KEY`, `AI_MODEL` (mặc định `claude-opus-5-5`) | [api/_anthropic.ts](api/_anthropic.ts): Messages API qua SDK chính thức, cache system + tool, fallback khi bị từ chối |
+| `openai` | `OPENAI_BASE_URL` (mặc định OpenAI), `OPENAI_API_KEY`, `AI_MODEL` | [api/_openai.ts](api/_openai.ts): mọi endpoint chuẩn OpenAI chat completions — OpenAI, Gemini (`https://generativelanguage.googleapis.com/v1beta/openai`), OpenRouter, Groq, Ollama (`http://localhost:11434/v1`)…; chuyển định dạng hai chiều |
+
+Không đặt `AI_PROVIDER` thì chọn theo key có sẵn (`ANTHROPIC_API_KEY` → anthropic, `OPENAI_API_KEY` / `OPENAI_BASE_URL` → openai), không có key → mock. Lưu ý Vercel: body request tối đa ~4,5 MB (hội thoại gửi lại mỗi vòng, ảnh màn hình của `get_segment_images` làm nó lớn dần).
+
+## Ask AI qua Claude CLI
+
+Chỉ khi chạy `yarn dev` trên máy có Claude CLI (popup hiện nút chọn *API* / *Claude CLI*): plugin [scripts/ask-claude.ts](scripts/ask-claude.ts) mở `/api/ask` trên dev server. Mỗi prompt của popup chạy `claude -p` (headless, dùng đăng nhập sẵn của Claude CLI — không cần API key) trong thư mục repo, chỉ với các tool MCP momo-studio (không shell, không sửa file). Trang thêm dưới prompt khung đang chọn và đường dẫn tệp đính kèm (file được tải lên thư mục tạm của máy trước; hình Library giữ đường dẫn `/library/…`). Câu trả lời hiện dần: chữ, từng lệnh tool + kết quả (tab *Input MCP* = input các lệnh), video MP4 nếu có (`./out`) phát ngay trong popup. Hỏi tiếp dùng lại phiên (`--resume`); *Cuộc mới* bỏ phiên; *Dừng* tắt tiến trình CLI.
+
+**Tool chạy trong chính tab đang mở** — không build app, không mở Chrome headless: CLI chạy `mcp/server.mjs` với `MOMO_PAGE=/api/ask/bridge?tab=<tab đã hỏi>`; mỗi lệnh tool được dev server chuyển tới tab qua socket HMR của Vite (`momo:call` → `momo:ack`, `momo:result`, xem cuối [src/automation.ts](src/automation.ts)), tab chạy `window.studio.*` rồi trả kết quả. File trên máy mà tool đưa cho trang được phục vụ ở `/__file/<đường dẫn>`. Tool **`open_in_studio`** (cùng block / audio như `build_clip`, không render) đặt clip lên timeline của trang — thay timeline hiện có, video / hình / audio thành asset — để xem, sửa tay, tự xuất; Claude mặc định dùng nó, chỉ render MP4 khi được yêu cầu. Gọi MCP bình thường (Claude Code, `.mcp.json`) thì vẫn là Chrome headless như trước, `open_in_studio` báo lỗi.
+
+- CLI: `$CLAUDE_BIN`, nếu không có thì `claude` trong PATH, rồi binary của extension Claude Code mới nhất trong VS Code.
+- `ASK_MODEL=sonnet yarn dev` để chọn model; mặc định theo cấu hình CLI.
+- Giữ tab mở trong lúc Claude làm việc (đóng / tải lại tab → lệnh đang chờ báo lỗi sau 8s). Tách video và render chạy trên tab đó.
 
 ## Giấy phép thư viện
 
@@ -121,4 +149,4 @@ Vẫn ở `legacy/app/index.html` (spec: `legacy/docs/01` → `02` → `03`, fil
 Nghiệm thu: cùng input trong `legacy/samples/input/`, clip xuất phải giống clip chuẩn trong Drive (`legacy/LINKS.md`) — ~39s cho bản Gọn 4 bước.
 
 ## Scenes (React → canvas)
-`#/scenes` trong app: mỗi scene là 1 thư mục `src/scenes/<id>/` gồm bản React (mẫu chuẩn) và bản canvas (port), trang xem có 3 chế độ Design / Render / Both theo cùng thanh thời gian. Tạo mới: `yarn scene:new <id> "Tên"`. Quy tắc viết scene: [src/scenes/README.md](src/scenes/README.md).
+`#/scenes` trong app: mỗi scene là 1 thư mục `src/scenes/<id>/` (template gốc) hoặc `src/scenes_extra/<id>/` (template từ gói extra đã duyệt; gói gốc chưa duyệt: `src/scenes_extra_review/`) gồm bản React (mẫu chuẩn) và bản canvas (port), trang xem có 3 chế độ Design / Render / Both theo cùng thanh thời gian. Tạo mới: `yarn scene:new <id> "Tên"`. Quy tắc viết scene: [src/scenes/README.md](src/scenes/README.md).

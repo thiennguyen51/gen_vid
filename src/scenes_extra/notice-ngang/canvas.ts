@@ -1,7 +1,7 @@
 /* Render (canvas) version of Scene.tsx — the same pieces in the same order; numbers from shared.ts, which
    mirror the rules of scene.module.css (named next to each piece). */
-import type { DrawFn, SceneImages, SceneVideos } from '../_kit/types';
-import { drawFit, scaleAbout } from '../_kit/canvas';
+import type { DrawFn, SceneImages, SceneVideos } from '../../scenes/_kit/types';
+import { drawFit, scaleAbout } from '../../scenes/_kit/canvas';
 import {
   ART, BANDS, CHEVRON, DOT, H, HEAD, LOGO, PANEL_FILL, STRIPES, W, bandFlip, bulletReveal, bulletT0, fontBul, fontHead, headColor,
   headReveal, noticeLayout, panelIn, panelPts, stripeColor, stripesD, type Bullet, type HeadRow,

@@ -4,7 +4,7 @@
 import { useMemo } from 'react';
 import type { Unit } from '../types';
 import { CanvasStage, Fit, useClock, useSceneResources } from '../scenes/_kit/stage';
-import { scenesOfKind, sceneById } from '../scenes/_kit/registry';
+import { scenesOfKind, sceneById, tagOf } from '../scenes/_kit/registry';
 import { accepts, defaultValues, durationOf, formatBox, posterOf, type SceneKind, type Values } from '../scenes/_kit/types';
 import { subsToJSON } from '../scenes/_momo/video.layout';
 import '../scenes/_kit/scenes.css';
@@ -26,7 +26,7 @@ export function TemplateSelect({ kind, value, onChange, size }: { kind: SceneKin
   const list = scenesOfKind(kind).filter(s => !size || s.id === value || (s.width === size.w && s.height === size.h) || s.width === s.height);   // square: letterboxed in any frame
   return (
     <select className="sel tpl" value={value} onChange={e => onChange(e.target.value)} title="Đổi template">
-      {list.map(s => <option key={s.id} value={s.id}>{s.title}{s.isNew ? ' · New' : ''}</option>)}
+      {list.map(s => <option key={s.id} value={s.id}>{s.title}{tagOf(s) ? ` · ${tagOf(s)}` : ''}</option>)}
     </select>
   );
 }

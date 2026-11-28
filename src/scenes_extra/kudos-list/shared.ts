@@ -3,17 +3,17 @@
    Pieces: flat pink background + soft white wave stripes on the right (plate cropped from the clip), "3 Bands" strip on the
    right edge, footer (momo logo + Kudos badge), text column on the left (Display headline, Sans subline, pink lines,
    striped chips), notched card on the right (list of names). */
-import { FD, FS } from '../_kit/canvas';
-import { cubicBezier, ph } from '../_kit/anim';
+import { FD, FS } from '../../scenes/_kit/canvas';
+import { cubicBezier, ph } from '../../scenes/_kit/anim';
 import type { Values } from './config';
 
 export const W = 1920, H = 1080;
 export const BG = '#FDEBF4', INK = '#000000', PINK = '#EA3C95';
 export const CHIP_A = '#EA3C95', CHIP_B = '#95005F';     // chip face + its "/" stripes
 export const ASSET = {
-  plate: 'momo/kudos/bg.webp',          // 720×1080 at (1200, 0): the wave stripes (left of it the bg is flat)
-  footer: 'momo/kudos/footer.png',      // 430×114 at (95, 908): momo logo + "Kudos" badge
-  bandTex: 'momo/kudos/band-tex.png',   // 27×26 "mo mo" texture cell of the bands (alpha solved from 2 backgrounds)
+  plate: '/momo/kudos/bg.webp',          // 720×1080 at (1200, 0): the wave stripes (left of it the bg is flat)
+  footer: '/momo/kudos/footer.png',      // 430×114 at (95, 908): momo logo + "Kudos" badge (the source's; the footer input defaults to a placeholder)
+  bandTex: '/momo/kudos/band-tex.png',   // 27×26 "mo mo" texture cell of the bands (alpha solved from 2 backgrounds)
 };
 /* BG, PLATE, FOOTER, BANDS are mirrored in scene.module.css (.bg, .plate, .footer, .bands / .cell / .solid / .tex) */
 export const PLATE = { x: 1200, y: 0, w: 720, h: 1080 };
@@ -252,7 +252,7 @@ export const pageOut = (start: number, pageDur: number) => start + pageDur - .36
 const backS = cubicBezier(.8, .05, .2, 1);
 export const pageStretch = (t: number, out: number) => t < out ? 0 : -144 * (1 - (1 - ph(t, out, .2)) ** 2.6) * (1 - backS(ph(t, out + .22, .4)));
 
-/* ---------- confetti: one seeded burst per page, from the bottom between the footer and the card, behind the card ---------- */
+/* ---------- confetti: one seeded burst per page, from the bottom between the footer and the card, drawn over the card ---------- */
 function rng(seed: number) {
   let a = seed >>> 0;
   return () => { a = (a + 0x6D2B79F5) >>> 0; let x = a; x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };

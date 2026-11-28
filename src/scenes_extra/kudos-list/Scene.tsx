@@ -2,9 +2,9 @@
    scene.module.css; inline only what is computed (values of t, text placement from font metrics, cell positions, config
    colours as custom properties). Geometry + motion: shared.ts; canvas.ts draws the same. */
 import type { CSSProperties, ReactNode } from 'react';
-import type { SceneProps } from '../_kit/types';
-import { bandPattern } from '../_momo/motion';
-import { stripesCss, useFontsVersion } from '../_momo/Cover';
+import type { SceneProps } from '../../scenes/_kit/types';
+import { bandPattern } from '../../scenes/_momo/motion';
+import { stripesCss, useFontsVersion } from '../../scenes/_momo/Cover';
 import { ASSET, BANDS, CHIP_A, CHIP_B, CHIP_STRIPES, NAMES, bandTick, cardPts, chipOpen, confetti, lineBox, listFrame, nameDx, roundPath,
   rowRise, userText, type Chip, type Fam, type Item, type Piece, type Pt, type TLine } from './shared';
 import type { Values } from './config';
@@ -28,7 +28,7 @@ const Backdrop = () => (
     <img className={s.plate} src={ASSET.plate} alt="" />
   </>
 );
-const Footer = () => <img className={s.footer} src={ASSET.footer} alt="" />;
+const Footer = ({ src }: { src: string }) => src ? <img className={s.footer} src={src} alt="" /> : null;
 
 /** "3 Bands" strip: 3 groups × 2 columns × 8 cells, solid or "mo mo" texture, sharing one pattern */
 function Bands({ t }: { t: number }) {
@@ -96,7 +96,7 @@ function Names({ t, x, items, s0, out, color, dx0 = 0 }: { t: number; x: number;
 const PieceView = ({ p }: { p: Piece }) => (
   <div className={s.piece} style={{ left: p.x - p.w / 2, top: p.y - p.h / 2, width: p.w, height: p.h, opacity: p.a, transform: `rotate(${p.rot}rad) scaleY(${p.sy})` }} />
 );
-/** confetti bursts (behind the card) */
+/** confetti bursts (over the card and its names) */
 const Confetti = ({ t, starts }: { t: number; starts: number[] }) => (
   <>{starts.filter(s0 => t > s0).map((s0, k) => confetti(t, s0).map((p, i) => <PieceView key={`${k}-${i}`} p={p} />))}</>
 );
@@ -107,13 +107,13 @@ export function Scene({ t, values: v }: SceneProps<Values>) {
   return (
     <div className={s.root}>
       <Backdrop />
-      <Confetti t={t} starts={f.P.bursts} />
       <CardShape pts={cardPts(f.card.D, f.card.dy, f.card.k)} color={v.cardColor}>
         {f.pages.map((pg, p) => pg.on && <Names key={p} t={t} x={pg.x} items={pg.items} s0={pg.s0} out={pg.out} color={v.nameColor} dx0={f.card.dx0} />)}
       </CardShape>
+      <Confetti t={t} starts={f.P.bursts} />
       <TextColumn lines={f.lines} t={t} />
       <Bands t={t} />
-      <Footer />
+      <Footer src={v.footer} />
     </div>
   );
 }

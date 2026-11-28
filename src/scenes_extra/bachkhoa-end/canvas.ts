@@ -1,7 +1,7 @@
 /* Render version of Scene.tsx — same pieces in the same order, numbers from shared.ts (CSS rules of scene.module.css named below). */
-import type { DrawFn, SceneImages } from '../_kit/types';
+import type { DrawFn, SceneImages } from '../../scenes/_kit/types';
 import type { Values } from './config';
-import { BODY, BUTTONS, CARET, FONT, FOOTER, RIM, RIM_W, GLOW_D, GLOW_FILL, HL, PHONE, SCREEN, TEXT, TOP_LIGHT, endText, glowStops, phoneDy, screenLayout, type Rect, type TRow } from './shared';
+import { BODY, BUTTONS, CARET, FONT, FOOTER, RIM, RIM_W, GLOW_D, GLOW_FILL, HL, PHONE, SCREEN, TEXT, TOP_LIGHT, endText, glowStops, phoneDy, screenLayout, type TRow } from './shared';
 
 type Ctx = CanvasRenderingContext2D;
 let glowPath: Path2D | null = null;
@@ -76,9 +76,11 @@ function drawRows(ctx: Ctx, rows: TRow[], img: SceneImages, accent: string) {
 }
 
 /** Footer (Scene.tsx Footer): .logoEnd / .badgeEnd */
-function drawFooter(ctx: Ctx, img: SceneImages, at: keyof typeof FOOTER = 'end') {
-  const f = FOOTER[at], d = (im: HTMLImageElement, r: Rect) => ctx.drawImage(im, r.x, r.y, r.w, r.h);
-  d(img.logo, f.logo); d(img.badge, f.badge);
+/** badge: the service badge picture (its input), drawn at the logo's height with its own width */
+function drawFooter(ctx: Ctx, img: SceneImages, b: HTMLImageElement | null, at: keyof typeof FOOTER = 'end') {
+  const f = FOOTER[at];
+  ctx.drawImage(img.logo, f.logo.x, f.logo.y, f.logo.w, f.logo.h);
+  if (b) ctx.drawImage(b, f.badge.x, f.badge.y, b.naturalWidth * f.badge.h / b.naturalHeight, f.badge.h);
 }
 
 export const draw: DrawFn<Values> = (ctx, t, img, v) => {
@@ -100,5 +102,5 @@ export const draw: DrawFn<Values> = (ctx, t, img, v) => {
   ctx.save(); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.stroke(glowPath); ctx.restore();   // .outlinePath
 
   drawRows(ctx, rows, img, v.accent);
-  drawFooter(ctx, img, 'end');
+  drawFooter(ctx, img, v.badge ? img.badge : null, 'end');
 };

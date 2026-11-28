@@ -1,8 +1,8 @@
 /* Design (React) version of the notice. Fixed styling: scene.module.css; positions shared with the canvas and the
    motion (everything computed from t, applied inline): shared.ts. */
 import { useId, useLayoutEffect, useRef, type CSSProperties } from 'react';
-import type { SceneProps } from '../_kit/types';
-import { useFontsVersion } from '../_momo/Cover';
+import type { SceneProps } from '../../scenes/_kit/types';
+import { useFontsVersion } from '../../scenes/_momo/Cover';
 import {
   CHEVRON, DOT, H, STRIPES, W, bandFlip, bulletReveal, bulletT0, fontBul, fontHead, headColor, headReveal, lineBox, noticeLayout,
   panelIn, panelPts, stripeColor, stripesD,

@@ -1,8 +1,8 @@
 /* Design (React) version of the QR end card. Geometry / motion: shared.ts; fixed styling: scene.module.css. */
 import type { CSSProperties } from 'react';
-import type { SceneProps } from '../_kit/types';
-import { stripesCss, useFontsVersion } from '../_momo/Cover';
-import { BANDS_URL } from '../_banner/Banner';
+import type { SceneProps } from '../../scenes/_kit/types';
+import { stripesCss, useFontsVersion } from '../../scenes/_momo/Cover';
+import { BANDS_URL } from '../../scenes/_banner/Banner';
 import { measureW, runAt, QR_TEXT, type CardText, type CardValues, CARD, CHIP, CTA, CW, CH, TEXT, bandCells, cardPath, cardRows, cardTop, chipReveal, ctaDepth, ctaGeom, qrScale, rowColor, stripesD } from './shared';
 import type { Values } from './config';
 import css from './scene.module.css';

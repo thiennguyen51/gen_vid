@@ -1,8 +1,8 @@
 /* Design version: footage + the notification stack (layout / motion: shared.ts; fixed styling: scene.module.css).
    Inline: what changes per frame (card top, layer opacity, zoom) and which fill / accent a card uses. */
 import { useLayoutEffect, useRef, type CSSProperties } from 'react';
-import type { SceneProps } from '../_kit/types';
-import { useFontsVersion } from '../_momo/Cover';
+import type { SceneProps } from '../../scenes/_kit/types';
+import { useFontsVersion } from '../../scenes/_momo/Cover';
 import { ST, bgZoom, clipTime, groupZoom, lineBox, stackFrame, type Fam, type Placed, type StackCard, type Zoom } from './shared';
 import type { Values } from './config';
 import s from './scene.module.css';

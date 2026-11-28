@@ -1,8 +1,8 @@
 /* Render version of Scene.tsx + scene.module.css — the same pieces, same numbers (comments name the CSS rule). */
-import type { DrawFn, SceneImages } from '../_kit/types';
-import { drawFit } from '../_kit/canvas';
-import { bandPattern } from '../_momo/motion';
-import { stripes } from '../_momo/cover.canvas';
+import type { DrawFn, SceneImages } from '../../scenes/_kit/types';
+import { drawFit } from '../../scenes/_kit/canvas';
+import { bandPattern } from '../../scenes/_momo/motion';
+import { stripes } from '../../scenes/_momo/cover.canvas';
 import { BANDS, BG, CHIP_A, CHIP_B, CHIP_STRIPES, CONTENT_K, FOOTER, H, PHOTO, PHOTO_HEAD, PHOTO_SUB, PLATE, W, bandTick, cardPts, chipOpen,
   fontOf, photoIn, roundPath, rowRise, textLines, type Chip, type Pt, type TLine } from './shared';
 import type { Values } from './config';

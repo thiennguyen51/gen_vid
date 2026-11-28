@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Asset, AudioAsset, Box, ClipAsset, ImageAsset, Unit, VideoInfo, VideoSource } from './types';
 import { clamp, isVideoFile, probeVideo } from './lib/video';
 import { detectScenes, wholeVideoUnit } from './lib/detectScenes';
@@ -15,6 +15,7 @@ import { COVER_INPUTS, NO_INPUTS, TEMP_TITLE, stepInputs } from './components/Te
 import { sceneById, scenesOfKind } from './scenes/_kit/registry';
 import { IMAGE_MIME } from './scenes/_kit/ConfigPanel';
 import { LIB_ID, libraryName } from './components/LibraryPanel';
+import { onStudioApp, publishAssets, type AssetLite, type StudioApp, type TimelineLoad } from './studioLink';
 
 const fmtT = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 const slug = (s: string) => s.replace(/\.[^.]+$/, '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')
@@ -23,6 +24,8 @@ const shotName = (base: string, i: number, j: number) => `${base}_doan-${String(
 const isImage = (f: File) => /^image\//.test(f.type) || /\.(png|jpe?g|webp|gif|avif)$/i.test(f.name);
 const isAudio = (f: File) => /^audio\//.test(f.type) || /\.(mp3|m4a|aac|wav|ogg|flac)$/i.test(f.name);
 const clipSpan = (u: Unit[]) => ({ a: u[0].a, b: u[u.length - 1].end });
+/** the clips of a recording cut at a level (as "Tách" confirms them) */
+const cutOf = (units: Unit[], level: SplitLevel) => groupUnits(units, level).map(dropLeadingAuto).map(g => clipStep(g).map(u => ({ ...u, hlAuto: !!u.hl && !u.hlUser })));
 /** asset list → timeline (ClipBuilder reads it on drop) */
 const dragAsset = (kind: Asset['kind'], id: string, url?: string) => ({
   draggable: true,
@@ -72,7 +75,8 @@ export default function App() {
   const [sources, setSources] = useState<VideoSource[]>([]);
   const [assets, setAssets] = useState<Asset[]>([]);
   const [split, setSplit] = useState<Split | null>(null);
-  const queue = useRef<File[]>([]), busy = useRef(false);
+  // recordings waiting to be split; `auto` (added by Ask AI): split with the default cut, no review, then told the source id
+  const queue = useRef<{ f: File; auto?: (source: string | null) => void }[]>([]), busy = useRef(false);
   const [queued, setQueued] = useState(0);
   const [editing, setEditing] = useState<number | null>(null);
   const [notice, setNotice] = useState('');
@@ -104,7 +108,7 @@ export default function App() {
     if (!list) return;
     const skipped: string[] = [];
     for (const f of [...list]) {
-      if (isVideoFile(f)) queue.current.push(f);
+      if (isVideoFile(f)) queue.current.push({ f });
       else if (isImage(f)) await loadImage(f).then(a => setAssets(x => [...x, a])).catch(() => skipped.push(f.name));
       else if (isAudio(f)) await loadAudio(f).then(a => setAssets(x => [...x, a])).catch(() => skipped.push(f.name));
       else skipped.push(f.name);
@@ -116,14 +120,15 @@ export default function App() {
 
   /** split the next recording of the queue */
   async function nextVideo() {
-    const f = queue.current.shift(); setQueued(queue.current.length);
-    if (!f) { busy.current = false; return; }
+    const q = queue.current.shift(); setQueued(queue.current.length);
+    if (!q) { busy.current = false; return; }
+    const f = q.f;
     busy.current = true;
     const url = URL.createObjectURL(f);
     let info: VideoInfo;
     try { info = await probeVideo(url, f.name); }
     catch {
-      URL.revokeObjectURL(url);
+      URL.revokeObjectURL(url); q.auto?.(null);
       setNotice(`Chưa đọc được video "${f.name}". Video quay màn hình iPhone thường ở định dạng HEVC: mở tool bằng Safari hoặc Chrome trên máy Mac, hoặc trên iPhone chọn Cài đặt → Camera → Định dạng → Tương thích nhất rồi quay lại.`);
       return nextVideo();
     }
@@ -131,13 +136,15 @@ export default function App() {
     setSplit({ source, video: info, units: [], level: 'mid', phase: 'reading', progress: 0, again: false });
     try {
       const us = await detectScenes(info.url, info.dur, p => setSplit(s => s && { ...s, progress: clamp(p / 2) }));
-      if (us.length < 2) { setNotice(`"${f.name}": không thấy chỗ chuyển màn hình nào — giữ cả video thành 1 đoạn.`); return keepWhole(source, info, us); }
+      if (us.length < 2) { setNotice(`"${f.name}": không thấy chỗ chuyển màn hình nào — giữ cả video thành 1 đoạn.`); await keepWhole(source, info, us); return q.auto?.(source); }
       try { await refineTaps(info, us); } catch { /* keep the coarse boxes */ }
       await snapThumbs(info, us);
+      if (q.auto) { commit(source, info, us, cutOf(us, 'mid')); return q.auto(source); }   // Ask AI: the default cut, no review
       setSplit(s => s && { ...s, units: us, phase: 'review' });
     } catch {
       setNotice(`"${f.name}": không đọc được video — giữ cả video thành 1 đoạn.`);
-      return keepWhole(source, info, []);
+      await keepWhole(source, info, []);
+      q.auto?.(source);
     }
   }
 
@@ -162,7 +169,7 @@ export default function App() {
   }
   function confirmSplit() {
     if (!split) return;
-    commit(split.source, split.video, split.units, groups.map(g => clipStep(g).map(u => ({ ...u, hlAuto: !!u.hl && !u.hlUser }))));
+    commit(split.source, split.video, split.units, cutOf(split.units, split.level));
   }
   function cancelSplit() {
     if (!split) return;
@@ -277,6 +284,84 @@ export default function App() {
     const s = start ?? tr.reduce((m, x) => Math.max(m, x.start + (audios.find(a => a.id === x.asset)?.dur ?? 0) / (x.speed ?? 1)), 0);
     return [...tr, { key: `a${++seq}`, asset, start: s }];
   });
+
+  /* ---------- driven from outside: Ask AI's tools (window.studio.*) and popup — studioLink.ts ---------- */
+  const analysisSrc = useRef(new Map<string, string>());   // a recording cut by analyze_recording → its source, once
+  /** a clip from Ask AI (window.studio.loadTimeline): replaces the timeline, or is appended to it (before its end block);
+      assets are taken as they are, recordings cut by analyze_recording / pictures / audio files by URL become assets;
+      the inputs it gives become the blocks' edits (clip-wide ones: the clip's) */
+  function loadTimeline(t: TimelineLoad) {
+    const add: Asset[] = [], srcs: VideoSource[] = [], pics = new Map<string, string>();
+    for (const [id, a] of Object.entries(t.analyses)) {
+      const had = analysisSrc.current.get(id);
+      if (had && sources.some(x => x.id === had)) continue;
+      const s = `v${++seq}`; analysisSrc.current.set(id, s); srcs.push({ id: s, video: a.info, units: a.units });
+      a.steps.forEach((g, i) => add.push({ kind: 'clip', id: `${s}:${i + 1}`, source: s, n: i + 1, units: g.map(u => ({ ...u, hlAuto: !!u.hl && !u.hlUser })) }));
+    }
+    const picture = (im: { url: string; name: string }) => {
+      if (im.url.startsWith('/library/')) return libraryAsset(im.url);
+      let id = pics.get(im.url);
+      if (!id) { id = `i${++seq}`; pics.set(im.url, id); add.push({ kind: 'image', id, url: im.url, name: im.name, w: 0, h: 0 }); }
+      return id;
+    };
+    const next: BlockSpec[] = [], given: Record<string, Values> = {}, wide: Values = {};
+    for (const b of t.blocks) {
+      const key = `b${++seq}`;
+      next.push({ key, kind: b.kind, sceneId: b.template, speed: b.speed, transition: b.transition,
+        asset: b.asset ?? (b.clip ? `${analysisSrc.current.get(b.clip.analysis)}:${b.clip.segment}` : b.image ? picture(b.image) : null) });
+      const cfg = sceneById(b.template)?.config ?? {}, own: Values = {};
+      for (const [k, v] of Object.entries(b.inputs)) if (cfg[k]?.shared) wide[k] ??= v; else own[k] = v;
+      given[key] = own;
+    }
+    const tracks: AudioSpec[] = t.audio.map(x => {
+      let id = x.asset;
+      if (!id) { id = `m${++seq}`; add.push({ kind: 'audio', id, url: x.url, name: x.name, dur: x.dur }); }
+      return { key: `a${++seq}`, asset: id, start: x.start, volume: x.volume, speed: x.speed };
+    });
+    setSources(s => [...s, ...srcs]);
+    setAssets(a => [...a, ...add]);
+    if (t.mode === 'append') {
+      setSpecs(list => {
+        const e = list.length && list[list.length - 1].kind === 'end' && !next.some(b => b.kind === 'end') ? list.length - 1 : list.length;
+        return [...list.slice(0, e), ...next, ...list.slice(e)];
+      });
+      setTrack(tr => [...tr, ...tracks]); setEdits(e => ({ ...e, ...given })); setShared(sh => ({ ...wide, ...sh }));
+    } else {
+      setFrame(t.frame); setSpecs(next); setTrack(tracks); setEdits(given); setShared(wide);
+    }
+  }
+  /** files added from Ask AI: pictures / audio at once, recordings split with the default cut (no review) */
+  async function addFilesFromAI(files: File[]) {
+    const out = await Promise.all(files.map(f => {
+      if (isImage(f)) return loadImage(f).then(a => { setAssets(x => [...x, a]); return a.id; }).catch(() => null);
+      if (isAudio(f)) return loadAudio(f).then(a => { setAssets(x => [...x, a]); return a.id; }).catch(() => null);
+      if (!isVideoFile(f)) return Promise.resolve(null);
+      return new Promise<string | null>(res => queue.current.push({ f, auto: res }));
+    }));
+    setQueued(queue.current.length);
+    if (!busy.current) nextVideo();
+    return out;
+  }
+  /** the Asset tab as the AI and the popup see it */
+  const lite: AssetLite[] = useMemo(() => assets.flatMap((a): AssetLite[] => {
+    if (a.kind === 'image') return [{ kind: 'image', id: a.id, name: a.name, url: a.url, w: a.w, h: a.h, library: a.id.startsWith(LIB_ID) }];
+    if (a.kind === 'audio') return [{ kind: 'audio', id: a.id, name: a.name, url: a.url, dur: a.dur }];
+    const src = sources.find(x => x.id === a.source);
+    return src ? [{ kind: 'clip', id: a.id, name: `${src.video.name} · Đoạn ${a.n}`, source: src.id, n: a.n, start: clipSpan(a.units).a, end: clipSpan(a.units).b, url: src.video.url, units: a.units }] : [];
+  }).concat(sources.map(x => ({ kind: 'recording', id: x.id, name: x.video.name, url: x.video.url, dur: x.video.dur,
+    clips: assets.filter(a => a.kind === 'clip' && a.source === x.id).map(a => a.id) }))), [assets, sources]);
+  useEffect(() => publishAssets({ assets: lite }), [lite]);
+  const link = useRef<StudioApp>(null!);
+  link.current = {
+    assets: () => lite,
+    timeline: () => ({ frame, shared, blocks: specs.map(b => ({ kind: b.kind, template: b.sceneId, asset: b.asset, inputs: edits[b.key] ?? {}, speed: b.speed ?? 1, transition: !!b.transition })),
+      audio: track.map(x => ({ asset: x.asset, start: x.start, volume: x.volume ?? 1, speed: x.speed ?? 1 })) }),
+    load: loadTimeline, addFiles: addFilesFromAI, addLibrary: url => libraryAsset(url),
+  };
+  useEffect(() => onStudioApp({
+    assets: () => link.current.assets(), timeline: () => link.current.timeline(), load: t => link.current.load(t),
+    addFiles: f => link.current.addFiles(f), addLibrary: u => link.current.addLibrary(u),
+  }), []);
 
   const assetRefs: AssetRef[] = [
     ...clips.map(c => ({ id: c.id, label: clipLabel(c), kind: 'clip' as const })),

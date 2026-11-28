@@ -10,9 +10,9 @@
    The text sits in its final place, clipped by the card while it opens.
    The Design version's copies of IN (bg, box, camp, logo, chip height, script) are in scene.module.css — change both. */
 import type { CSSProperties } from 'react';
-import { EASE, cubicBezier, lerp, mix, ph } from '../_kit/anim';
-import { FD, FS } from '../_kit/canvas';
-import { roundPoly } from '../_banner/layout';
+import { EASE, cubicBezier, lerp, mix, ph } from '../../scenes/_kit/anim';
+import { FD, FS } from '../../scenes/_kit/canvas';
+import { roundPoly } from '../../scenes/_banner/layout';
 
 /* ---------- text: weighted fonts (Momo Trust Sans 200–800 / Display / system Arial), measured with one canvas context
    so the Design (DOM) and Render (canvas) versions place every run at the same x ---------- */

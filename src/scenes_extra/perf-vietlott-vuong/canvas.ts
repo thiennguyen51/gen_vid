@@ -1,8 +1,8 @@
 /* Canvas port of Scene.tsx + scene.module.css (same pieces, same order; numbers from shared.ts; the CSS rule each piece
    mirrors is named next to it). */
-import type { DrawFn } from '../_kit/types';
-import { mix } from '../_kit/anim';
-import { drawFit } from '../_kit/canvas';
+import type { DrawFn } from '../../scenes/_kit/types';
+import { mix } from '../../scenes/_kit/anim';
+import { drawFit } from '../../scenes/_kit/canvas';
 import { fontStr, measureW, type Run, BTN, BULBS, COINS, F, HEAD, SIGN, VL, blockT, btnY, bulbLit, coinDx, coinsVis, confetti, dividerDots, dividerK, headLayout, jackpotNumber, signT, sizeFor, subA, subDy, wordT } from './shared';
 import type { Values } from './config';
 

@@ -4,9 +4,9 @@
    from the left (3075 px/s), the envelope lands on it and both climb out to the right.
    1.16 s: wide picture. 2.68 s: panel shrinks back (from 2.70 s), headline 1 rows at +.16 / +.32 / +.44 s, handwritten
    words wiped in (58 % at once, the rest over 0.65 s). 4.16 s: headline 2, rows at 0 / .16 / .28 s (52.7 %, 0.8 s). */
-import { EASE, clamp, cubicBezier, mix, ph } from '../_kit/anim';
-import { FD, FS } from '../_kit/canvas';
-import { bandPattern } from '../_momo/motion';
+import { EASE, clamp, cubicBezier, mix, ph } from '../../scenes/_kit/anim';
+import { FD, FS } from '../../scenes/_kit/canvas';
+import { bandPattern } from '../../scenes/_momo/motion';
 import type { Values } from './config';
 
 /* ---------- layout ----------
@@ -16,8 +16,8 @@ import type { Values } from './config';
    on the panel's right edge. Text column on the left: headlines (Display, with handwritten Signature words in green),
    or a green striped chip + description (Sans bold). */
 export const ASSET = {
-  bg: 'momo/howto/bg.webp',              // f 3.60 (text cleared at the cut), panel area flattened
-  sunburst: 'momo/howto/sunburst.webp',  // f 18.72, clean full-width panel (1757×970, rays centred at (905, 485))
+  bg: '/momo/howto/bg.webp',              // f 3.60 (text cleared at the cut), panel area flattened
+  sunburst: '/momo/howto/sunburst.webp',  // f 18.72, clean full-width panel (1757×970, rays centred at (905, 485))
 };
 
 /* ---------- colours (sampled) ---------- */

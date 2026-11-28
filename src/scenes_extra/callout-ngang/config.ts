@@ -1,4 +1,4 @@
-import { color, defineConfig, image, text, video, type ValuesOf } from '../_kit/types';
+import { color, defineConfig, image, text, video, type ValuesOf } from '../../scenes/_kit/types';
 import { NGANG_COLORS } from './shared';
 
 /* Text: one row per line, the parts between * are pink (e.g. Xây *"bức tường xanh"*). */
@@ -14,10 +14,10 @@ const colorFields = (d: { pink: string; ink: string }) => ({
 
 /* Card on the right + "Ví Trả Sau" pill, over footage (0401.mp4 18.37–22 s). */
 export const config = defineConfig({
-  headline: text(`Dòng chữ đậm ${RICH}`, 'Bánh mì thịt nướng\nquận 7 kế bên\nCrescent Mall', true),
-  sub: text(`Dòng chữ thường ${RICH}`, 'đã có trả sau', true),
-  label: text('Chữ trên nút', 'Ví Trả Sau'),
-  ...footageFields('momo/callout/ngang_footage.webp'),
+  headline: text(`Dòng chữ đậm ${RICH}`, 'Dòng chữ đậm 1\nDòng chữ đậm 2\nDòng chữ đậm 3', true, { maxChars: 30, maxLines: 3 }),
+  sub: text(`Dòng chữ thường ${RICH}`, 'dòng chữ thường', true, { maxChars: 36, maxLines: 2 }),
+  label: text('Chữ trên nút', 'Nhãn nút', false, { maxChars: 20 }),
+  ...footageFields('/momo/placeholder/clip_ngang.svg'),
   ...colorFields(NGANG_COLORS),
   bar: color('Màu ô đặc của thanh', NGANG_COLORS.bar),
 });

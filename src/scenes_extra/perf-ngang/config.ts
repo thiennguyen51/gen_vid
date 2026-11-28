@@ -1,30 +1,31 @@
-import { color, defineConfig, image, text, type ValuesOf } from '../_kit/types';
+import { choice, color, defineConfig, image, number, text, type ValuesOf } from '../../scenes/_kit/types';
 
 /* Inputs of the performance ad (perf-vuong / -doc / -ngang / -ngang-628 take the same ones, each with its own
    sample defaults). Headline / subline: one line per row, one "…" per row becomes a chip. Sizes are maxima: a row
    longer than the text column shrinks every row of its block. Empty CTA / badge / partner = none.
-   Defaults: ad 74 (951380630898101, 1920×1080). */
+   Sample text / placeholder pictures; layout from ad 74 (951380630898101, 1920×1080). */
 export const config = defineConfig({
-  headline: text('Headline (mỗi dòng 1 hàng, chip trong "…", chữ đậm trong **…**)', 'Tải MoMo nhập mã rạp nào\nMua bắp nước "0đ" rạp đó', true),
-  sub: text('Subline (mỗi dòng 1 hàng, chip trong "…", chữ đậm trong **…**)', 'MOMOCGV | MOMOGALAXY\nMOMOBETA | MOMOLOTTE', true),
-  cta: text('Nút CTA (trống = không có)', 'NHẬP MÃ NGAY'),
-  visual: image('Key visual (cắt theo khung card)', 'momo/perf/visual_ngang.webp'),
+  headline: text('Headline (mỗi dòng 1 hàng, chip trong "…", chữ đậm trong **…**)', 'Tiêu đề dòng 1\nTiêu đề có "chip"', true, { maxChars: 40, maxLines: 3 }),
+  sub: text('Subline (mỗi dòng 1 hàng, chip trong "…", chữ đậm trong **…**)', 'Dòng phụ 1\nDòng phụ 2', true, { maxChars: 48, maxLines: 3 }),
+  cta: text('Nút CTA (trống = không có)', 'NÚT CTA', false, { maxChars: 18 }),
+  visual: image('Key visual (cắt theo khung card)', '/momo/placeholder/visual_ngang.svg'),
   pop: image('Phần nhô lên khỏi card (PNG trong suốt, cùng khung với key visual)', ''),
-  logo: image('Logo MoMo', 'momo/logo.png'),
+  logo: image('Logo MoMo', '/momo/logo.png'),
   partner: image('Logo đối tác (cạnh logo MoMo)', ''),
-  badge: text('Huy hiệu dịch vụ: 2 dòng chữ (trống = chỉ ảnh / không có)', 'Mọi phim rạp\nMọi suất chiếu', true),
-  badgeIcon: image('Icon huy hiệu (hoặc cả huy hiệu khi không có chữ)', 'momo/perf/icon_cinema.png'),
+  badge: text('Huy hiệu dịch vụ: 2 dòng chữ (trống = chỉ ảnh / không có)', 'Dòng huy hiệu 1\nDòng huy hiệu 2', true, { maxChars: 18, maxLines: 2 }),
+  badgeIcon: image('Icon huy hiệu (hoặc cả huy hiệu khi không có chữ)', '/momo/placeholder/icon_3d.svg'),
   theme: color('Màu chip / viền huy hiệu', '#D51B40'),
   bg: color('Màu nền', '#FCF0F0'),
   wave: color('Màu sóng nền', '#F1AFBE'),
   ctaColor: color('Màu nút CTA', '#F1409C'),
-  style: text('Kiểu nền: waves / dark / red / tet', 'waves'),
-  textX: text('Lề trái chữ (px)', '60'),
-  headSize: text('Cỡ headline tối đa (px)', '60.7'),
-  subSize: text('Cỡ subline tối đa (px)', '43.2'),
-  subWeight: text('Độ đậm subline (400 thường – 700 đậm)', '700'),
-  accentRows: text('Số dòng headline đầu tô màu chủ đề (trống = 1 với nền dark, 0 với nền sáng)', ''),
-  logoY: text('Vị trí hàng logo (y, px; trống = mặc định)', ''),
-  cardBox: text('Khung card x0,y0,x1,y1 (trống = mặc định của khung hình; y0 theo chữ khi card nằm dưới chữ)', ''),
+  style: choice('Kiểu nền', 'waves', [
+    { value: 'waves', label: 'Sóng' }, { value: 'dark', label: 'Nền tối' }, { value: 'red', label: 'Card đỏ' }, { value: 'tet', label: 'Tết' }]),
+  textX: number('Lề trái chữ', 60, { min: 0, max: 400, unit: 'px' }),
+  headSize: number('Cỡ headline tối đa', 60.7, { min: 20, max: 120, step: .1, unit: 'px' }),
+  subSize: number('Cỡ subline tối đa', 43.2, { min: 14, max: 90, step: .1, unit: 'px' }),
+  subWeight: choice('Độ đậm subline', '700', [{ value: '400', label: 'Thường' }, { value: '700', label: 'Đậm' }]),
+  accentRows: choice('Số dòng headline đầu tô màu chủ đề', 'auto', [
+    { value: 'auto', label: 'Tự động (1 với nền tối, 0 với nền sáng)' }, { value: '0', label: '0' }, { value: '1', label: '1' }, { value: '2', label: '2' }, { value: '3', label: '3' }]),
 });
-export type Values = ValuesOf<typeof config>;
+/** + the source's layout overrides (logo row y, card "x0,y0,x1,y1"): no longer inputs — each frame keeps its own layout */
+export type Values = ValuesOf<typeof config> & { logoY?: string; cardBox?: string };

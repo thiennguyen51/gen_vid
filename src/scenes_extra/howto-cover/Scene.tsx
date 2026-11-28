@@ -4,7 +4,7 @@
    comes from the same shared.ts helpers (*At) as the op list, element for element in the same order, so their numbers
    cannot drift. */
 import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import type { SceneAssets, SceneProps, Values as KitValues } from '../_kit/types';
+import type { SceneAssets, SceneProps, Values as KitValues } from '../../scenes/_kit/types';
 import { IMAGE_FIELDS, type Values } from './config';
 import {
   Q_END, Q_WIPE, bandCellsAt, chipAt, coverAt, illDx, panelD, rowsAt, type ChipBlock, type Fam, type Line, type Run,

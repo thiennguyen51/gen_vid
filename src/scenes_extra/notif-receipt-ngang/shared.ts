@@ -1,7 +1,10 @@
-/* notif-receipt-ngang — "Contectual video 15s · Không phí ẩn" 0 – 9 s (1920×1080, 25 fps reads).
-   Phase A (footage A, 0 – 4.36 s): an iOS notification pops in top-left at 0.03 / 1.63 / 3.31 s (scale 0 → 1 about
-   (843, 465), quart out 0.31 s, fades in over 0.08 s) and is cut with the footage at 1.12 / 2.56 / 4.36 s.
-   Phase B (footage B, cut at 4.36 s, zooms out ×1.98 → 1 — expo, halves every frame — then creeps in 1.56 %/s):
+/* notif-receipt-ngang — "Contectual video 15s · Không phí ẩn" 0 – 9 s (1920×1080, 25 fps reads), made general:
+   Phase A: the notification shots one after another, 1.45 s each (the source's 3 shots in 4.36 s): the shot's picture /
+   clip, and its iOS notification pops in top-left (scale 0 → 1 about (843, 465), quart out 0.31 s, fades in over 0.08 s)
+   0.03 s into the first shot, 0.5 s into the others, and is cut with the shot.
+   Phase B (the last shot, from the cut = number of shots × 1.45 s; below, times are the source's: phase B starts at
+   4.36 s — `phaseB` maps the scene time onto them; footage zooms out ×1.98 → 1 — expo, halves every frame — then creeps
+   in 1.56 %/s):
    a white receipt card appears at 4.38 s; each line types its label then its bold value behind a "|" caret
    (line 1 4.36 s, 2 5.68 s, 3 6.49 s). The text block starts centred on one line and slides up 47.5 px to its 3-line
    layout as line 2 starts (5.61 s, cubic out 0.2 s). The "!" line (36 px, others 34) pulses dark magenta 3× (0.4 s
@@ -9,8 +12,9 @@
    At 8.32 s the card squashes to ×0.955 and bursts into blobs (8.36 – 8.56 s).
    Also here: easings fitted on the source frames, text markup + measurement, seeded noise, the footage clock. Pure
    functions — the Design (Scene.tsx) and Render (canvas.ts) versions both use them. */
-import { FD, FS } from '../_kit/canvas';
-import { clamp, lerp, mix } from '../_kit/anim';
+import { FD, FS } from '../../scenes/_kit/canvas';
+import { clamp, lerp, mix } from '../../scenes/_kit/anim';
+import { parseShots } from '../../scenes/_kit/types';
 
 /* ---------- easings (fitted on 25 fps reads) ---------- */
 export const quartOut = (p: number) => 1 - Math.pow(1 - clamp(p), 4);
@@ -94,7 +98,7 @@ export const RC = {
     border: 'rgba(255,255,255,.75)', borderW: 2,
     icon: { dx: 40, dy: 40, size: 110 },
     text: { x: 367, base: [234, 288], size: 40.6, color: '#313131' },
-    shows: [[.03, 1.12], [1.63, 2.56], [3.31, 4.36]],
+    shot: 4.36 / 3, popFirst: .03, popNext: .5,                   // shot length; the notification pops this far into it
     pop: { ax: 843, ay: 465, d: .31, fade: .08 },
   },
   card: {
@@ -120,11 +124,25 @@ export function zoomB(t: number) {
   return { s: Math.max(1, s), cx: z.cx, cy: z.cy };
 }
 
+/* ---------- timeline: notification shots, then the last shot (phase B) ---------- */
+export const shotsOf = (v: { notifs: string }) => parseShots(v.notifs);
+/** end of the notification shots = start of the last shot */
+export const cutOf = (v: { notifs: string }) => shotsOf(v).length * RC.notif.shot;
+export const durationOf = (v: { notifs: string }) => cutOf(v) + RC.duration - RC.cut;
+/** scene time in phase B → the source's time (phase B starts at RC.cut there) */
+export const phaseB = (t: number, cut: number) => t - cut + RC.cut;
+/** the notification shot playing at t (null in phase B): its index and start */
+export function shotAt(t: number, n: number) {
+  const i = Math.floor(t / RC.notif.shot);
+  return t < 0 || i >= n ? null : { i, t0: i * RC.notif.shot };
+}
+
 /* ---------- phase A notification ---------- */
-export function notifFrame(t: number) {
-  const N = RC.notif, show = N.shows.find(([a, b]) => t >= a && t < b);
-  if (!show) return null;
-  const s = ease(quartOut, t, show[0], N.pop.d), a = clamp((t - show[0]) / N.pop.fade);
+/** pop of shot i's notification at t (t0: start of the shot) */
+export function notifFrame(t: number, i: number, t0: number) {
+  const N = RC.notif, at = t0 + (i ? N.popNext : N.popFirst);
+  if (t < at) return null;
+  const s = ease(quartOut, t, at, N.pop.d), a = clamp((t - at) / N.pop.fade);
   return s <= 0 || a <= 0 ? null : { s, a };
 }
 export const notifLines = (text: string) => linesOf(text).slice(0, 2).map((l, i) => {
@@ -133,11 +151,20 @@ export const notifLines = (text: string) => linesOf(text).slice(0, 2).map((l, i)
   const runs = parseRuns(l).map(r => { const p: Placed = { ...r, x, size: N.size, weight: r.bold ? 700 : 400 }; x += textW(r.text, 'S', N.size, p.weight); return p; });
   return { base: N.base[i] ?? N.base[0] + i * 54, runs, end: x };
 });
-/** the card grows right for longer text (keeps ≥ 40 px after the text); the pop anchor moves with its right edge */
-export function notifBox(text: string) {
+/** the source's place (192, 152) px as fractions of the room left (card 652 × 190) */
+export const NOTIF_AT = { x: +(192 / (1920 - 652)).toFixed(4), y: +(152 / (1080 - 190)).toFixed(4) };
+/** The card grows right for longer text (keeps ≥ 40 px after the text). Laid out top-left as the source (x, y, lines),
+    then moved by (dx, dy) to (px, py): fractions 0 – 1 of the room left in the frame (0 = left / top edge, 1 = right /
+    bottom edge, so the card always stays inside; the source's (192, 152) px by default = NOTIF_AT). The pop anchor
+    (ax, ay, before the move) is the source's (below the right end), mirrored to the left end when the card's centre is in
+    the right half of the frame, and above the card when it is in the bottom half. */
+export function notifBox(text: string, px: number = NOTIF_AT.x, py: number = NOTIF_AT.y) {
   const N = RC.notif, lines = notifLines(text), end = Math.max(0, ...lines.map(l => l.end));
-  const w = Math.max(N.w, end + 40 - N.x);
-  return { x: N.x, y: N.y, w, h: N.h, ax: N.pop.ax + w - N.w, ay: N.pop.ay, lines };
+  const w = Math.max(N.w, end + 40 - N.x), h = N.h, X = clamp(px) * (RC.W - w), Y = clamp(py) * (RC.H - h);
+  const axR = N.pop.ax + w - N.w, ayB = N.pop.ay;                       // source anchor: right end, below the card
+  const ax = X + w / 2 > RC.W / 2 ? N.x + (N.x + w - axR) : axR;
+  const ay = Y + h / 2 > RC.H / 2 ? N.y - (ayB - N.y - h) : ayB;
+  return { x: N.x, y: N.y, w, h, dx: X - N.x, dy: Y - N.y, ax, ay, lines };
 }
 
 /* ---------- phase B receipt ---------- */

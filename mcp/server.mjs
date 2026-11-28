@@ -4,7 +4,11 @@
    How: the app is built (vite) to a temp folder and served locally, opened in a headless Chrome (playwright-core);
    every tool calls window.studio.* (src/automation.ts) — the same code as the UI. Nothing here uses an AI model:
    only what a tool returns (JSON, images when asked) reaches the caller.
-   Run: node mcp/server.mjs (stdio). Env: CHROME_PATH (default: installed Google Chrome), MOMO_OUT_DIR (default ./out). */
+   From Ask AI in the page (yarn dev, scripts/ask-claude.ts) MOMO_PAGE is set: no build, no Chrome — every call goes to
+   the dev server, which hands it to the user's open tab (window.studio there), and open_in_studio puts a clip on its
+   timeline.
+   Run: node mcp/server.mjs (stdio). Env: CHROME_PATH (default: installed Google Chrome), MOMO_OUT_DIR (default ./out),
+   MOMO_PAGE (the dev server's bridge URL to a tab). */
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
@@ -17,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.resolve(process.env.MOMO_OUT_DIR ?? path.join(ROOT, 'out'));
+const BRIDGE = process.env.MOMO_PAGE;
 const log = (...a) => console.error('[momo-studio]', ...a);      // stdout is the MCP channel
 
 /* ---------- browser ---------- */
@@ -49,13 +54,23 @@ async function start() {
 }
 const studio = () => (boot ??= start().catch(e => { boot = null; throw e; }));
 
+/* the user's tab through the dev server (the local files it may read go along) */
+async function bridge(name, args) {
+  const r = await fetch(BRIDGE, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fn: name, args, allow: [...allowed] }) })
+    .catch(() => { throw new Error('Không nối được dev server của MoMo Studio (yarn dev đã tắt?)'); });
+  const j = await r.json().catch(() => ({ error: `dev server trả lỗi ${r.status}` }));
+  if (j.error != null) throw new Error(j.error);
+  return j.value;
+}
+async function invoke(name, args) {
+  if (BRIDGE) return bridge(name, args);
+  const { page } = await studio();
+  return page.evaluate(([n, a]) => window.studio[n](...a), [name, args]);
+}
 /* one call at a time: one page, one canvas */
 let queue = Promise.resolve();
 function run(fn) { const r = queue.then(fn, fn); queue = r.catch(() => {}); return r; }
-const call = (name, ...args) => run(async () => {
-  const { page } = await studio();
-  return page.evaluate(([n, a]) => window.studio[n](...a), [name, args]);
-});
+const call = (name, ...args) => run(() => invoke(name, args));
 
 /* progress notifications (when the client asks for them) */
 const jobs = new Map();
@@ -101,15 +116,14 @@ function requireFile(p, what) {
 
 /* ---------- results ---------- */
 const saveResult = (key, file) => run(async () => {
-  const { page } = await studio();
   const CH = 4 << 20, parts = [];
   for (let off = 0; ; off += CH) {
-    const b64 = await page.evaluate(([k, o, l]) => window.studio.pull(k, o, l), [key, off, CH]);
+    const b64 = await invoke('pull', [key, off, CH]);
     if (!b64) break;
     const buf = Buffer.from(b64, 'base64'); parts.push(buf);
     if (buf.length < CH) break;
   }
-  await page.evaluate(k => window.studio.drop(k), key);
+  await invoke('drop', [key]);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, Buffer.concat(parts));
   return file;
@@ -142,18 +156,20 @@ const server = new McpServer({ name: 'momo-studio', version: '0.2.0' }, {
     'Banner / 1 template: list_templates → describe_template → render_frame (xem thử) → render_video. ' +
     'Clip từ video quay màn hình: analyze_recording (tách thành các đoạn, chỉ JSON) → get_segment_images nếu cần đọc màn hình → ' +
     'build_clip (lắp block tuỳ ý: template, đoạn clip, hình + track audio) hoặc make_tutorial (cover → mọi đoạn → end). ' +
-    'Ảnh / video / audio là đường dẫn tuyệt đối trên máy; hình có sẵn của app: list_library (lọc theo chủ đề dịch vụ MoMo) → dùng path của nó. Audio chỉnh được âm lượng (volume 0–2) và tốc độ (speed 0.5–2, giữ cao độ).',
+    'Ảnh / video / audio là đường dẫn tuyệt đối trên máy; hình có sẵn của app: list_library (lọc theo chủ đề dịch vụ MoMo) → dùng path của nó. Audio chỉnh được âm lượng (volume 0–2) và tốc độ (speed 0.5–2, giữ cao độ). ' +
+    'Gọi từ Ask AI trong trang: list_assets / get_asset_images (asset của trang, dạng asset:<id>), get_timeline, open_in_studio đặt clip lên timeline của người dùng (replace / append, không render).',
 });
 
 const Inputs = z.record(z.string(), z.any()).optional().describe('Input theo tên field (xem describe_template). Thiếu field nào thì dùng mặc định (placeholder) của template.');
 const Frame = z.enum(['ngang', 'doc']).optional().describe('Khung của clip: ngang 1920×1080 (mặc định) hoặc doc 1080×1920');
 const Audio = z.array(z.object({
-  file: z.string().describe('Đường dẫn tuyệt đối tới file audio (.mp3 .m4a .wav)'),
+  file: z.string().describe('Đường dẫn tuyệt đối tới file audio (.mp3 .m4a .wav), hoặc asset:<id> của trang (list_assets)'),
   start: z.number().min(0).optional().describe('Giây bắt đầu trong clip (mặc định: ngay sau audio trước, audio đầu ở 0)'),
   volume: z.number().min(0).max(2).optional().describe('Âm lượng: 0 = tắt tiếng, 1 = như file gốc (mặc định), 2 = to gấp đôi; vd nhạc nền 0.3 dưới giọng đọc 1'),
   speed: z.number().min(0.5).max(2).optional().describe('Tốc độ phát, giữ nguyên cao độ: 0.5 (chậm, dài gấp đôi) – 2 (nhanh, ngắn một nửa); mặc định 1. Độ dài trên clip = độ dài file / speed'),
 })).optional().describe('Track audio: các file trộn lại (mỗi file một âm lượng, tốc độ), cắt theo độ dài clip, fade-out 0,8s ở cuối');
-const audioIn = list => (list ?? []).map(a => ({ url: fileRef(requireFile(a.file, 'audio')), ...(a.start != null ? { start: a.start } : {}), ...(a.volume != null ? { volume: a.volume } : {}), ...(a.speed != null ? { speed: a.speed } : {}) }));
+const isAsset = v => typeof v === 'string' && v.startsWith('asset:');   // an asset of the page's Asset tab (Ask AI, MOMO_PAGE)
+const audioIn = list => (list ?? []).map(a => ({ url: isAsset(a.file) ? a.file : fileRef(requireFile(a.file, 'audio')), ...(a.start != null ? { start: a.start } : {}), ...(a.volume != null ? { volume: a.volume } : {}), ...(a.speed != null ? { speed: a.speed } : {}) }));
 const audioNote = a => !a?.length ? '' : `\nAudio: ${a.map(x => `${x.start}s → ${x.end}s${x.volume != null && x.volume !== 1 ? ` (${Math.round(x.volume * 100)}%)` : ''}${x.speed != null && x.speed !== 1 ? ` (×${x.speed})` : ''}${x.cut ? ' (bị cắt ở cuối clip)' : ''}`).join(', ')}`;
 
 server.registerTool('list_templates', {
@@ -292,6 +308,7 @@ const BlockIn = z.object({
   clip: z.object({ analysis_id: z.string(), segment: z.number().int().min(1) }).optional()
     .describe('Đoạn clip từ analyze_recording. Không ghi template / kind → block clip toàn khung; kind "step" → điện thoại + highlight'),
   image: z.string().optional().describe('Hình (đường dẫn tuyệt đối, hoặc path từ list_library) làm màn hình trong điện thoại của block bước'),
+  asset: z.string().optional().describe('Asset của trang (asset:<id>, list_assets): đoạn clip (kind "step" → điện thoại + highlight, không ghi kind → toàn khung) hoặc hình (block bước). Chỉ khi gọi từ Ask AI trong trang'),
   title: z.string().optional().describe('Tiêu đề (headline / title của template)'),
   title2: z.string().optional().describe('Tiêu đề cho lần bấm thứ 2 (block bước)'),
   transition: z.boolean().optional().describe('Chạy chuyển cảnh cuối của template (template có transition trong list_templates: "text" = chữ rời đi + tối dần, "fade" = tối dần); mặc định tắt'),
@@ -321,6 +338,46 @@ server.registerTool('build_clip', {
     return { content: [text(`Đã xuất ${file}\n${r.width}×${r.height}, ${r.duration}s, ${kb(r.bytes)}\nBlock: ${r.blocks.join(' · ')}` +
       (r.untitled.length ? `\nBlock bước chưa có tiêu đề (dùng "Tiêu đề tạm"): ${r.untitled.join(', ')}` : '') + audioNote(r.audio) + warn(r.unknown))] };
   } finally { job.done(); }
+}));
+
+const pageOnly = () => { if (!BRIDGE) throw new Error('Không có tab Studio (chỉ dùng được từ Ask AI trong trang).'); };
+server.registerTool('list_assets', {
+  title: 'Asset của trang',
+  description: 'Tab Asset của tab MoMo Studio đang mở: hình, audio, video quay màn hình (đã tách thành các đoạn clip) — mỗi mục một ref asset:<id> dùng trong open_in_studio / build_clip; on_timeline = đang dùng. ' +
+    'Tệp người dùng đính kèm trong Ask AI cũng nằm ở đây. Chỉ khi gọi từ Ask AI trong trang.',
+  inputSchema: {},
+  annotations: { readOnlyHint: true },
+}, tool(async () => { pageOnly(); return { content: [text(await call('listAssets'))] }; }));
+
+server.registerTool('get_asset_images', {
+  title: 'Ảnh của asset',
+  description: 'Ảnh của asset trang: đoạn clip → ảnh từng màn hình (ngay trước lần bấm), hình → chính nó. Để đọc nội dung, viết tiêu đề.',
+  inputSchema: { assets: z.array(z.string()).min(1).describe('asset:<id> (list_assets)'), image_height: z.number().int().min(200).max(900).optional().describe('Chiều cao ảnh, px (mặc định 600)') },
+  annotations: { readOnlyHint: true },
+}, tool(async ({ assets, image_height }) => {
+  pageOnly();
+  const imgs = await call('assetImages', assets, image_height ?? 600);
+  return { content: imgs.flatMap(im => [text(`${im.ref} · màn ${im.screen}`), dataImage(im.dataURL)]) };
+}));
+
+server.registerTool('get_timeline', {
+  title: 'Timeline hiện tại',
+  description: 'Timeline của tab đang mở: khung, các block (template, asset, input đã sửa, tốc độ, chuyển cảnh), track audio, input dùng chung. Đọc trước khi sửa clip đang có.',
+  inputSchema: {},
+  annotations: { readOnlyHint: true },
+}, tool(async () => { pageOnly(); return { content: [text(await call('getTimeline'))] }; }));
+
+server.registerTool('open_in_studio', {
+  title: 'Mở clip trên timeline của Studio',
+  description: 'Như build_clip (cùng block, audio) nhưng không xuất MP4: đặt clip lên timeline của tab MoMo Studio người dùng đang mở ' +
+    'để họ xem preview, sửa tay rồi tự xuất. mode replace (mặc định): thay timeline; append: nối thêm vào cuối (trước block end nếu có), cùng khung. ' +
+    'Video / hình / audio theo đường dẫn thành asset mới; asset:<id> dùng asset có sẵn. Nhanh, không render. Chỉ dùng được khi được gọi từ Ask AI trong trang.',
+  inputSchema: { frame: Frame, mode: z.enum(['replace', 'append']).optional(), blocks: z.array(BlockIn).min(1).describe('Các block theo thứ tự'), audio: Audio },
+}, tool(async ({ frame, mode, blocks, audio }) => {
+  pageOnly();
+  const r = await call('loadTimeline', frame ?? 'ngang', blocks.map(blockIn), audioIn(audio), mode ?? 'replace');
+  return { content: [text(`${r.mode === 'append' ? 'Đã nối thêm vào' : 'Đã đặt lên'} timeline (khung ${frame ?? 'ngang'}): ${r.blocks.join(' · ')}` +
+    (r.untitled.length ? `\nBlock bước chưa có tiêu đề (dùng "Tiêu đề tạm"): ${r.untitled.join(', ')}` : '') + audioNote(r.audio) + warn(r.unknown))] };
 }));
 
 const Fixed = z.object({ template: z.string(), inputs: Inputs });
