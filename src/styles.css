@@ -397,3 +397,11 @@ figcaption{font-size:11px;color:var(--mute);text-align:center;margin-top:3px}
 .pre-act{display:flex;align-items:center;gap:6px}
 .pre-msg{margin:0}
 .pre-msg.err{color:#c0392b}
+/* Ask AI → ⚙ Key */
+.ai-key{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--pink2)}
+.ai-key label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:var(--mute)}
+.ai-key label a{font-weight:400;margin-left:6px}
+.ai-key input,.ai-key select{height:32px;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:#fff;font:13px var(--f);color:var(--ink);font-weight:400}
+.ai-key-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ai-key-in{display:flex;align-items:center;gap:6px}
+.ai-key-in input{flex:1;min-width:0}

@@ -68,7 +68,7 @@ Nhà cung cấp (biến môi trường — trên Vercel đặt ở dashboard, lo
 | `anthropic` | `ANTHROPIC_API_KEY`, `AI_MODEL` (mặc định `claude-opus-5-5`) | [api/_anthropic.ts](api/_anthropic.ts): Messages API qua SDK chính thức, cache system + tool, fallback khi bị từ chối |
 | `openai` | `OPENAI_BASE_URL` (mặc định OpenAI), `OPENAI_API_KEY`, `AI_MODEL` | [api/_openai.ts](api/_openai.ts): mọi endpoint chuẩn OpenAI chat completions — OpenAI, Gemini (`https://generativelanguage.googleapis.com/v1beta/openai`), OpenRouter, Groq, Ollama (`http://localhost:11434/v1`)…; chuyển định dạng hai chiều |
 
-Không đặt `AI_PROVIDER` thì chọn theo key có sẵn (`ANTHROPIC_API_KEY` → anthropic, `OPENAI_API_KEY` / `OPENAI_BASE_URL` → openai), không có key → mock. Lưu ý Vercel: body request tối đa ~4,5 MB (hội thoại gửi lại mỗi vòng, ảnh màn hình của `get_segment_images` làm nó lớn dần).
+**Key của người dùng:** popup Ask AI → *⚙ Key* — chọn nhà cung cấp (Gemini, OpenAI, OpenRouter, Claude, endpoint chuẩn OpenAI khác), nhập key + model ([src/ai/settings.ts](src/ai/settings.ts)); lưu trong trình duyệt (localStorage), gửi kèm mỗi request qua header `x-ai-provider` / `x-ai-key` / `x-ai-model` / `x-ai-base`, server dùng cho request đó thay biến môi trường, không lưu. Base URL tuỳ chỉnh phải là `https://` (`http://localhost` chỉ khi chạy local). Không có key của người dùng thì dùng của server: không đặt `AI_PROVIDER` thì chọn theo key có sẵn (`ANTHROPIC_API_KEY` → anthropic, `OPENAI_API_KEY` / `OPENAI_BASE_URL` → openai), không có key → mock. Lưu ý Vercel: body request tối đa ~4,5 MB (hội thoại gửi lại mỗi vòng, ảnh màn hình của `get_segment_images` làm nó lớn dần).
 
 ## Ask AI qua Claude CLI
 

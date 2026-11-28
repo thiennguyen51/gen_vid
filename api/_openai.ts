@@ -1,5 +1,6 @@
 /* Provider "openai" of /api/agent: any OpenAI-compatible chat completions endpoint (OpenAI, Gemini's OpenAI endpoint,
-   OpenRouter, Groq, Ollama…: OPENAI_BASE_URL + OPENAI_API_KEY + AI_MODEL). The page speaks one format — Messages API
+   OpenRouter, Groq, Ollama…: the base URL / key / model of the request — the user's — else OPENAI_BASE_URL +
+   OPENAI_API_KEY + AI_MODEL). The page speaks one format — Messages API
    messages and replies (src/ai/agent.ts) — so this translates both ways:
      system → a system message · tools → functions · tool_use → tool_calls · tool_result → tool messages (pictures in a
      tool result → a user message after them: tool messages take text only) · the reply → an assistant message with
@@ -13,6 +14,9 @@ type ChatMsg =
   | { role: 'tool'; tool_call_id: string; content: string };
 type Choice = { message: { content?: string | null; tool_calls?: { id: string; function: { name: string; arguments: string } }[] }; finish_reason: string };
 
+/** a tool's JSON schema without `additionalProperties` (the default anyway; some endpoints — Gemini — reject the keyword) */
+const schemaOf = (v: unknown): unknown => Array.isArray(v) ? v.map(schemaOf)
+  : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k]) => k !== 'additionalProperties').map(([k, x]) => [k, schemaOf(x)])) : v;
 const imageUrl = (b: Anthropic.ImageBlockParam) => b.source.type === 'base64' ? `data:${b.source.media_type};base64,${b.source.data}` : b.source.type === 'url' ? b.source.url : '';
 
 function toChat(system: string, messages: Anthropic.MessageParam[]): ChatMsg[] {
@@ -41,16 +45,16 @@ function toChat(system: string, messages: Anthropic.MessageParam[]): ChatMsg[] {
   return out;
 }
 
-export async function openaiReply(system: string, tools: Anthropic.Tool[], messages: Anthropic.MessageParam[]): Promise<Anthropic.Message> {
-  const model = process.env.AI_MODEL;
-  if (!model) throw new Error('Đặt AI_MODEL (tên model của nhà cung cấp, vd gpt-4.1-mini, gemini-2.5-flash, llama3.1)');
-  const base = (process.env.OPENAI_BASE_URL ?? 'https://api.openai.com/v1').replace(/\/$/, '');
+export async function openaiReply(system: string, tools: Anthropic.Tool[], messages: Anthropic.MessageParam[], cfg: { key?: string; model?: string; base?: string } = {}): Promise<Anthropic.Message> {
+  const model = cfg.model || process.env.AI_MODEL;
+  if (!model) throw new Error('Chưa có tên model — nhập ở ⚙ Key của Ask AI (hoặc đặt AI_MODEL)');
+  const base = (cfg.base || process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, ''), key = cfg.key || process.env.OPENAI_API_KEY;
   const r = await fetch(`${base}/chat/completions`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(process.env.OPENAI_API_KEY ? { Authorization: `Bearer ${process.env.OPENAI_API_KEY}` } : {}) },
+    headers: { 'Content-Type': 'application/json', ...(key ? { Authorization: `Bearer ${key}` } : {}) },
     body: JSON.stringify({
       model, messages: toChat(system, messages),
-      tools: tools.map(t => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.input_schema } })),
+      tools: tools.map(t => ({ type: 'function', function: { name: t.name, description: t.description, parameters: schemaOf(t.input_schema) } })),
     }),
   });
   const j = await r.json().catch(() => null) as { model?: string; choices?: Choice[]; usage?: { prompt_tokens?: number; completion_tokens?: number }; error?: { message?: string } } | null;
@@ -58,10 +62,10 @@ export async function openaiReply(system: string, tools: Anthropic.Tool[], messa
   const { message, finish_reason } = j.choices[0];
   const content: Anthropic.ContentBlock[] = [];
   if (message.content) content.push({ type: 'text', text: message.content, citations: null });
-  for (const c of message.tool_calls ?? []) {
+  for (const [i, c] of (message.tool_calls ?? []).entries()) {
     let input: unknown = {};
     try { input = JSON.parse(c.function.arguments || '{}'); } catch { input = {}; }
-    content.push({ type: 'tool_use', id: c.id, name: c.function.name, input, caller: { type: 'direct' } } as Anthropic.ToolUseBlock);
+    content.push({ type: 'tool_use', id: c.id || `call_${Date.now().toString(36)}_${i}`, name: c.function.name, input, caller: { type: 'direct' } } as Anthropic.ToolUseBlock);
   }
   const stop = finish_reason === 'tool_calls' || (message.tool_calls?.length ?? 0) > 0 ? 'tool_use' : finish_reason === 'length' ? 'max_tokens' : 'end_turn';
   return {

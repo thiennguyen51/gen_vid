@@ -49,10 +49,11 @@ const shown = (c: Anthropic.ToolResultBlockParam['content']) =>
   typeof c === 'string' ? c : (c ?? []).map(b => (b.type === 'text' ? b.text : '[hình]')).join('\n');
 
 /** run the conversation to the end of the model's turn; returns it with this turn appended */
-export async function runAgent(history: Anthropic.MessageParam[], on: (e: AgentEvent) => void, signal: AbortSignal) {
+/** headers: the user's own key / model (src/ai/settings.ts headersOf), none = the server's */
+export async function runAgent(history: Anthropic.MessageParam[], on: (e: AgentEvent) => void, signal: AbortSignal, headers: Record<string, string> = {}) {
   const msgs = [...history];
   for (let turn = 0; turn < MAX_TURNS; turn++) {
-    const r = await fetch('/api/agent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: msgs }), signal });
+    const r = await fetch('/api/agent', { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify({ messages: msgs }), signal });
     if (!r.ok) throw new Error((await r.json().catch(() => null))?.error ?? `Lỗi ${r.status}`);
     const m = await r.json() as Anthropic.Message;
     msgs.push({ role: 'assistant', content: m.content as Anthropic.ContentBlockParam[] });

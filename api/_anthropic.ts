@@ -1,12 +1,12 @@
-/* Provider "anthropic" of /api/agent: the Messages API itself (ANTHROPIC_API_KEY; AI_MODEL, default claude-opus-5-5) —
-   the page's messages go as they are, the reply comes back as it is. */
+/* Provider "anthropic" of /api/agent: the Messages API itself (the key / model of the request — the user's — else
+   ANTHROPIC_API_KEY / AI_MODEL, default claude-opus-5-5) — the page's messages go as they are, the reply comes back as it is. */
 import Anthropic from '@anthropic-ai/sdk';
 
 export const ANTHROPIC_MODEL = 'claude-opus-5-5';
 
-export async function anthropicReply(system: string, tools: Anthropic.Tool[], messages: Anthropic.MessageParam[]) {
-  return await new Anthropic().beta.messages.create({
-    model: process.env.AI_MODEL ?? ANTHROPIC_MODEL,
+export async function anthropicReply(system: string, tools: Anthropic.Tool[], messages: Anthropic.MessageParam[], cfg: { key?: string; model?: string } = {}) {
+  return await new Anthropic(cfg.key ? { apiKey: cfg.key } : {}).beta.messages.create({
+    model: cfg.model || process.env.AI_MODEL || ANTHROPIC_MODEL,
     max_tokens: 16000,
     system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],   // tools + system: the stable prefix
     tools: tools as Anthropic.Beta.BetaTool[],

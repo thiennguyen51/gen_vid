@@ -16,6 +16,8 @@ import { TAB } from '../automation';
 import { runAgent, type AgentEvent } from '../ai/agent';
 import { refOf, studioApp, useStudioAssets, type AssetLite } from '../studioLink';
 import { ASSET_MIME } from './ClipBuilder';
+import { AiKeySettings } from './AiKeySettings';
+import { headersOf, labelOf, loadSettings, type AiSettings } from '../ai/settings';
 
 type Kind = 'video' | 'image' | 'audio';
 /** a file being added to the Asset tab (a recording: until it is split) */
@@ -48,6 +50,8 @@ export function AskAI({ frame }: { frame: FrameId }) {
   // engines: /api/agent (API or its mock: { mode, model }), the Claude CLI (yarn dev); null = not checked yet
   const [api, setApi] = useState<{ mode: string; model: string } | false | null>(null), [cli, setCli] = useState<boolean | null>(null), [engine, setEngine] = useState<Engine>('api');
   const history = useRef<Anthropic.MessageParam[]>([]);   // API: the conversation
+  // the user's own key (⚙ Key, kept in this browser) — none: the server's
+  const [mine, setMine] = useState<AiSettings | null>(() => { const s = loadSettings(); return s.key ? s : null; }), [keyOpen, setKeyOpen] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null), fileEl = useRef<HTMLInputElement>(null), seq = useRef(0);
   const stop = useRef<AbortController | null>(null), chat = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -118,7 +122,7 @@ export function AskAI({ frame }: { frame: FrameId }) {
       const msgs = await runAgent([...history.current, { role: 'user', content: withContext(text, sent) }], e => {
         if (e.t !== 'done') return onEvent(e);
         patch(t => ({ ...t, end: { ms: performance.now() - t0, note: `${e.model} · ${e.usage.input_tokens} → ${e.usage.output_tokens} token${e.stop !== 'end_turn' ? ` · ${e.stop}` : ''}` } }));
-      }, ctrl.signal);
+      }, ctrl.signal, headersOf(mine));
       history.current = msgs;
     } catch (e) { fail(ctrl, e); } finally { stop.current = null; setBusy(false); }
   };
@@ -183,15 +187,18 @@ export function AskAI({ frame }: { frame: FrameId }) {
                   <button className={engine === 'cli' ? 'on' : ''} onClick={() => switchTo('cli')}>Claude CLI</button>
                 </div>
               )}
-              {engine === 'api' ? (api ? <span className={'tag-demo' + (api.mode === 'mock' ? '' : ' live')} title={api.mode === 'mock' ? 'Chưa có API key: /api/agent trả lời bằng bản giả lập, cùng định dạng' : `/api/agent → ${api.mode}`}>
-                  {api.mode === 'mock' ? 'API · giả lập' : `API · ${api.model}`}</span>
+              {engine === 'api' ? (api ? (mine ? <span className="tag-demo live" title="Key của bạn (⚙ Key), gửi kèm mỗi lần hỏi">API · {labelOf(mine)}</span>
+                : <span className={'tag-demo' + (api.mode === 'mock' ? '' : ' live')} title={api.mode === 'mock' ? 'Chưa có API key: /api/agent trả lời bằng bản giả lập, cùng định dạng — nhập key ở ⚙ Key' : `/api/agent → ${api.mode} (key của server)`}>
+                  {api.mode === 'mock' ? 'API · giả lập' : `API · ${api.model}`}</span>)
                 : api === false && <span className="tag-demo" title="Không có /api/agent (vite preview?)">không có API</span>)
                 : cli && <span className="tag-demo live" title="Prompt gửi tới Claude CLI trên máy này (chỉ dùng tool momo-studio)">Claude CLI · local</span>}
+              {engine === 'api' && api && <button className={'btn sec sm' + (keyOpen ? ' on' : '')} onClick={() => setKeyOpen(x => !x)} title="Dùng API key của bạn (Gemini, OpenAI, OpenRouter, Claude…)">⚙ Key</button>}
               <span className="sp" />
               {turns.length > 0 && <button className="btn sec sm" onClick={fresh} title="Bỏ lịch sử, hỏi lại từ đầu">Cuộc mới</button>}
               <button className="btn sec sm" onClick={() => setOpen(false)}>Đóng</button>
             </div>
 
+            {keyOpen && engine === 'api' && <AiKeySettings value={mine} onChange={s => { setMine(s); fresh(); }} onClose={() => setKeyOpen(false)} />}
             <div className={'ai-in' + (over ? ' over' : '')} {...drop}>
               <textarea ref={box} rows={5} value={prompt} placeholder={(turns.length ? 'Hỏi tiếp / sửa yêu cầu…' : 'Mô tả clip cần dựng, vd:\n' + EXAMPLES[0]) + '\n\nĐính kèm video quay màn hình, hình, audio: kéo thả vào đây (cả từ tab Asset), dán, hoặc bấm 📎 — tệp mới được thêm vào tab Asset'}
                 onChange={e => setPrompt(e.target.value)}
@@ -244,7 +251,7 @@ export function AskAI({ frame }: { frame: FrameId }) {
               </div>
               {view === 'mcp' ? (json ? <pre className="ai-json">{json}</pre> : <div className="ai-empty">{busy ? 'Đang nghĩ…' : 'Chưa có lệnh tool nào.'}</div>)
                 : (!turns.length ? <div className="ai-empty">{engine === 'api'
-                    ? <>Prompt (kèm khung đang chọn và tệp đính kèm) gửi tới <code>/api/agent</code>{api && api.mode === 'mock' ? ' — chưa có API key nên đang là bản giả lập, trả lời cùng định dạng' : ''}. Các tool (<code>list_templates</code>, <code>list_library</code>, <code>analyze_recording</code>, <code>open_in_studio</code>…) chạy ngay trong tab này: clip dựng xong nằm trên timeline để xem, sửa, tự xuất. Từng lệnh và kết quả hiện ở đây.</>
+                    ? <>Prompt (kèm khung đang chọn và tệp đính kèm) gửi tới <code>/api/agent</code>{mine ? ` — dùng key ${labelOf(mine)} của bạn` : api && api.mode === 'mock' ? ' — chưa có API key nên đang là bản giả lập (nhập key của bạn ở ⚙ Key)' : ''}. Các tool (<code>list_presets</code>, <code>list_assets</code>, <code>list_templates</code>, <code>open_in_studio</code>…) chạy ngay trong tab này: clip dựng xong nằm trên timeline để xem, sửa, tự xuất. Từng lệnh và kết quả hiện ở đây.</>
                     : <>Prompt gửi thẳng tới Claude CLI trên máy này, kèm khung đang chọn và đường dẫn tệp đính kèm. Các tool momo-studio chạy ngay trong tab này: clip dựng xong nằm trên timeline (muốn file MP4 thì nói rõ). Từng lệnh và kết quả hiện ở đây.</>}</div>
                   : <div className="ai-chat" ref={chat}>
                     {turns.map((t, i) => (
