@@ -9,6 +9,7 @@ export default defineScene<Values>({
   description: 'Theo "16x9_1.9 Toàn quyền kiểm soát" 0 – 4.12 s (cùng khung với "1.11 Chặn giao dịch bất thường" 6 – 9 s): cảnh trong card khía MoMo, dải 3 Bands, logo (+ huy hiệu); thông báo bật từ góc dưới phải; caption 1: chữ đầu bật từng chữ cái, phần còn lại trồi lên hồng → trắng; caption 2 thay ở nhát cắt 2.16 s.',
   kind: 'content',
   isNew: true,             // from src/scenes_extra
+  leave: 'fade',         // exit: dip to black (leave.ts)
   width: CP.W,
   height: CP.H,
   fps: 25,

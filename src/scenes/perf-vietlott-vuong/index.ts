@@ -9,6 +9,7 @@ export default defineScene({
   description: 'Techday ad 24 (0 – 6 s): tiêu đề hiện từng chữ + zoom rồi bay lên, bảng jackpot đèn chạy bật ra + số chạy 65 → 80, pháo giấy, xu trượt vào, nút "MUA NGAY" trồi lên, cắt sang logo momo + Vietlott SMS.',
   kind: 'cover',
   isNew: true,             // from src/scenes_extra
+  leave: 'fade',         // exit: dip to black (leave.ts)
   width: VL.W,
   height: VL.H,
   duration: VL.DUR,

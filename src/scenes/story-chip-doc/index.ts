@@ -10,6 +10,7 @@ export default defineScene({
     + 'trồi lên trong chip; chữ viết tay hiện trái → phải (lớp mờ 45 % rồi đậm). Rời đi: cắt. 4 s.',
   kind: 'content',
   isNew: true,             // from src/scenes_extra
+  leave: 'fade',         // exit: dip to black (leave.ts) — chip / bullet boxes would stay behind leaving text
   width: 1080,
   height: 1920,
   duration: 4,

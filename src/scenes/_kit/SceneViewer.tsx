@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { durationOf, type RegisteredScene } from './types';
 import { CanvasStage, DomStage, Fit, useClock, useSceneResources, useSceneValues } from './stage';
+import { withLeave } from './leave';
 import { ConfigPanel } from './ConfigPanel';
 import './scenes.css';
 
@@ -17,6 +18,7 @@ export function SceneViewer({ scene }: { scene: RegisteredScene }) {
   const duration = durationOf(scene, values);
   const { t, setT, playing, setPlaying } = useClock(duration, loop);
   const res = useSceneResources(scene, values);
+  const [exit, setExit] = useState(false), shown = useMemo(() => withLeave(values, exit), [values, exit]);   // its exit (leave), off by default
   const hasConfig = !!scene.config && Object.keys(scene.config).length > 0;
   const frame = Math.round(t * fps);
 
@@ -45,21 +47,22 @@ export function SceneViewer({ scene }: { scene: RegisteredScene }) {
 
       <div className="sc-tools">
         <div className="seg">{MODES.map(([m, l]) => <button key={m} className={m === mode ? 'on' : ''} onClick={() => setMode(m)}>{l}</button>)}</div>
+        {scene.leave && <label className="sc-check"><input type="checkbox" checked={exit} onChange={e => setExit(e.target.checked)} /> Chuyển cảnh cuối ({scene.leave === 'text' ? 'chữ rời đi + tối dần' : 'tối dần'})</label>}
       </div>
       {res.error && <div className="notice">{res.error}</div>}
 
       <div className={hasConfig ? 'sc-body' : ''}>
         {mode === 'both' ? (
           <div className="sc-side">
-            <div><div className="sc-lbl">Design · React</div><Fit w={scene.width} h={scene.height}><DomStage scene={scene} t={t} values={values} /></Fit></div>
-            <div><div className="sc-lbl">Render · Canvas</div><Fit w={scene.width} h={scene.height}><CanvasStage scene={scene} t={t} values={values} images={res.images} videos={res.videos} ready={res.ready} /></Fit></div>
+            <div><div className="sc-lbl">Design · React</div><Fit w={scene.width} h={scene.height}><DomStage scene={scene} t={t} values={shown} /></Fit></div>
+            <div><div className="sc-lbl">Render · Canvas</div><Fit w={scene.width} h={scene.height}><CanvasStage scene={scene} t={t} values={shown} images={res.images} videos={res.videos} ready={res.ready} /></Fit></div>
           </div>
         ) : (
           <div className="sc-one">
             <Fit w={scene.width} h={scene.height}>
               {mode === 'design'
-                ? <DomStage scene={scene} t={t} values={values} />
-                : <CanvasStage scene={scene} t={t} values={values} images={res.images} videos={res.videos} ready={res.ready} />}
+                ? <DomStage scene={scene} t={t} values={shown} />
+                : <CanvasStage scene={scene} t={t} values={shown} images={res.images} videos={res.videos} ready={res.ready} />}
             </Fit>
           </div>
         )}

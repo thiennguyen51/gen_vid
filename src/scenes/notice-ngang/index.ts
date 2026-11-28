@@ -9,6 +9,7 @@ export default defineScene({
   description: 'Theo SUPPORT/pccc.mp4 (0–10 s): nền vàng nhạt sọc ngang uốn sóng, logo, khung minh hoạ bên phải (thân + dải trái) thu từ rộng về và ảnh thu nhỏ ×1.3 → 1 (0–0.33 s), dải barcode lật 0–0.6 s; "Thông báo" hiện hồng → đen (0.37 s), từng dòng tiêu đề màu nhấn (0.49 / 0.58 s), các ý cùng trồi lên + chấm phóng to (0.68 s). Ý tự xuống dòng, chữ đậm trong **…**; ảnh minh hoạ hoặc video phát trong khung.',
   kind: 'content',
   isNew: true,             // from src/scenes_extra
+  leave: 'fade',         // exit: dip to black (leave.ts) — chip / bullet boxes would stay behind leaving text
   width: 1920,
   height: 1080,
   duration: DURATION,

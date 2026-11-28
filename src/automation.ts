@@ -65,7 +65,7 @@ function listTemplates() {
   return SCENES.map(s => ({
     id: s.id, title: s.title, kind: s.kind ?? 'khác', width: s.width, height: s.height,
     frame: s.width === s.height ? 'vuong (ngang + doc, viền đen)' : sameSize(s, 'ngang') ? 'ngang' : sameSize(s, 'doc') ? 'doc' : `khác (${s.width}×${s.height})`,
-    duration: +durationOf(s, defaultValues(s.config)).toFixed(2), canRender: !!s.draw, isNew: !!s.isNew, description: s.description ?? '',
+    duration: +durationOf(s, defaultValues(s.config)).toFixed(2), canRender: !!s.draw, isNew: !!s.isNew, transition: s.leave ?? null, description: s.description ?? '',
   }));
 }
 function describeTemplate(id: string) {
@@ -186,14 +186,14 @@ async function audioTrack(items: AudioIn[] = []): Promise<(AudioItem & { dur: nu
 }
 
 /* ---------- video ---------- */
-type Segment = { template: string; inputs?: Values; speed?: number };
+type Segment = { template: string; inputs?: Values; speed?: number; transition?: boolean };
 async function segmentsOf(segs: Segment[]): Promise<{ segs: ClipSegment[]; unknown: string[]; size: { w: number; h: number } }> {
   const out: ClipSegment[] = [], unknown: string[] = [];
   // clip-wide fields (logo, colour set…): the first segment that sets one sets it for all
   const wide = clipWideValues(segs.map(g => ({ sceneId: g.template, inputs: g.inputs ?? {} })));
   for (const [i, g] of segs.entries()) {
     const r = await valuesOf(g.template, { ...g.inputs, ...sharedOf(g.template, wide) });
-    out.push({ sceneId: g.template, inputs: r.values, speed: g.speed });
+    out.push({ sceneId: g.template, inputs: r.values, speed: g.speed, transition: g.transition });
     unknown.push(...r.unknown.map(k => `đoạn ${i + 1} (${g.template}): ${k}`));
   }
   // square templates fit any frame (letterboxed); the others must share one size — the video's
@@ -279,7 +279,7 @@ async function stepImages(id: string, h: number, only?: number[]) {
 type BuildBlock = {
   kind?: SceneKind; template?: string;
   clip?: { analysis_id: string; segment: number }; image?: string;
-  title?: string; title2?: string; label?: string; inputs?: Values; speed?: number;
+  title?: string; title2?: string; label?: string; inputs?: Values; speed?: number; transition?: boolean;
 };
 const NO_ASSET: Values = { headline: TEMP_TITLE, headline2: '', video: '', subs: '[]', screens: '[]' };
 const tplFor = (kind: SceneKind, f: FrameId) => firstFor(SCENES.filter(sc => sc.kind === kind), f);
@@ -318,7 +318,7 @@ async function buildClip(frame: FrameId, blocks: BuildBlock[], audio: AudioIn[] 
     // keep only the fields the template declares (automatic ones it does not use are not "unknown")
     const own = Object.fromEntries(Object.entries(auto).filter(([k]) => k in cfg));
     if (b.speed != null && !(b.speed >= SPEED.min && b.speed <= SPEED.max)) throw new Error(`${at}: speed chỉ nhận ${SPEED.min} – ${SPEED.max}`);
-    segs.push({ template, inputs: { ...own, ...b.inputs }, speed: b.speed });
+    segs.push({ template, inputs: { ...own, ...b.inputs }, speed: b.speed, transition: b.transition });
   }
   const r = await segmentsOf(segs), track = await audioTrack(audio);
   const total = clipDuration(r.segs);

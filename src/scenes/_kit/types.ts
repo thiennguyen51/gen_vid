@@ -121,6 +121,8 @@ export type SceneKind = 'cover' | 'clip' | 'step' | 'content' | 'end';
 export type SceneDef<V = Values> = {
   title: string;
   kind?: SceneKind;         // listed as a template of that kind (no kind = only in the scene gallery)
+  /** an exit for a template without its own (see leave.ts): 'text' = text rows leave as a step's + dip to black, 'fade' = dip to black */
+  leave?: 'text' | 'fade';
   isNew?: boolean;          // brought in from src/scenes_extra, not tried in real clips yet — tagged "New"
   description?: string;
   width: number;            // px of the output frame (1920×1080, 1080×1920…)

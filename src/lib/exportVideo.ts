@@ -6,11 +6,13 @@
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
 import { sceneById } from '../scenes/_kit/registry';
 import { loadSceneResources } from '../scenes/_kit/stage';
+import { withLeave } from '../scenes/_kit/leave';
 import { defaultValues, durationOf, type Values } from '../scenes/_kit/types';
 
 /** one block of the clip: a scene template and the inputs passed to it by field name (as in TemplatePreview) */
-/** speed: how fast the block's animation plays (×2 = twice as fast, half as long; default 1) */
-export type ClipSegment = { sceneId: string; inputs: Values; speed?: number };
+/** speed: how fast the block's animation plays (×2 = twice as fast, half as long; default 1) · transition: play the
+    template's exit (leave) at its end — off by default */
+export type ClipSegment = { sceneId: string; inputs: Values; speed?: number; transition?: boolean };
 
 export const FPS = 30;
 const BITRATE = 12e6;      // legacy MediaRecorder: 12 Mbps
@@ -104,7 +106,7 @@ export async function exportClip(segs: ClipSegment[], onP?: (p: number) => void,
   let n = 0;
   try {
     for (let s = 0; s < segs.length; s++) {
-      const scene = scenes[s]!, values = valuesOf(segs[s].sceneId, segs[s].inputs);
+      const scene = scenes[s]!, values = withLeave(valuesOf(segs[s].sceneId, segs[s].inputs), !!segs[s].transition);
       const res = await loadSceneResources(scene, values);
       try {
         const frames = segFrames(segs[s]), speed = segs[s].speed || 1, natural = durationOf(scene, values);

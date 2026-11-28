@@ -89,3 +89,5 @@
 .sc-count{font-size:11px;color:var(--mute);margin-top:3px;font-variant-numeric:tabular-nums}
 .sc-count.over{color:#C0264E}
 .sc-field textarea.over,.sc-field input.over,.sc-shot textarea.over,.sc-shot input.over{border-color:#E0557A;background:#FFF6F8}
+.sc-leave{position:absolute;inset:0;background:#000;pointer-events:none;z-index:99}
+.sc-check{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);cursor:pointer}

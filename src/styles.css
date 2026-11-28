@@ -329,3 +329,5 @@ figcaption{font-size:11px;color:var(--mute);text-align:center;margin-top:3px}
 .cb-speed{font-style:normal;margin-left:6px;padding:0 4px;border-radius:4px;background:rgba(0,0,0,.08);font-weight:700}
 .cb-speedrow input[type=range]{flex:1;min-width:0;accent-color:var(--mm)}
 .cb-speedrow b{font-variant-numeric:tabular-nums;min-width:44px}
+.cb-check em{font-style:normal;font-size:12px;font-weight:400;color:var(--mute)}
+.cb-check input{margin:0}

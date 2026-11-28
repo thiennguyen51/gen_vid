@@ -279,6 +279,7 @@ const BlockIn = z.object({
   image: z.string().optional().describe('Hình (đường dẫn tuyệt đối) làm màn hình trong điện thoại của block bước'),
   title: z.string().optional().describe('Tiêu đề (headline / title của template)'),
   title2: z.string().optional().describe('Tiêu đề cho lần bấm thứ 2 (block bước)'),
+  transition: z.boolean().optional().describe('Chạy chuyển cảnh cuối của template (template có transition trong list_templates: "text" = chữ rời đi + tối dần, "fade" = tối dần); mặc định tắt'),
   speed: z.number().min(0.5).max(2).optional().describe('Tốc độ animation của cả block: 0.5 (chậm, dài gấp đôi) – 2 (nhanh, ngắn một nửa); mặc định 1'),
   label: z.string().optional().describe('Nhãn block bước, mặc định "Bước N"'),
   inputs: Inputs,

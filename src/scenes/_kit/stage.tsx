@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { accepts, defaultValues, imageKey, parseImages, parseShots, type SceneConfig, type SceneDef, type SceneImages, type SceneVideos, type Values } from './types';
+import { leaveBlack, leaveDom, leaveOn, leaveT } from './leave';
+import { accepts, defaultValues, durationOf, imageKey, parseImages, parseShots, type SceneConfig, type SceneDef, type SceneImages, type SceneVideos, type Values } from './types';
 import { easeVars } from './anim';
 
 /* ---------- what an input set needs loaded ---------- */
@@ -38,12 +39,15 @@ export function Fit({ w, h, children }: { w: number; h: number; children: ReactN
 /** Design (DOM) version at time t. CSS animations inside are paused and seeked to t, so @keyframes scrub like the canvas. */
 export function DomStage({ scene, t, values }: { scene: SceneDef; t: number; values: Values }) {
   const ref = useRef<HTMLDivElement>(null);
+  const tOut = scene.leave && leaveOn(values) ? leaveT(scene.leave, t, durationOf(scene, values)) : 0;   // its exit, when switched on (leave.ts)
   useLayoutEffect(() => {
     ref.current?.getAnimations({ subtree: true }).forEach(a => { a.pause(); a.currentTime = t * 1000; });
+    if (scene.leave === 'text') leaveDom(ref.current, tOut, scene.height);
   });
   return (
     <div ref={ref} className="sc-dom" style={{ width: scene.width, height: scene.height, ...easeVars }}>
       <scene.Dom t={t} assets={scene.assets ?? {}} values={values} />
+      {scene.leave && <div className="sc-leave" style={{ opacity: leaveBlack(scene.leave, tOut) }} />}
     </div>
   );
 }

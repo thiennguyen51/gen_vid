@@ -9,6 +9,7 @@ export default defineScene<Values>({
   description: 'Theo "9x16_Video 10-15s- Gamer Context với AI" 0 – 4.36 s: thông báo SMS kiểu iOS rơi xuống lần lượt và xếp chồng (thẻ cũ bị đẩy xuống, nằm sau), số tiền {…} nháy hồng 3 lần; cả lớp phủ và nền phóng chậm. Số thông báo = số khối chữ.',
   kind: 'content',
   isNew: true,             // from src/scenes_extra
+  leave: 'fade',         // exit: dip to black (leave.ts)
   width: 1080,
   height: 1920,
   fps: 25,

@@ -18,11 +18,12 @@ import { saveBlob } from '../lib/screenshots';
 import { TemplateInputs, autoValues, editedFields } from './TemplateInputs';
 import { TemplateSelect } from './TemplatePreview';
 import { LibraryPanel } from './LibraryPanel';
+import { LEAVE_KEY } from '../scenes/_kit/leave';
 import { GroupHead, useCollapsed } from './Collapse';
 import '../scenes/_kit/scenes.css';
 
-/** speed: how fast the block's animation plays (×2 = twice as fast, half as long) */
-export type ClipBlock = { key: string; kind: SceneKind; label: string; sceneId: string; auto: Values; asset?: string | null; speed?: number };
+/** speed: how fast the block's animation plays (×2 = twice as fast, half as long) · transition: its template's exit at the end (off by default) */
+export type ClipBlock = { key: string; kind: SceneKind; label: string; sceneId: string; auto: Values; asset?: string | null; speed?: number; transition?: boolean };
 export type AssetKind = 'clip' | 'image' | 'audio';
 export type AssetRef = { id: string; label: string; kind: AssetKind };
 /** an item of the audio track */
@@ -62,6 +63,8 @@ type Props = {
   onReorder: (key: string, index: number) => void;
   /** a block stretched / squeezed on the timeline (or set in the Inspector): its animation speed */
   onSpeed: (key: string, speed: number) => void;
+  /** the block's exit (templates with `leave`) switched on / off */
+  onTransition: (key: string, on: boolean) => void;
   /** clip / image assets a step block can take */
   assets: AssetRef[];
   onAsset: (key: string, asset: string | null) => void;
@@ -116,6 +119,7 @@ function useSegments(blocks: ClipBlock[], edits: Record<string, Values>, wide: V
     const inputs = { ...b.auto, ...edits[b.key], ...sharedOf(b.sceneId, wide) };
     const v = defaultValues(scene.config);
     for (const k of Object.keys(v)) if (k in inputs && accepts(scene.config![k], inputs[k])) v[k] = inputs[k];
+    if (b.transition && scene.leave) v[LEAVE_KEY] = '1';   // its exit, switched on for this block
     const ck = b.sceneId + '\u0000' + JSON.stringify(v);
     used.add(ck);
     let values = cache.current.get(ck);
@@ -232,7 +236,7 @@ export function ClipBuilder(p: Props) {
     const ctl = new AbortController(); stop.current = ctl;
     setExporting(0); setErr(''); setPlaying(false);
     try {
-      const blob = await exportClip(segs.map((g): ClipSegment => ({ sceneId: g.b.sceneId, inputs: g.inputs, speed: g.speed })), x => setExporting(x), ctl.signal,
+      const blob = await exportClip(segs.map((g): ClipSegment => ({ sceneId: g.b.sceneId, inputs: g.inputs, speed: g.speed, transition: !!g.b.transition })), x => setExporting(x), ctl.signal,
         audio.filter(a => a.start < total).map(a => ({ url: a.url, start: a.start })), { w: F.w, h: F.h });
       saveBlob(blob, `${p.fileName}.mp4`);
     } catch (e) {
@@ -332,7 +336,7 @@ export function ClipBuilder(p: Props) {
       {/* top bar: brand · frame of the clip · export */}
       <header className="st-bar">
         <img src="/logo.png" alt="" />
-        <h1>MoMo Studio<span>Dựng clip hướng dẫn</span></h1>
+        <h1>MoMo Studio<span>Dựng clip siêu nhanh</span></h1>
         <div className="seg cb-frame" title="Khung của clip">
           {(Object.keys(FRAMES) as FrameId[]).map(f => <button key={f} className={f === p.frame ? 'on' : ''} onClick={() => p.onFrame(f)}>{FRAMES[f].label}</button>)}
         </div>
@@ -455,6 +459,13 @@ export function ClipBuilder(p: Props) {
                 <b>×{cur.speed}</b>
                 {cur.speed !== 1 && <button className="lnk" onClick={() => p.onSpeed(cur.b.key, 1)}>×1</button>}
               </label>
+              {cur.scene.leave && (
+                <label className="cb-asset cb-check">
+                  <span>Chuyển cảnh</span>
+                  <input type="checkbox" checked={!!cur.b.transition} onChange={e => p.onTransition(cur.b.key, e.target.checked)} />
+                  <em>{cur.scene.leave === 'text' ? 'chữ rời đi rồi tối dần ở cuối' : 'tối dần ở cuối'}</em>
+                </label>
+              )}
               <div className="hint" style={{ margin: '4px 0 8px' }}>
                 {cur.scene.description?.split('. ')[0]} · {cur.dur.toFixed(1)}s{cur.speed !== 1 ? ` (gốc ${cur.natural.toFixed(1)}s)` : ''}
                 {(() => { const n = editedFields(cur.b.sceneId, cur.b.auto, edits[cur.b.key] ?? {}).size; return n ? ` · ${n} input đã sửa` : ''; })()}
@@ -489,7 +500,7 @@ export function ClipBuilder(p: Props) {
                 onDragEnd={() => { setDragging(null); setDropAt(null); }}>
                 <b>{g.b.label}</b>
                 <span>{g.b.asset ? assetLabel(g.b.asset) : g.scene.title}</span>
-                <em>{bad ? 'không hợp khung' : `${g.dur.toFixed(1)}s`}{!bad && g.speed !== 1 && <i className="cb-speed">×{g.speed}</i>}</em>
+                <em>{bad ? 'không hợp khung' : `${g.dur.toFixed(1)}s`}{!bad && g.speed !== 1 && <i className="cb-speed">×{g.speed}</i>}{!bad && g.b.transition && g.scene.leave && <i className="cb-speed" title="Có chuyển cảnh cuối">↘</i>}</em>
                 {!bad && <i className="cb-blk-rz" title={`Kéo để co giãn: dài hơn = chậm hơn, ngắn hơn = nhanh hơn (${SPEED.min}× – ${SPEED.max}×) · bấm đúp: về ×1`}
                   onPointerDown={e => resize(e, g)} onMouseDown={e => e.preventDefault()} onClick={e => e.stopPropagation()}
                   onDoubleClick={e => { e.stopPropagation(); p.onSpeed(g.b.key, 1); }} />}
