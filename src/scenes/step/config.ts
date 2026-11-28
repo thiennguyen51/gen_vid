@@ -7,9 +7,9 @@ import { data, defineConfig, images, text, video, type ValuesOf } from '../_kit/
    Headline: mỗi dòng 1 hàng, chữ highlight trong "…". Headline 2 (không bắt buộc) thay headline khi tới lần bấm thứ 2.
    Mặc định: không có clip, 2 màn placeholder, chữ placeholder (vị trí highlight theo bước 3 của clip mẫu). */
 export const config = defineConfig({
-  label: text('Nhãn bước', 'Bước 1'),
-  headline: text('Headline (mỗi dòng 1 hàng, highlight trong "…")', 'Tiêu đề có "chữ chip"\ndòng thứ hai', true),
-  headline2: text('Headline 2 — cho lần bấm thứ 2 (để trống = giữ)', 'Tiêu đề lần bấm "thứ 2"', true),
+  label: text('Nhãn bước', 'Bước 1', false, { maxChars: 20 }),
+  headline: text('Headline (mỗi dòng 1 hàng, highlight trong "…")', 'Tiêu đề có "chữ chip"\ndòng thứ hai', true, { maxChars: 26, maxLines: 3 }),
+  headline2: text('Headline 2 — cho lần bấm thứ 2 (để trống = giữ)', 'Tiêu đề lần bấm "thứ 2"', true, { maxChars: 26, maxLines: 3 }),
   video: video('Đoạn clip (ưu tiên)', ''),   // mặc định không có clip → điện thoại hiện các màn placeholder
   subs: data('Các màn của đoạn clip', [
     { a: 7.41, b: 8.417, end: 9.283, tp: 9.233, post: .75, pend: 9.983, hl: [.8344, .1649, .1144, .0381], pop: null },

@@ -33,7 +33,7 @@ const dragAsset = (kind: Asset['kind'], id: string, url?: string) => ({
 });
 
 /** a block of the clip as the user set it: template + (step) the clip / image asset it takes */
-type BlockSpec = { key: string; kind: SceneKind; sceneId: string; asset: string | null };
+type BlockSpec = { key: string; kind: SceneKind; sceneId: string; asset: string | null; speed?: number };
 type AudioSpec = { key: string; asset: string; start: number };
 let seq = 0;
 /** the first template of a kind in a frame */
@@ -242,7 +242,7 @@ export default function App() {
         : a?.kind === 'image' ? { ...NO_ASSET, label, screens: JSON.stringify([{ src: a.url, hl: '', pop: '' }]) }
         : { ...NO_ASSET, label };
       return { key: b.key, kind: b.kind, label, sceneId: b.sceneId, asset: a && a.kind !== 'audio' ? a.id : null, auto };
-    });
+    }).map((x, i): ClipBlock => ({ ...x, speed: specs[i].speed ?? 1 }));
   })();
   /** add a block: cover first, end last, a step / clip before the end (or at `index`) */
   function addBlock(kind: SceneKind, asset: string | null = null, index?: number, sceneId?: string) {
@@ -408,6 +408,7 @@ export default function App() {
         onAdd={(kind, id, index) => addBlock(kind, null, index, id)}
         onRemove={key => { setSpecs(list => list.filter(b => b.key !== key)); setEdits(m => { const { [key]: _, ...rest } = m; return rest; }); }}
         onReorder={reorder}
+        onSpeed={(key, speed) => patch(key, { speed })}
         assets={assetRefs}
         onAsset={(key, asset) => patch(key, { asset })}
         onDropAsset={(asset, index) => asset.startsWith(LIB_ID) ? addBlock('step', libraryAsset(asset.slice(LIB_ID.length)), index)

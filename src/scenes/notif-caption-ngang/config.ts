@@ -1,9 +1,9 @@
 import { defineConfig, image, text, video, type ValuesOf } from '../_kit/types';
 
 export const config = defineConfig({
-  caption1: text('Caption 1 (chữ đầu bật từng chữ cái)', 'Caption dòng 1?', true),
-  caption2: text('Caption 2 (từ 2.16 s, mỗi dòng 1 hàng)', 'Caption 2 dòng 1\nCaption 2 dòng 2?', true),
-  notif: text('Thông báo (mỗi dòng 1 hàng; *…* in đậm)', 'Tiêu đề thông báo\nnội dung thông báo\ncó *chữ đậm.*', true),
+  caption1: text('Caption 1 (chữ đầu bật từng chữ cái)', 'Caption dòng 1?', true, { maxChars: 40, maxLines: 2 }),
+  caption2: text('Caption 2 (từ 2.16 s, mỗi dòng 1 hàng)', 'Caption 2 dòng 1\nCaption 2 dòng 2?', true, { maxChars: 40, maxLines: 3 }),
+  notif: text('Thông báo (mỗi dòng 1 hàng; *…* in đậm)', 'Tiêu đề thông báo\nnội dung thông báo\ncó *chữ đậm.*', true, { maxChars: 36, maxLines: 3 }),
   icon: image('Icon ứng dụng', '/momo/placeholder/icon_3d.svg'),
   bg: image('Cảnh 1 (ảnh)', '/momo/placeholder/clip_ngang.svg'),
   bg2: image('Cảnh 2 từ 2.16 s (ảnh, trống = giữ cảnh 1)', '/momo/placeholder/visual_ngang.svg'),

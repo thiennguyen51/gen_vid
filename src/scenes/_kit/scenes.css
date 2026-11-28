@@ -86,3 +86,6 @@
 .sc-num-box input{width:76px;text-align:right}
 .sc-img.over{outline:2px dashed var(--mm2);outline-offset:3px;border-radius:10px;background:#FFF5F9}
 .tag-new{display:inline-block;margin-left:6px;padding:0 6px;border-radius:6px;background:#FFE14D;color:#5A4500;font:700 10px/16px var(--f);font-style:normal;letter-spacing:.02em;vertical-align:middle}
+.sc-count{font-size:11px;color:var(--mute);margin-top:3px;font-variant-numeric:tabular-nums}
+.sc-count.over{color:#C0264E}
+.sc-field textarea.over,.sc-field input.over,.sc-shot textarea.over,.sc-shot input.over{border-color:#E0557A;background:#FFF6F8}

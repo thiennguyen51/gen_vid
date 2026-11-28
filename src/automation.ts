@@ -5,9 +5,9 @@
    Results too big for one call (MP4, screenshots) are kept in `results` and pulled in base64 chunks. */
 import { SCENES, sceneById } from './scenes/_kit/registry';
 import { loadSceneResources } from './scenes/_kit/stage';
-import { accepts, defaultValues, durationOf, parseImages, parseShots, posterOf, type SceneKind, type Values } from './scenes/_kit/types';
+import { accepts, defaultValues, durationOf, overLimit, parseImages, parseShots, posterOf, type SceneKind, type Values } from './scenes/_kit/types';
 import { clipDuration, canExportVideo, exportClip, FPS, type AudioItem, type ClipSegment } from './lib/exportVideo';
-import { FRAMES, clipWideValues, firstFor, fitsFrame, sameSize, sharedOf, type FrameId } from './components/ClipBuilder';
+import { FRAMES, SPEED, clipWideValues, firstFor, fitsFrame, sameSize, sharedOf, type FrameId } from './components/ClipBuilder';
 import { detectScenes, wholeVideoUnit } from './lib/detectScenes';
 import { refineTaps } from './lib/refineTaps';
 import { groupUnits, SPLIT_LEVELS, type SplitLevel } from './lib/groupUnits';
@@ -44,6 +44,8 @@ async function valuesOf(id: string, inputs: Values = {}) {
   const s = sceneOf(id), cfg = s.config ?? {}, v = defaultValues(cfg), unknown: string[] = [];
   for (const [k, val] of Object.entries(inputs)) {
     if (!(k in cfg)) { unknown.push(k); continue; }
+    { const f = cfg[k], over = f.type === 'text' ? overLimit(f, String(val)) : f.type === 'shots' ? parseShots(String(val)).map((s, i) => { const o = overLimit(f, s.text); return o && `cảnh ${i + 1}: ${o}`; }).filter(Boolean).join('; ') : '';
+      if (over) throw new Error(`"${k}" vượt giới hạn chữ của template ${id}: ${over}`); }
     if (!accepts(cfg[k], String(val))) { const f = cfg[k]; throw new Error(`"${k}" chỉ nhận: ${f.type === 'choice' ? f.options.map(o => o.value).join(', ') : f.type === 'number' ? `số từ ${f.min} đến ${f.max}` : ''}`); }
     v[k] = String(val);
   }
@@ -73,7 +75,8 @@ function describeTemplate(id: string) {
     fields: Object.entries(s.config ?? {}).map(([name, f]) => ({
       name, type: f.type, label: f.label,
       default: (f.default ?? '').length > DATA_MAX ? (f.default ?? '').slice(0, DATA_MAX) + '…' : (f.default ?? ''),
-      ...(f.type === 'text' ? { multiline: !!f.multiline } : {}),
+      ...(f.type === 'text' ? { multiline: !!f.multiline, ...(f.maxChars ? { maxChars: f.maxChars } : {}), ...(f.maxLines ? { maxLines: f.maxLines } : {}) } : {}),
+      ...(f.type === 'shots' && (f.maxChars || f.maxLines) ? { textLimit: { maxChars: f.maxChars, maxLines: f.maxLines } } : {}),
       ...(f.type === 'number' ? { min: f.min, max: f.max, unit: f.unit } : {}),
       ...(f.type === 'choice' ? { options: f.options.map(o => ({ value: o.value, label: o.label })) } : {}),
       ...(f.type === 'box' || f.type === 'boxes' ? { image: f.image } : {}),
@@ -84,6 +87,48 @@ function describeTemplate(id: string) {
 }
 
 /* ---------- frames ---------- */
+/* ---------- text layout probe (debug: text limits) ----------
+   Where the canvas version draws its text: every fillText / strokeText on a frame-sized canvas (the scene's, or a layer
+   of the same size) is recorded with its ink box in frame px and its font size on screen. One resource load for several
+   input sets; each set is drawn at the given fractions of its duration (+ its poster frame). */
+type TextBox = { text: string; x0: number; y0: number; x1: number; y1: number; px: number };
+async function textBoxes(id: string, sets: Values[], fracs: number[] = [.4, .55, .7, .85]) {
+  const first = await valuesOf(id, sets[0] ?? {}), scene = first.scene;
+  if (!scene.draw) throw new Error(`Template "${id}" chưa có bản canvas.`);
+  const res = await loadSceneResources(scene, first.values);
+  const c = document.createElement('canvas'); c.width = scene.width; c.height = scene.height;
+  const ctx = c.getContext('2d')!, P = CanvasRenderingContext2D.prototype, fill = P.fillText, stroke = P.strokeText;
+  let cur: TextBox[] = [];
+  function rec(this: CanvasRenderingContext2D, text: string, x: number, y: number) {
+    const s = String(text);
+    if (!s.trim() || this.canvas.width !== scene.width || this.canvas.height !== scene.height || this.globalAlpha < .01) return;
+    const m = this.measureText(s), T = this.getTransform();
+    const pts = [[x - m.actualBoundingBoxLeft, y - m.actualBoundingBoxAscent], [x + m.actualBoundingBoxRight, y - m.actualBoundingBoxAscent],
+      [x - m.actualBoundingBoxLeft, y + m.actualBoundingBoxDescent], [x + m.actualBoundingBoxRight, y + m.actualBoundingBoxDescent]]
+      .map(([px, py]) => [T.a * px + T.c * py + T.e, T.b * px + T.d * py + T.f]);
+    const size = parseFloat(/([\d.]+)px/.exec(this.font)?.[1] ?? '0') * Math.hypot(T.a, T.b);
+    cur.push({ text: s, x0: Math.min(...pts.map(p => p[0])), y0: Math.min(...pts.map(p => p[1])), x1: Math.max(...pts.map(p => p[0])), y1: Math.max(...pts.map(p => p[1])), px: size });
+  }
+  P.fillText = function (this: CanvasRenderingContext2D, ...a: Parameters<typeof fill>) { rec.call(this, a[0], a[1], a[2]); return fill.apply(this, a); };
+  P.strokeText = function (this: CanvasRenderingContext2D, ...a: Parameters<typeof stroke>) { rec.call(this, a[0], a[1], a[2]); return stroke.apply(this, a); };
+  const out: { dur: number; frames: { t: number; boxes: TextBox[] }[] }[] = [];
+  try {
+    for (const inputs of sets) {
+      const { values } = await valuesOf(id, inputs), dur = durationOf(scene, values);
+      const times = [...fracs.map(f => f * dur), posterOf(scene, values)].map(t => Math.max(0, Math.min(dur, t)));
+      const frames = [];
+      for (const t of times) {
+        cur = [];
+        ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.clearRect(0, 0, c.width, c.height);
+        ctx.save(); scene.draw(ctx, t, res.images, values, res.videos); ctx.restore();
+        frames.push({ t: +t.toFixed(3), boxes: cur });
+      }
+      out.push({ dur, frames });
+    }
+  } finally { P.fillText = fill; P.strokeText = stroke; res.release(); }
+  return { width: scene.width, height: scene.height, sets: out };
+}
+
 async function renderFrames(id: string, inputs: Values, times: (number | 'poster')[], maxSize: number, type: 'png' | 'jpeg') {
   const { scene, values, unknown } = await valuesOf(id, inputs);
   if (!scene.draw) throw new Error(`Template "${id}" chưa có bản canvas, chưa render được.`);
@@ -141,14 +186,14 @@ async function audioTrack(items: AudioIn[] = []): Promise<(AudioItem & { dur: nu
 }
 
 /* ---------- video ---------- */
-type Segment = { template: string; inputs?: Values };
+type Segment = { template: string; inputs?: Values; speed?: number };
 async function segmentsOf(segs: Segment[]): Promise<{ segs: ClipSegment[]; unknown: string[]; size: { w: number; h: number } }> {
   const out: ClipSegment[] = [], unknown: string[] = [];
   // clip-wide fields (logo, colour set…): the first segment that sets one sets it for all
   const wide = clipWideValues(segs.map(g => ({ sceneId: g.template, inputs: g.inputs ?? {} })));
   for (const [i, g] of segs.entries()) {
     const r = await valuesOf(g.template, { ...g.inputs, ...sharedOf(g.template, wide) });
-    out.push({ sceneId: g.template, inputs: r.values });
+    out.push({ sceneId: g.template, inputs: r.values, speed: g.speed });
     unknown.push(...r.unknown.map(k => `đoạn ${i + 1} (${g.template}): ${k}`));
   }
   // square templates fit any frame (letterboxed); the others must share one size — the video's
@@ -234,7 +279,7 @@ async function stepImages(id: string, h: number, only?: number[]) {
 type BuildBlock = {
   kind?: SceneKind; template?: string;
   clip?: { analysis_id: string; segment: number }; image?: string;
-  title?: string; title2?: string; label?: string; inputs?: Values;
+  title?: string; title2?: string; label?: string; inputs?: Values; speed?: number;
 };
 const NO_ASSET: Values = { headline: TEMP_TITLE, headline2: '', video: '', subs: '[]', screens: '[]' };
 const tplFor = (kind: SceneKind, f: FrameId) => firstFor(SCENES.filter(sc => sc.kind === kind), f);
@@ -272,7 +317,8 @@ async function buildClip(frame: FrameId, blocks: BuildBlock[], audio: AudioIn[] 
     if (b.label != null) auto.label = b.label;
     // keep only the fields the template declares (automatic ones it does not use are not "unknown")
     const own = Object.fromEntries(Object.entries(auto).filter(([k]) => k in cfg));
-    segs.push({ template, inputs: { ...own, ...b.inputs } });
+    if (b.speed != null && !(b.speed >= SPEED.min && b.speed <= SPEED.max)) throw new Error(`${at}: speed chỉ nhận ${SPEED.min} – ${SPEED.max}`);
+    segs.push({ template, inputs: { ...own, ...b.inputs }, speed: b.speed });
   }
   const r = await segmentsOf(segs), track = await audioTrack(audio);
   const total = clipDuration(r.segs);
@@ -304,7 +350,7 @@ function tutorial(id: string, steps: StepIn[], cover: Block | null, end: Block |
 
 const studio = {
   ready: true,
-  listTemplates, describeTemplate, renderFrames, renderVideo,
+  listTemplates, describeTemplate, renderFrames, renderVideo, textBoxes,
   analyze, relevel, stepImages, buildClip, tutorial,
   pull, drop: (key: string) => results.delete(key),
 };

@@ -21,7 +21,8 @@ import { LibraryPanel } from './LibraryPanel';
 import { GroupHead, useCollapsed } from './Collapse';
 import '../scenes/_kit/scenes.css';
 
-export type ClipBlock = { key: string; kind: SceneKind; label: string; sceneId: string; auto: Values; asset?: string | null };
+/** speed: how fast the block's animation plays (×2 = twice as fast, half as long) */
+export type ClipBlock = { key: string; kind: SceneKind; label: string; sceneId: string; auto: Values; asset?: string | null; speed?: number };
 export type AssetKind = 'clip' | 'image' | 'audio';
 export type AssetRef = { id: string; label: string; kind: AssetKind };
 /** an item of the audio track */
@@ -59,6 +60,8 @@ type Props = {
   onRemove: (key: string) => void;
   /** move block `key` to position `index` (index in the list without it) */
   onReorder: (key: string, index: number) => void;
+  /** a block stretched / squeezed on the timeline (or set in the Inspector): its animation speed */
+  onSpeed: (key: string, speed: number) => void;
   /** clip / image assets a step block can take */
   assets: AssetRef[];
   onAsset: (key: string, asset: string | null) => void;
@@ -97,7 +100,10 @@ export function clipWideValues(blocks: { sceneId: string; inputs: Values }[], ch
 export const sharedOf = (sceneId: string, wide: Values): Values =>
   Object.fromEntries(Object.entries(sceneById(sceneId)?.config ?? {}).filter(([k, f]) => f.shared && k in wide).map(([k]) => [k, wide[k]]));
 
-type Seg = { b: ClipBlock; scene: RegisteredScene; values: Values; inputs: Values; dur: number; start: number };
+/** natural: the template's own length · speed: its playback speed · dur: its length on the timeline (natural / speed) */
+type Seg = { b: ClipBlock; scene: RegisteredScene; values: Values; inputs: Values; natural: number; speed: number; dur: number; start: number };
+export const SPEED = { min: .5, max: 2 };   // a block plays at ×0.5 (twice as long) … ×2 (half as long)
+const clampSpeed = (s: number) => Math.round(Math.min(SPEED.max, Math.max(SPEED.min, s)) * 100) / 100;
 
 /** values of a template from inputs, cached by content so the stages keep their resources while nothing changes */
 function useSegments(blocks: ClipBlock[], edits: Record<string, Values>, wide: Values): Seg[] {
@@ -114,8 +120,9 @@ function useSegments(blocks: ClipBlock[], edits: Record<string, Values>, wide: V
     used.add(ck);
     let values = cache.current.get(ck);
     if (!values) { values = v; cache.current.set(ck, values); }
-    const dur = Math.max(1 / FPS, Math.round(durationOf(scene, values) * FPS) / FPS);
-    const s = { b, scene, values, inputs, dur, start };
+    const natural = durationOf(scene, values), speed = b.speed ?? 1;
+    const dur = Math.max(1 / FPS, Math.round(natural / speed * FPS) / FPS);
+    const s = { b, scene, values, inputs, natural, speed, dur, start };
     start += dur;
     return [s];
   });
@@ -225,7 +232,7 @@ export function ClipBuilder(p: Props) {
     const ctl = new AbortController(); stop.current = ctl;
     setExporting(0); setErr(''); setPlaying(false);
     try {
-      const blob = await exportClip(segs.map((g): ClipSegment => ({ sceneId: g.b.sceneId, inputs: g.inputs })), x => setExporting(x), ctl.signal,
+      const blob = await exportClip(segs.map((g): ClipSegment => ({ sceneId: g.b.sceneId, inputs: g.inputs, speed: g.speed })), x => setExporting(x), ctl.signal,
         audio.filter(a => a.start < total).map(a => ({ url: a.url, start: a.start })), { w: F.w, h: F.h });
       saveBlob(blob, `${p.fileName}.mp4`);
     } catch (e) {
@@ -242,7 +249,7 @@ export function ClipBuilder(p: Props) {
     addEventListener('pointermove', move); addEventListener('pointerup', up);
   };
   /** select a block and show its poster frame (the start of a block is often its entrance — an empty card) */
-  const pick = (g: Seg) => { if (sel === g.b.key) { setSel(null); return; } setSel(g.b.key); setPlaying(false); setT(g.start + Math.min(g.dur - 1 / FPS, posterOf(g.scene, g.values))); };
+  const pick = (g: Seg) => { if (sel === g.b.key) { setSel(null); return; } setSel(g.b.key); setPlaying(false); setT(g.start + Math.min(g.dur - 1 / FPS, posterOf(g.scene, g.values) / g.speed)); };
 
   /* ---------- timeline: video track drag & drop ---------- */
   const blocksEl = useRef<HTMLDivElement>(null);
@@ -279,6 +286,16 @@ export function ClipBuilder(p: Props) {
     const a = parseDrag(e.dataTransfer);
     if (a && a.kind !== 'audio') p.onDropAsset(a.id, i);
     else if (a?.kind === 'audio') p.onAudioAdd(a.id, Math.min(timeAt(e.clientX), Math.max(0, total - .1)));
+  };
+
+  /* ---------- timeline: stretch / squeeze a block (its right edge) = slower / faster animation ---------- */
+  const resize = (e: React.PointerEvent, g: Seg) => {
+    e.preventDefault(); e.stopPropagation();
+    const x0 = e.clientX, pxPerS = track.current!.getBoundingClientRect().width / scale, d0 = g.dur;   // px per second at the start
+    setPlaying(false);
+    const move = (ev: PointerEvent) => p.onSpeed(g.b.key, clampSpeed(g.natural / Math.max(1 / FPS, d0 + (ev.clientX - x0) / pxPerS)));
+    const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); };
+    addEventListener('pointermove', move); addEventListener('pointerup', up);
   };
 
   /* ---------- timeline: audio track ---------- */
@@ -374,7 +391,7 @@ export function ClipBuilder(p: Props) {
               <Fit w={F.w} h={F.h}>
                 {segs.map((g, i) => {
                   const show = still ? g.b.key === curSeg!.b.key : i === at;
-                  const lt = still ? posterOf(g.scene, g.values) : i === at ? Math.min(g.dur, t - g.start) : 0;
+                  const lt = still ? posterOf(g.scene, g.values) : i === at ? Math.min(g.natural, (t - g.start) * g.speed) : 0;   // the template's own time
                   return <SegStage key={g.b.key + '|' + g.b.sceneId} scene={g.scene} values={g.values} t={show ? lt : 0} active={show} frame={F} />;
                 })}
               </Fit>
@@ -431,8 +448,15 @@ export function ClipBuilder(p: Props) {
                   </select>
                 </label>
               )}
+              <label className="cb-asset cb-speedrow">
+                <span>Tốc độ</span>
+                <input type="range" min={Math.log2(SPEED.min)} max={Math.log2(SPEED.max)} step={.01} value={Math.log2(cur.speed)}
+                  onChange={e => p.onSpeed(cur.b.key, clampSpeed(2 ** Number(e.target.value)))} />
+                <b>×{cur.speed}</b>
+                {cur.speed !== 1 && <button className="lnk" onClick={() => p.onSpeed(cur.b.key, 1)}>×1</button>}
+              </label>
               <div className="hint" style={{ margin: '4px 0 8px' }}>
-                {cur.scene.description?.split('. ')[0]} · {cur.dur.toFixed(1)}s
+                {cur.scene.description?.split('. ')[0]} · {cur.dur.toFixed(1)}s{cur.speed !== 1 ? ` (gốc ${cur.natural.toFixed(1)}s)` : ''}
                 {(() => { const n = editedFields(cur.b.sceneId, cur.b.auto, edits[cur.b.key] ?? {}).size; return n ? ` · ${n} input đã sửa` : ''; })()}
               </div>
               {sharedL.length > 0 && <div className="hint" style={{ margin: '0 0 8px' }}>{sharedL.join(', ')}: dùng chung cả clip — đổi ở đây thì mọi block đổi theo.</div>}
@@ -460,12 +484,15 @@ export function ClipBuilder(p: Props) {
               <button key={g.b.key} draggable
                 className={`cb-blk k-${g.b.kind}` + (g.b.key === sel ? ' sel' : '') + (playing && i === at ? ' now' : '') + (dragging === g.b.key ? ' drag' : '') + (bad ? ' bad' : '')}
                 style={bad ? { flex: '0 0 96px' } : { flexGrow: g.dur }} onClick={() => bad ? setSel(g.b.key) : pick(g)}
-                title={bad ? `${g.b.label} · ${g.scene.title}: không hợp khung ${F.label} — bỏ qua` : `${g.b.label} · ${g.scene.title} · ${g.dur.toFixed(1)}s — kéo để đổi thứ tự`}
+                title={bad ? `${g.b.label} · ${g.scene.title}: không hợp khung ${F.label} — bỏ qua` : `${g.b.label} · ${g.scene.title} · ${g.dur.toFixed(1)}s${g.speed !== 1 ? ` (×${g.speed})` : ''} — kéo để đổi thứ tự, kéo mép phải để co giãn`}
                 onDragStart={e => { e.dataTransfer.setData(BLOCK_MIME, g.b.key); e.dataTransfer.effectAllowed = 'move'; setDragging(g.b.key); }}
                 onDragEnd={() => { setDragging(null); setDropAt(null); }}>
                 <b>{g.b.label}</b>
                 <span>{g.b.asset ? assetLabel(g.b.asset) : g.scene.title}</span>
-                <em>{bad ? 'không hợp khung' : `${g.dur.toFixed(1)}s`}</em>
+                <em>{bad ? 'không hợp khung' : `${g.dur.toFixed(1)}s`}{!bad && g.speed !== 1 && <i className="cb-speed">×{g.speed}</i>}</em>
+                {!bad && <i className="cb-blk-rz" title={`Kéo để co giãn: dài hơn = chậm hơn, ngắn hơn = nhanh hơn (${SPEED.min}× – ${SPEED.max}×) · bấm đúp: về ×1`}
+                  onPointerDown={e => resize(e, g)} onMouseDown={e => e.preventDefault()} onClick={e => e.stopPropagation()}
+                  onDoubleClick={e => { e.stopPropagation(); p.onSpeed(g.b.key, 1); }} />}
               </button>
             ); })}
             {dropAt != null && all.length > 0 && <i className="cb-drop" style={{ left: markerLeft(dropAt) }} />}

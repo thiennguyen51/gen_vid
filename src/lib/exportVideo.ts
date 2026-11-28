@@ -9,7 +9,8 @@ import { loadSceneResources } from '../scenes/_kit/stage';
 import { defaultValues, durationOf, type Values } from '../scenes/_kit/types';
 
 /** one block of the clip: a scene template and the inputs passed to it by field name (as in TemplatePreview) */
-export type ClipSegment = { sceneId: string; inputs: Values };
+/** speed: how fast the block's animation plays (×2 = twice as fast, half as long; default 1) */
+export type ClipSegment = { sceneId: string; inputs: Values; speed?: number };
 
 export const FPS = 30;
 const BITRATE = 12e6;      // legacy MediaRecorder: 12 Mbps
@@ -23,9 +24,10 @@ const valuesOf = (sceneId: string, inputs: Values) => {
   return v;
 };
 
+/** frames of a block: its template's length at its speed */
+export const segFrames = (g: ClipSegment) => Math.max(1, Math.round(durationOf(sceneById(g.sceneId)!, valuesOf(g.sceneId, g.inputs)) / (g.speed || 1) * FPS));
 /** total length (s) of the clip */
-export const clipDuration = (segs: ClipSegment[]) =>
-  segs.reduce((s, g) => s + Math.round(durationOf(sceneById(g.sceneId)!, valuesOf(g.sceneId, g.inputs)) * FPS) / FPS, 0);
+export const clipDuration = (segs: ClipSegment[]) => segs.reduce((s, g) => s + segFrames(g) / FPS, 0);
 
 async function pickCodec(width: number, height: number) {
   // H.264 High / Main / Baseline, level 4.0 (1920×1080 @ 30)
@@ -105,7 +107,7 @@ export async function exportClip(segs: ClipSegment[], onP?: (p: number) => void,
       const scene = scenes[s]!, values = valuesOf(segs[s].sceneId, segs[s].inputs);
       const res = await loadSceneResources(scene, values);
       try {
-        const frames = Math.round(durationOf(scene, values) * FPS);
+        const frames = segFrames(segs[s]), speed = segs[s].speed || 1, natural = durationOf(scene, values);
         // another size: drawn on its own canvas, then contained in the frame
         const own = scene.width === width && scene.height === height ? null : Object.assign(document.createElement('canvas'), { width: scene.width, height: scene.height });
         const g = own ? own.getContext('2d')! : ctx, k = Math.min(width / scene.width, height / scene.height);
@@ -121,7 +123,7 @@ export async function exportClip(segs: ClipSegment[], onP?: (p: number) => void,
         for (let f = 0; f < frames; f++) {
           if (signal?.aborted) throw new DOMException('Đã dừng', 'AbortError');
           if (failed) throw failed;
-          const t = f / FPS;
+          const t = Math.min(natural, f / FPS * speed);   // the template's own time
           // a draw asks its <video> to seek; the frame is right once the seek has landed → draw again
           for (let tries = 0; tries < 5; tries++) {
             paint(t);

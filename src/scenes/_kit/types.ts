@@ -7,7 +7,9 @@ export type SceneImages = Record<string, HTMLImageElement>;
 export type SceneVideos = Record<string, HTMLVideoElement>;
 
 /* ---------- config: what the user can change in the viewer ---------- */
-export type TextField = { type: 'text'; label: string; default: string; multiline?: boolean };
+/** limits a template sets on its text (it knows its own layout): characters per line (markup not counted), lines */
+export type TextLimit = { maxChars?: number; maxLines?: number };
+export type TextField = { type: 'text'; label: string; default: string; multiline?: boolean } & TextLimit;
 /** a number in [min, max] (value: its decimal string), e.g. a position in px */
 export type NumberField = { type: 'number'; label: string; default: string; min: number; max: number; step: number; unit: string };
 export type ImageField = { type: 'image'; label: string; default?: string };     // url ('' / missing = no image)
@@ -27,7 +29,7 @@ export type DataField = { type: 'data'; label: string; default: string };
 export type ImagesField = { type: 'images'; label: string; boxes: Record<string, string>; default: string };
 export type ImageItem = { src: string } & Record<string, string>;     // region values are "x,y,w,h" ('' = none)
 /** a list of shots, in order: each one picture or video clip + its text (e.g. one notification per shot): JSON `ShotItem[]` */
-export type ShotsField = { type: 'shots'; label: string; textLabel: string; multiline: boolean; default: string };
+export type ShotsField = { type: 'shots'; label: string; textLabel: string; multiline: boolean; default: string } & TextLimit;   // limit: the text of each shot
 export type ShotItem = { src: string; kind: 'image' | 'video'; text: string };
 /** shared: one value for the whole clip (Dựng clip) — brand inputs like the logo or the colour set: changed on one block,
     every block follows; a new block takes the clip's value */
@@ -38,7 +40,19 @@ export type SceneConfig = Record<string, Field>;
 export type Values = Record<string, string>;
 export type ValuesOf<C extends SceneConfig> = { [K in keyof C]: string };
 
-export const text = (label: string, value: string, multiline = false): TextField => ({ type: 'text', label, default: value, multiline });
+export const text = (label: string, value: string, multiline = false, limit: TextLimit = {}): TextField => ({ type: 'text', label, default: value, multiline, ...limit });
+/** how long a text is, as the limits count it: the longest line without markup (*…*, "…", […], _…_, {…}) and the lines */
+export function textSize(v: string) {
+  const lines = v.split('\n').filter(l => l.trim());
+  return { chars: Math.max(0, ...lines.map(l => l.replace(/[*"“”_\[\]{}]/g, '').trim().length)), lines: lines.length };
+}
+/** what is over the limits of a text ('' = fits) */
+export function overLimit(f: TextLimit, v: string) {
+  const s = textSize(v), out: string[] = [];
+  if (f.maxChars && s.chars > f.maxChars) out.push(`dòng dài nhất ${s.chars} ký tự (tối đa ${f.maxChars})`);
+  if (f.maxLines && s.lines > f.maxLines) out.push(`${s.lines} dòng (tối đa ${f.maxLines})`);
+  return out.join(', ');
+}
 /** number(nhãn, mặc định, { min, max, step?, unit? }) — read with Number(v.x) */
 export const number = (label: string, value: number, o: { min: number; max: number; step?: number; unit?: string }): NumberField =>
   ({ type: 'number', label, default: String(value), min: o.min, max: o.max, step: o.step ?? 1, unit: o.unit ?? '' });
@@ -65,8 +79,8 @@ export function parseImages(s: string | undefined): ImageItem[] {
 }
 /** shots(nhãn, nhãn chữ, mặc định, nhiều dòng?) — each item: { src, kind ('image' | 'video'; guessed from the file name when
     missing), text }. The canvas finds shot i in `images` (picture) or `videos` (clip) under imageKey(field, i). */
-export const shots = (label: string, textLabel: string, items: { src: string; kind?: ShotItem['kind']; text: string }[] = [], multiline = true): ShotsField =>
-  ({ type: 'shots', label, textLabel, multiline, default: JSON.stringify(items.map(shotOf)) });
+export const shots = (label: string, textLabel: string, items: { src: string; kind?: ShotItem['kind']; text: string }[] = [], multiline = true, limit: TextLimit = {}): ShotsField =>
+  ({ type: 'shots', label, textLabel, multiline, default: JSON.stringify(items.map(shotOf)), ...limit });
 const isVideoURL = (u: string) => /\.(mp4|m4v|mov|webm)([?#]|$)/i.test(u);
 const shotOf = (x: { src?: unknown; kind?: unknown; text?: unknown }): ShotItem => {
   const src = typeof x.src === 'string' ? x.src : '';

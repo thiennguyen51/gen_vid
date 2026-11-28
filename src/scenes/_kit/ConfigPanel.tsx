@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { accepts, formatBox, parseBox, parseBoxes, parseImages, parseShots, type ShotItem, type ShotsField, type ColorField, type Field, type ImageField, type ImageItem, type ImagesField, type NumberField, type SceneConfig, type Values, type VideoField } from './types';
+import { accepts, formatBox, overLimit, parseBox, textSize, type TextLimit, parseBoxes, parseImages, parseShots, type ShotItem, type ShotsField, type ColorField, type Field, type ImageField, type ImageItem, type ImagesField, type NumberField, type SceneConfig, type Values, type VideoField } from './types';
 import { HighlightEditor, boxStyle } from '../../components/HighlightEditor';
 import { LibraryPanel } from '../../components/LibraryPanel';
 
@@ -56,9 +56,30 @@ function FieldInput({ f, value, values, onChange }: { f: Field; value: string; v
   );
   if (f.type === 'color') return <ColorInput f={f} value={value} onChange={onChange} />;
   if (f.type === 'image') return <ImageInput f={f} value={value} onChange={onChange} />;
-  return f.multiline
-    ? <textarea rows={3} value={value} onChange={e => onChange(e.target.value)} />
-    : <input type="text" value={value} onChange={e => onChange(e.target.value)} />;
+  return <LimitedText f={f} value={value} onChange={onChange} />;
+}
+
+/** "18 / 26 ký tự · 2 / 3 dòng" under a text with limits; red (with what is over) once over them — a warning, the text is kept */
+function LimitCount({ f, value }: { f: TextLimit; value: string }) {
+  if (!f.maxChars && !f.maxLines) return null;
+  const s = textSize(value), over = overLimit(f, value);
+  return (
+    <div className={'sc-count' + (over ? ' over' : '')} title={over ? 'Vượt giới hạn của template: chữ có thể tràn hoặc đè lên hình' : undefined}>
+      {f.maxChars ? `${s.chars} / ${f.maxChars} ký tự` : ''}{f.maxChars && f.maxLines ? ' · ' : ''}{f.maxLines ? `${s.lines} / ${f.maxLines} dòng` : ''}
+      {over && <b> · vượt giới hạn</b>}
+    </div>
+  );
+}
+function LimitedText({ f, value, onChange, rows = 3 }: { f: TextLimit & { multiline?: boolean }; value: string; onChange: (v: string) => void; rows?: number }) {
+  const cls = overLimit(f, value) ? 'over' : undefined;
+  return (
+    <>
+      {f.multiline
+        ? <textarea className={cls} rows={rows} value={value} onChange={e => onChange(e.target.value)} />
+        : <input className={cls} type="text" value={value} onChange={e => onChange(e.target.value)} />}
+      <LimitCount f={f} value={value} />
+    </>
+  );
 }
 
 /** typed number: kept as a draft while it is out of range / incomplete, applied once it is valid */
@@ -193,9 +214,7 @@ function ShotsInput({ f, value, onChange }: { f: ShotsField; value: string; onCh
               {!it.src ? <span>+</span> : it.kind === 'video' ? <video src={it.src} muted playsInline preload="metadata" /> : <img src={it.src} alt="" />}
             </div>
             <label>{f.textLabel}
-              {f.multiline
-                ? <textarea rows={3} value={it.text} onChange={e => save(items.map((x, j) => j === i ? { ...x, text: e.target.value } : x))} />
-                : <input type="text" value={it.text} onChange={e => save(items.map((x, j) => j === i ? { ...x, text: e.target.value } : x))} />}
+              <LimitedText f={f} value={it.text} onChange={t => save(items.map((x, j) => j === i ? { ...x, text: t } : x))} />
             </label>
           </div>
         </div>

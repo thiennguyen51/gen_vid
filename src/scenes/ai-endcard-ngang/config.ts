@@ -14,9 +14,9 @@ const colorFields = (d: { pink: string; ink: string }) => ({
 
 /* End card of 0331 Demo AI.mp4 (15.5–18 s): headline + row + "Ví Trả Sau" pill on the left, over footage. */
 export const config = defineConfig({
-  headline: text(`Tiêu đề đậm ${RICH}`, '*Tiêu đề dòng 1*\n*Tiêu đề dòng 2*\n*Tiêu đề dòng 3*', true),
-  sub: text(`Dòng chữ thường ${RICH}`, 'Dòng chữ thường.', true),
-  label: text('Chữ trên nút', 'Nhãn nút'),
+  headline: text(`Tiêu đề đậm ${RICH}`, '*Tiêu đề dòng 1*\n*Tiêu đề dòng 2*\n*Tiêu đề dòng 3*', true, { maxChars: 20, maxLines: 4 }),
+  sub: text(`Dòng chữ thường ${RICH}`, 'Dòng chữ thường.', true, { maxChars: 28, maxLines: 2 }),
+  label: text('Chữ trên nút', 'Nhãn nút', false, { maxChars: 20 }),
   ...footageFields('/momo/placeholder/clip_ngang.svg'),
   ...colorFields(END_COLORS),
 });

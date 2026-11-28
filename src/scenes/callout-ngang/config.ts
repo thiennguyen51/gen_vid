@@ -14,9 +14,9 @@ const colorFields = (d: { pink: string; ink: string }) => ({
 
 /* Card on the right + "Ví Trả Sau" pill, over footage (0401.mp4 18.37–22 s). */
 export const config = defineConfig({
-  headline: text(`Dòng chữ đậm ${RICH}`, 'Dòng chữ đậm 1\nDòng chữ đậm 2\nDòng chữ đậm 3', true),
-  sub: text(`Dòng chữ thường ${RICH}`, 'dòng chữ thường', true),
-  label: text('Chữ trên nút', 'Nhãn nút'),
+  headline: text(`Dòng chữ đậm ${RICH}`, 'Dòng chữ đậm 1\nDòng chữ đậm 2\nDòng chữ đậm 3', true, { maxChars: 30, maxLines: 3 }),
+  sub: text(`Dòng chữ thường ${RICH}`, 'dòng chữ thường', true, { maxChars: 36, maxLines: 2 }),
+  label: text('Chữ trên nút', 'Nhãn nút', false, { maxChars: 20 }),
   ...footageFields('/momo/placeholder/clip_ngang.svg'),
   ...colorFields(NGANG_COLORS),
   bar: color('Màu ô đặc của thanh', NGANG_COLORS.bar),
