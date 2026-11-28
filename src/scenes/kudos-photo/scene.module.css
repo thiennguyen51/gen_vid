@@ -1,0 +1,42 @@
+/* kudos-photo (Scene.tsx). px measured on kudos.mp4 (1920×1080); the canvas twin (canvas.ts) draws from the TS constants
+   named next to each value (shared.ts) — change both.
+   Inline (Scene.tsx): what changes with t (row rise, chip opening, card clip-path, photo slide) and the text layout
+   computed from font metrics (x / baseline / size of each run). */
+.root{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden}   /* W × H */
+
+/* ---------- backdrop: flat pink + the soft white wave stripes on the right ---------- */
+.bg{position:absolute;left:0;top:0;width:1920px;height:1080px;background:#FDEBF4}   /* W × H, = BG */
+.plate{position:absolute;left:1200px;top:0;width:720px;height:1080px}               /* = PLATE: cropped from the clip, left of it the bg is flat */
+
+/* footer: momo logo + "Kudos" badge, 430×114 at (95, 908) = FOOTER */
+.footer{position:absolute;left:95px;top:908px;width:430px;height:114px}
+
+/* ---------- "3 Bands" strip on the right edge: 54×947 at (1805, 69) = BANDS.x / .y ----------
+   3 groups (top 0 / 368 / 736 = BANDS.groups) of 2 × 8 cells 27 × 26.375 (BANDS.cw / .ch), each drawn .5 px taller to
+   cover the seams; left / top per cell inline. Solid #F489B9 (= BANDS.solid) or the "mo mo" texture (--tex =
+   ASSET.bandTex); the pattern changes every 0.187 s (bandTick) */
+.bands{position:absolute;left:1805px;top:69px}
+.cell{position:absolute;width:27px;height:26.875px}
+.solid{background:#F489B9}
+.tex{background:var(--tex) 0 0 / 27px 26.875px no-repeat}
+
+/* ---------- text column (textLines in shared.ts) ----------
+   one span per run, pen at (x, baseline): line-height = font ascent + descent, top = baseline − ascent (lineBox).
+   x / baseline / size / colour (#000, *…* rows #EA3C95 = INK / PINK) come from PHOTO_HEAD / PHOTO_SUB in shared.ts */
+.text{position:absolute;white-space:pre}
+.display{font-family:var(--fd);font-weight:400}   /* Momo Trust Display = FD */
+.sans{font-family:var(--f);font-weight:400}       /* Momo Trust Sans = FS */
+
+/* chip […]: a box opening from its centre (left / width of t) clips the "/" stripes of the whole chip (#EA3C95 on
+   #95005F = CHIP_A / CHIP_B, period 32, dark 11.5, anchored to the frame: CHIP_STRIPES + stripesCss); box 96/87.5 and
+   text 81/87.5 of the row's size, 15.5/87.5 padding (CHIP in shared.ts) */
+.chip{position:absolute;overflow:hidden;border-radius:5px}   /* = CHIP_STRIPES.radius */
+.stripes{position:absolute;top:0}
+.chipText{color:#fff}
+
+/* ---------- notched card: frame-sized, shaped by a clip-path rebuilt per frame (cardPts + roundPath in shared.ts) ---------- */
+.card{position:absolute;left:0;top:0;width:1920px;height:1080px;background:var(--card)}   /* --card: config colour */
+
+/* photo: the card's bounding box, 902 × 958 px at x 960, y 60, cropped to fill (twin: PHOTO in shared.ts).
+   Its left edge is set inline per frame: PHOTO.x plus 0.82 times the card's offset (CONTENT_K and photoIn) */
+.photo{position:absolute;top:60px;width:902px;height:958px;object-fit:cover}

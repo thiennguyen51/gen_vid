@@ -1,0 +1,14 @@
+/* Fixed styling of the Design version. Opacity, blur and zoom change with t (endAt() in shared.ts, inline); the
+   logo / badge boxes come from lockup() (they follow the badge picture's aspect, inline); the colour is --color. */
+
+/* frame 1080 × 1920 (= W, H in shared.ts), flat colour (#FBC5DC sampled) */
+.root{position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:hidden;background:var(--color)}
+.shot, .overlay, .lockup{position:absolute;left:0;top:0;width:1080px;height:1920px}
+
+/* the shot before the logo, fading linearly to the flat colour (overlay opacity inline) */
+.shot{object-fit:cover}
+.overlay{background:var(--color)}
+
+/* dark "momo" + partner badge: faded in from a blur, zooming out slowly about the frame centre (scale inline) */
+.lockup{transform-origin:540px 960px}                    /* = ZOOM_C in shared.ts */
+.logo, .badge{position:absolute}

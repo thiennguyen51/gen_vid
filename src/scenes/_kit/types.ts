@@ -8,6 +8,8 @@ export type SceneVideos = Record<string, HTMLVideoElement>;
 
 /* ---------- config: what the user can change in the viewer ---------- */
 export type TextField = { type: 'text'; label: string; default: string; multiline?: boolean };
+/** a number in [min, max] (value: its decimal string), e.g. a position in px */
+export type NumberField = { type: 'number'; label: string; default: string; min: number; max: number; step: number; unit: string };
 export type ImageField = { type: 'image'; label: string; default?: string };     // url ('' / missing = no image)
 export type ColorField = { type: 'color'; label: string; default: string };      // #rrggbb
 /** one of a fixed set (e.g. a colour set of the brand): value = the option's `value`; `swatch` = colours shown on its button */
@@ -15,15 +17,21 @@ export type ChoiceOption = { value: string; label: string; swatch?: string[] };
 export type ChoiceField = { type: 'choice'; label: string; default: string; options: ChoiceOption[] };
 /** a region of the picture in another (image) field: "x,y,w,h" as fractions of that picture, '' = none */
 export type BoxField = { type: 'box'; label: string; image: string; default: string };
+/** several regions on the picture of another (image) field, in order (e.g. highlights shown one after another):
+    JSON array of "x,y,w,h" */
+export type BoxesField = { type: 'boxes'; label: string; image: string; default: string };
 export type VideoField = { type: 'video'; label: string; default?: string };     // url ('' = none)
 /** structured data passed in by code (e.g. the screens of a split step, as JSON) — shown, not edited */
 export type DataField = { type: 'data'; label: string; default: string };
 /** a list of pictures, each with optional regions on it (e.g. screenshots + highlight / popup): JSON `ImageItem[]` */
 export type ImagesField = { type: 'images'; label: string; boxes: Record<string, string>; default: string };
 export type ImageItem = { src: string } & Record<string, string>;     // region values are "x,y,w,h" ('' = none)
+/** a list of shots, in order: each one picture or video clip + its text (e.g. one notification per shot): JSON `ShotItem[]` */
+export type ShotsField = { type: 'shots'; label: string; textLabel: string; multiline: boolean; default: string };
+export type ShotItem = { src: string; kind: 'image' | 'video'; text: string };
 /** shared: one value for the whole clip (Dựng clip) — brand inputs like the logo or the colour set: changed on one block,
     every block follows; a new block takes the clip's value */
-export type Field = (TextField | ImageField | ColorField | ChoiceField | BoxField | VideoField | DataField | ImagesField) & { shared?: boolean };
+export type Field = (TextField | NumberField | ImageField | ColorField | ChoiceField | BoxField | BoxesField | ShotsField | VideoField | DataField | ImagesField) & { shared?: boolean };
 export type SceneConfig = Record<string, Field>;
 
 /** Every field's current value is a string: the text, the image url, the #rrggbb colour. */
@@ -31,13 +39,21 @@ export type Values = Record<string, string>;
 export type ValuesOf<C extends SceneConfig> = { [K in keyof C]: string };
 
 export const text = (label: string, value: string, multiline = false): TextField => ({ type: 'text', label, default: value, multiline });
+/** number(nhãn, mặc định, { min, max, step?, unit? }) — read with Number(v.x) */
+export const number = (label: string, value: number, o: { min: number; max: number; step?: number; unit?: string }): NumberField =>
+  ({ type: 'number', label, default: String(value), min: o.min, max: o.max, step: o.step ?? 1, unit: o.unit ?? '' });
 export const image = (label: string, url?: string): ImageField => ({ type: 'image', label, default: url });
 export const color = (label: string, value: string): ColorField => ({ type: 'color', label, default: value });
 export const choice = (label: string, value: string, options: ChoiceOption[]): ChoiceField => ({ type: 'choice', label, default: value, options });
 export const clipWide = <F extends Field>(f: F): F => ({ ...f, shared: true });
-/** a value the field accepts (a choice only takes one of its options) */
-export const accepts = (f: Field, v: string) => f.type !== 'choice' || f.options.some(o => o.value === v);
+/** a value the field accepts (a choice only takes one of its options, a number one in its range) */
+export const accepts = (f: Field, v: string) =>
+  f.type === 'choice' ? f.options.some(o => o.value === v)
+  : f.type === 'number' ? v.trim() !== '' && isFinite(Number(v)) && Number(v) >= f.min && Number(v) <= f.max
+  : true;
 export const box = (label: string, image: string, value: Box | null = null): BoxField => ({ type: 'box', label, image, default: formatBox(value) });
+/** boxes(nhãn, trường ảnh đi kèm, các vùng mặc định) — read with parseBoxes */
+export const boxes = (label: string, image: string, value: Box[] = []): BoxesField => ({ type: 'boxes', label, image, default: JSON.stringify(value.map(formatBox)) });
 export const video = (label: string, url?: string): VideoField => ({ type: 'video', label, default: url });
 export const data = (label: string, value: unknown): DataField => ({ type: 'data', label, default: JSON.stringify(value) });
 /** images(nhãn, { tên vùng: nhãn }, mặc định) — each item: { src, <vùng>: Box | null } */
@@ -47,7 +63,20 @@ export function parseImages(s: string | undefined): ImageItem[] {
   try { const d = JSON.parse(s || '[]'); return Array.isArray(d) ? d.filter(x => x && typeof x.src === 'string' && x.src) : []; }
   catch { return []; }
 }
-/** where the canvas finds item i of an `images` field in `images` */
+/** shots(nhãn, nhãn chữ, mặc định, nhiều dòng?) — each item: { src, kind ('image' | 'video'; guessed from the file name when
+    missing), text }. The canvas finds shot i in `images` (picture) or `videos` (clip) under imageKey(field, i). */
+export const shots = (label: string, textLabel: string, items: { src: string; kind?: ShotItem['kind']; text: string }[] = [], multiline = true): ShotsField =>
+  ({ type: 'shots', label, textLabel, multiline, default: JSON.stringify(items.map(shotOf)) });
+const isVideoURL = (u: string) => /\.(mp4|m4v|mov|webm)([?#]|$)/i.test(u);
+const shotOf = (x: { src?: unknown; kind?: unknown; text?: unknown }): ShotItem => {
+  const src = typeof x.src === 'string' ? x.src : '';
+  return { src, kind: x.kind === 'video' || x.kind === 'image' ? x.kind : isVideoURL(src) ? 'video' : 'image', text: typeof x.text === 'string' ? x.text : '' };
+};
+export function parseShots(s: string | undefined): ShotItem[] {
+  try { const d = JSON.parse(s || '[]'); return Array.isArray(d) ? d.filter(x => x && typeof x === 'object').map(shotOf) : []; }
+  catch { return []; }
+}
+/** where the canvas finds item i of an `images` (or `shots`) field in `images` / `videos` */
 export const imageKey = (field: string, i: number) => `${field}.${i}`;
 
 export type Box = { x: number; y: number; w: number; h: number };
@@ -55,6 +84,10 @@ export const formatBox = (b: Box | null) => b ? [b.x, b.y, b.w, b.h].map(v => +v
 export function parseBox(s: string | undefined): Box | null {
   const n = (s ?? '').split(',').map(Number);
   return n.length === 4 && n.every(isFinite) && n[2] > 0 && n[3] > 0 ? { x: n[0], y: n[1], w: n[2], h: n[3] } : null;
+}
+export function parseBoxes(s: string | undefined): Box[] {
+  try { const d = JSON.parse(s || '[]'); return Array.isArray(d) ? d.map(x => parseBox(String(x))).filter((b): b is Box => !!b) : []; }
+  catch { return []; }
 }
 export const defineConfig = <C extends SceneConfig>(c: C) => c;
 export const defaultValues = (c: SceneConfig = {}): Values => Object.fromEntries(Object.entries(c).map(([k, f]) => [k, f.default ?? '']));
@@ -67,12 +100,14 @@ export type SceneProps<V = Values> = { t: number; assets: SceneAssets; values: V
     next to the fixed assets. The context is reset (identity, alpha 1, no filter, cleared) before each call. */
 export type DrawFn<V = Values> = (ctx: CanvasRenderingContext2D, t: number, images: SceneImages, values: V, videos: SceneVideos) => void;
 
-/** Where a scene can be used when building a clip: opening cover, one step, closing end. */
-export type SceneKind = 'cover' | 'clip' | 'step' | 'end';
+/** Where a scene can be used when building a clip: opening cover, full-frame clip, one step, a scene of its own
+    (content: callout, notification…, takes no automatic inputs), closing end. */
+export type SceneKind = 'cover' | 'clip' | 'step' | 'content' | 'end';
 
 export type SceneDef<V = Values> = {
   title: string;
   kind?: SceneKind;         // listed as a template of that kind (no kind = only in the scene gallery)
+  isNew?: boolean;          // brought in from src/scenes_extra, not tried in real clips yet — tagged "New"
   description?: string;
   width: number;            // px of the output frame (1920×1080, 1080×1920…)
   height: number;

@@ -16,8 +16,8 @@
 import { cubicBezier, eIn, eIO, eOut, lerp, mix, ph } from '../_kit/anim';
 import { FLASH, INK, SPECS, runsOf, typedLength, typedRuns, wordsOf, type Fmt, type Line, type Run } from './layout';
 
-/** the 15 s clips are still after ~7.5 s; kept at their length */
-export const DURATION: Record<Fmt, number> = { ngang: 15, vuong: 15, doc: 15, finhub: 15, a30: 6 };
+/** the source clips are 15 s but still after ~7.4 s (last motion: the chip glint) — cut to 9 s: 1.6 s still at the end */
+export const DURATION: Record<Fmt, number> = { ngang: 9, vuong: 9, doc: 9, finhub: 9, a30: 6 };
 
 /* ---------- visual ---------- */
 const out25 = (u: number) => 1 - (1 - u) ** 2.5;

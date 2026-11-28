@@ -1,0 +1,37 @@
+.root{position:absolute;inset:0;overflow:hidden}
+
+/* Frame (Card / Bands / Footer / Pieces in Scene.tsx). Numbers = shared.ts (the canvas twin is canvas.ts). */
+
+/* black frame (= BLACK) under the light pink card (= CARD_BG; --fill overrides it).
+   card: x 68–1858, y 62–1019; notches 40×90 (top-left), 92×90 (top-right, under the bands), 401×125 (bottom-left,
+   logo row); corners r 5 — the path is CARD_D = notchD(CARD, 5) */
+.black{position:absolute;left:0;top:0;width:1920px;height:1080px;background:#000000}
+.card{
+  position:absolute;left:0;top:0;width:1920px;height:1080px;background:var(--fill,#FDEBF4);
+  clip-path:path('M108 107 L108 67 A5 5 0 0 1 113 62 L1761 62 A5 5 0 0 1 1766 67 L1766 147 A5 5 0 0 0 1771 152 L1853 152 A5 5 0 0 1 1858 157 L1858 1014 A5 5 0 0 1 1853 1019 L474 1019 A5 5 0 0 1 469 1014 L469 899 A5 5 0 0 0 464 894 L73 894 A5 5 0 0 1 68 889 L68 157 A5 5 0 0 1 73 152 L103 152 A5 5 0 0 0 108 147 Z');
+}
+
+/* bands: clipped to y 62–1020.3 (= BAND.y0 / BAND.y1); 26.875 × 27.225 cells (= BAND.cw / ch) at x 1803.75 / 1830.625,
+   placed by bandCells(ts) (left / top inline). Solid cells #EA3C95 (= PINK) are SEAM 0.5 px larger to cover the seams;
+   texture cells stretch band_tex.png (--tex = cssUrl(ASSET.bandTex), absolute) to the cell */
+.bands{position:absolute;left:0;top:62px;width:1920px;height:958.3px;overflow:hidden}
+.solid{position:absolute;width:27.375px;height:27.725px;background:#EA3C95}
+.tex{position:absolute;width:26.875px;height:27.225px;background:var(--tex) 0 0/100% 100%}
+
+/* footer on black (= FOOTER.card): ink of the logo 71–168 × 926–1015, badge 208–441 × 926–1015 */
+.logo{position:absolute;left:69px;top:924px;width:102px;height:94px}
+.badge{position:absolute;left:206px;top:924px;width:238px;height:94px}
+
+/* text piece (Pieces): one span per run; left / top / line-height from the font metrics, colour + wipe of t (inline).
+   The font of each run kind comes from its class below (`cls`) */
+.piece{position:absolute;white-space:pre}
+
+/* title rows: Display 74.5 px, centred, baselines 470 / 566 (= fontD(74.5) in shared.ts; bold runs the same);
+   handwritten words Momo Signature 75 px (= fontSig(75)) */
+.title{font:400 74.5px var(--fd)}
+.titleScript{font:400 75px 'Momo Signature',cursive}
+
+/* subline: Sans 35.2 px (400 + 700) at baseline 647 (= fontS(35.2) / fontS(35.2, 700) / fontSig(35.2)) */
+.sub{font:400 35.2px var(--f)}
+.subBold{font:700 35.2px var(--f)}
+.subScript{font:400 35.2px 'Momo Signature',cursive}

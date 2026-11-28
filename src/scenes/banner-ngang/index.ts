@@ -7,7 +7,7 @@ import { config } from './config';
 
 export default defineScene({
   title: 'Banner · ngang 1920×1080',
-  description: 'Theo new_templates/*Banner08_Motion_Ngang: chữ cột trái, main visual trong card góc khuyết bên phải. Ảnh thu nhỏ từ ×1.22 rồi card trượt từ giữa sang phải; từng dòng hiện (hồng → đen) trong 0.83–1.83 s, subline cùng lúc; chip mở từ giữa (2.82 s), nảy 3D 2 lần, vệt sáng lướt qua. 15 s.',
+  description: 'Theo new_templates/*Banner08_Motion_Ngang: chữ cột trái, main visual trong card góc khuyết bên phải. Ảnh thu nhỏ từ ×1.22 rồi card trượt từ giữa sang phải; từng dòng hiện (hồng → đen) trong 0.83–1.83 s, subline cùng lúc; chip mở từ giữa (2.82 s), nảy 3D 2 lần, vệt sáng lướt qua. 9 s.',
   kind: 'cover',            // a banner can open a clip of its frame
   width: 1920,
   height: 1080,

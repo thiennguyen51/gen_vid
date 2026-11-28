@@ -10,6 +10,12 @@ export const logoField = (url = '/momo/logo.png') => clipWide(image('Logo / huy 
 export const themeField = (id: ThemeId) =>
   clipWide(choice('Bộ màu (chip + nền)', id, Object.entries(THEMES).map(([value, t]) => ({ value, label: t.label, swatch: [t.chip, t.bg] }))));
 
+/** background colour of a template: its own colour or one of the THEMES backgrounds — no free colour */
+export const bgField = (label: string, own: string) => choice(label, own, [
+  { value: own, label: 'Mặc định', swatch: [own] },
+  ...Object.values(THEMES).filter(t => t.bg.toUpperCase() !== own.toUpperCase()).map(t => ({ value: t.bg, label: t.label, swatch: [t.bg] })),
+]);
+
 export const bannerConfig = (d: { headline: string; sub: string; visual: string; logo?: string; theme: ThemeId }) => defineConfig({
   headline: text('Headline (mỗi dòng 1 hàng, chip trong "…")', d.headline, true),
   sub: text('Subline (mỗi dòng 1 hàng, chip trong "…")', d.sub, true),

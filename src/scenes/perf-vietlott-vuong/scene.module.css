@@ -1,0 +1,54 @@
+/* Techday ad 24 (Scene.tsx). Measurements / motion: shared.ts (shared with canvas.ts) — a number here copies the TS
+   constant named next to it. Set from code on .root: --endBg, --ink, --accent, --btn (config) and the sign colours
+   --signTop / --signBottom / --signRim (config sign colour +6 % white, +7 % / +20 % black); per frame: the block, sign
+   and coin transforms / offsets, the button's top, the bulbs lit, the confetti, and the text runs (left / top / font
+   from the fitted sizes: .run below) */
+.root{position:absolute;inset:0;overflow:hidden;background:var(--endBg)}
+/* text runs (runAt in shared.ts): text placed by its baseline — left / top (= baseline − ascent) / height / font come
+   from code, measured with the same font string the canvas draws with; the font shorthand leaves line-height normal */
+.run{position:absolute;white-space:pre}
+/* stage background picture (= VL.W × VL.H, cover) */
+.bg{position:absolute;left:0;top:0;width:1200px;height:1200px;object-fit:cover}
+/* end card: logo lockup on flat pink (= END_LOGO in canvas.ts) */
+.endLogo{position:absolute;left:447px;top:532px;width:306px;height:136px;object-fit:contain}
+
+/* headline block: zoom ×1.10 → 1.30 → 1 and rise (transform from code: blockT) about its anchor (= ANCHOR in
+   shared.ts, blockT().lx / .ly) */
+.head{position:absolute;left:0;top:0;width:1200px;height:1200px;transform-origin:607.5px 213px}
+/* dotted divider: dots HEAD.div.d (3.4 px) round, centred on y HEAD.div.y (306.5); x from code (dividerDots) */
+.dot{position:absolute;top:304.8px;width:3.4px;height:3.4px;border-radius:50%;background:var(--ink)}
+
+/* jackpot sign, drawn in its final place, then moved / tilted / scaled from code (signT) about its centre (= SIGN.center) */
+.sign{position:absolute;left:0;top:0;width:1200px;height:1200px;transform-origin:601px 676px}
+/* frame (= SIGN.outer): sign colour, a shade lighter at the top */
+.frame{position:absolute;left:178px;top:431px;width:846px;height:490px;border-radius:30px;background:linear-gradient(to bottom, var(--signTop), var(--signBottom))}
+/* white highlight lines across the frame (30 px in from its sides; top from code: SIGN.hl = band y 440 / 884), fading at
+   both ends */
+.hl{position:absolute;left:208px;width:786px;height:3px;background:linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.95) 6%, rgba(255,255,255,.95) 94%, rgba(255,255,255,0));border-radius:2px}
+/* dark rim 2 px round the panel (= SIGN.inner + 2) */
+.rim{position:absolute;left:228px;top:478px;width:750px;height:397px;border-radius:19px;background:var(--signRim)}
+/* sign panel (= SIGN.inner): light pink, a shade darker toward the bottom (#fae2eb → #f4d1de measured); .edge: its white
+   top edge (2 px, between the corner radii) */
+.panel{position:absolute;left:230px;top:480px;width:746px;height:393px;border-radius:17px;background:linear-gradient(#FAE2EB, #F4D1DE)}
+.edge{position:absolute;left:247px;top:480px;width:712px;height:2px;background:rgba(255,255,255,.9)}
+
+/* bulbs (r 11 = SIGN.bulbR; centres from code: BULBS): lit = near-white disc with a soft glow; off = pink disc in a
+   white rim */
+.bulb{position:absolute;width:22px;height:22px}
+.on{border-radius:50%;background:#FDF0F7;box-shadow:0 0 12px rgba(255,255,255,.9)}
+.off{border-radius:50%;background:#F7CEE4;box-shadow:inset 0 0 0 2px rgba(255,255,255,.85)}
+
+/* "Săn Jackpot" pill (= SIGN.pill) in the button colour; the number line in the accent colour */
+.pill{position:absolute;left:395px;top:514px;width:400px;height:77px;border-radius:38.5px;background:var(--btn)}
+.white{color:#FFFFFF}
+.accent{color:var(--accent)}
+/* product logos strip (= SIGN.logos) */
+.logos{position:absolute;left:246px;top:766px;width:706px;height:88px;object-fit:contain}
+/* coins sliding in from the sides (= COINS.l / .r; left from code: coinDx) */
+.coinL{position:absolute;top:845px;width:270px;height:150px;object-fit:contain}
+.coinR{position:absolute;top:739px;width:215px;height:236px;object-fit:contain}
+
+/* "MUA NGAY" button (= BTN) rising from below (top from code: btnY) */
+.btn{position:absolute;left:410.5px;width:371px;height:100px;border-radius:14px;background:var(--btn)}
+/* confetti paper piece (seeded: box, colour, rotation / flip from code) */
+.piece{position:absolute}

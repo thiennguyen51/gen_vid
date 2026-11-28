@@ -1,0 +1,62 @@
+.root{position:absolute;inset:0;overflow:hidden;background:#000}
+
+/* glow card notched (995, 65) – (1863, 1022), notches 77×38 / 58×53 / 60.5×46.5, r 5 (path = GLOW_D in shared.ts),
+   black + radial pink (#DE3E8E) glow, ellipse 660×880 about (1455, 1060) (= GLOW_FILL: alpha along the radius, fitted
+   on the 15.28 s frame, before the phone). The phone inside it is clipped by it */
+.glow{
+  position:absolute;left:0;top:0;width:1920px;height:1080px;
+  clip-path:path('M1072 84 L1072 70 A5 5 0 0 1 1077 65 L1800 65 A5 5 0 0 1 1805 70 L1805 113 A5 5 0 0 0 1810 118 L1858 118 A5 5 0 0 1 1863 123 L1863 1017 A5 5 0 0 1 1858 1022 L1060.5 1022 A5 5 0 0 1 1055.5 1017 L1055.5 980.5 A5 5 0 0 0 1050.5 975.5 L1000 975.5 A5 5 0 0 1 995 970.5 L995 108 A5 5 0 0 1 1000 103 L1067 103 A5 5 0 0 0 1072 98 Z');
+  background:radial-gradient(660px 880px at 1455px 1060px, rgba(222,62,142,1) 0%, rgba(222,62,142,0.98) 10%, rgba(222,62,142,0.93) 20%,
+    rgba(222,62,142,0.84) 30%, rgba(222,62,142,0.72) 40%, rgba(222,62,142,0.6) 50%, rgba(222,62,142,0.47) 60%, rgba(222,62,142,0.3) 70%,
+    rgba(222,62,142,0.16) 80%, rgba(222,62,142,0.06) 90%, rgba(222,62,142,0) 100%), #000;
+}
+/* its 1.5 px white .35 outline (svg path d = GLOW_D) */
+.outline{position:absolute;left:0;top:0;width:1920px;height:1080px}
+.outlinePath{fill:none;stroke:rgba(255,255,255,.35);stroke-width:1.5px}
+
+/* phone 639 wide at (1116, 95.5), r 100 (= PHONE); rises with t (top inline).
+   outer rim: silver highlight along the top edge (#EAEAEA at 96 – 100) = RIM (px from the top) */
+.rim{position:absolute;left:1116px;width:639px;height:1400px;border-radius:100px;
+  background:linear-gradient(180deg, #ececec 0px, #9a9a9c 18px, #4a4a4d 60px, #4a4a4d 1400px)}
+/* then the body (horizontal gradient) inset 2.5 (= RIM_W; BODY stops × the body width 634) */
+.body{position:absolute;left:1118.5px;width:634px;height:1395px;border-radius:97.5px;
+  background:linear-gradient(90deg, #5a5a5d 0px, #3a3a3c 19.02px, #2a2a2c 317px, #3a3a3c 614.98px, #6a6a6d 634px)}
+/* side buttons (= BUTTONS: x, w, h; tops 362 / 460 / 586 / 492 + the rise, inline) */
+.key{position:absolute;width:6px;border-radius:2px;background:#3a3a3c}
+.key1{left:1112px;height:44px}
+.key2{left:1112px;height:84px}
+.key3{left:1112px;height:84px}
+.key4{left:1752px;height:130px}
+/* black bezel inside the 12 px grey rim (= PHONE.rim) */
+.bezel{position:absolute;left:1128px;width:615px;height:1376px;border-radius:88px;background:#000}
+
+/* screen 589 wide at (1142, 116), r 78 (= SCREEN); .page = the page box inside it, so the screenshot / dim /
+   highlights keep page coordinates */
+.screen{position:absolute;left:1142px;width:589px;height:1300px;border-radius:78px;overflow:hidden;background:#fff}
+.page{position:absolute;left:-1142px;width:1920px;height:1080px}
+/* screenshot: full screen width from the top (height from the image, inline) */
+.shot{position:absolute;left:1142px;width:589px}
+/* dims (black, alpha of t inline) */
+.dim{position:absolute;left:1142px;width:589px;height:1300px}
+/* highlight: the bright screenshot again, clipped to the box (config box, radius min(h / 2, 30): inline) */
+.hl{position:absolute;overflow:hidden}
+.hlPage{position:absolute;width:1920px;height:1080px}
+/* its 6 px pink outline (= HL.line), box grown by half of it */
+.hlLine{position:absolute;box-sizing:border-box;border:6px solid var(--accent)}
+
+/* pink light on the phone's top edge (= TOP_LIGHT: centre (1437, 97), 170 × 16) */
+.topLight{position:absolute;left:1267px;width:340px;height:32px;
+  background:radial-gradient(closest-side, rgba(255,235,245,1), rgba(255,120,190,.75) 35%, rgba(234,60,149,0))}
+
+/* headline: Display 76 px, letter-spacing −3.1 px (= FONT, TEXT.ls), x 66.2, baselines 125 / 209 / 293;
+   white (colour of t inline) + pink typed words */
+.row{position:absolute;left:0;top:0;width:1920px;height:1080px}
+.word{position:absolute;font:400 76px var(--fd);letter-spacing:-3.1px;white-space:pre}
+.pink{color:var(--accent)}
+/* typing caret: 2 band cells (band_tex.png, --tex = cssUrl(ASSET.bandTex)), top 57 above the baseline (= CARET) */
+.caret{position:absolute;width:13.5px;height:54.4px;background:var(--tex) 0 0/13.5px 27.2px}
+
+/* footer on black, the bachkhoa card footer ×1.04 (= FOOTER.end in shared.ts; Footer in Scene.tsx, the canvas twin is
+   drawFooter in canvas.ts): logo 67–168 × 928–1020, badge 210–451 × 928–1021 */
+.logoEnd{position:absolute;left:64.9px;top:925.9px;width:106.1px;height:97.8px}
+.badgeEnd{position:absolute;left:207.9px;top:925.9px;width:247.5px;height:97.8px}

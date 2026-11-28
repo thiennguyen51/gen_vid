@@ -10,9 +10,11 @@ import { captureFrames, freezeTime, saveBlob, snapThumbs } from './lib/screensho
 import { HighlightEditor } from './components/HighlightEditor';
 import { ScreenFigure } from './components/ScreenFigure';
 import { StepClip } from './components/StepClip';
-import { ASSET_MIME, ClipBuilder, fitsFrame, type AssetRef, type AudioClip, type ClipBlock, type FrameId } from './components/ClipBuilder';
+import { ASSET_MIME, ClipBuilder, firstFor, fitsFrame, type AssetRef, type AudioClip, type ClipBlock, type FrameId } from './components/ClipBuilder';
 import { COVER_INPUTS, NO_INPUTS, TEMP_TITLE, stepInputs } from './components/TemplatePreview';
 import { sceneById, scenesOfKind } from './scenes/_kit/registry';
+import { IMAGE_MIME } from './scenes/_kit/ConfigPanel';
+import { LIB_ID, libraryName } from './components/LibraryPanel';
 
 const fmtT = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 const slug = (s: string) => s.replace(/\.[^.]+$/, '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')
@@ -22,9 +24,12 @@ const isImage = (f: File) => /^image\//.test(f.type) || /\.(png|jpe?g|webp|gif|a
 const isAudio = (f: File) => /^audio\//.test(f.type) || /\.(mp3|m4a|aac|wav|ogg|flac)$/i.test(f.name);
 const clipSpan = (u: Unit[]) => ({ a: u[0].a, b: u[u.length - 1].end });
 /** asset list → timeline (ClipBuilder reads it on drop) */
-const dragAsset = (kind: Asset['kind'], id: string) => ({
+const dragAsset = (kind: Asset['kind'], id: string, url?: string) => ({
   draggable: true,
-  onDragStart: (e: React.DragEvent) => { e.dataTransfer.setData(ASSET_MIME, `${kind}|${id}`); e.dataTransfer.effectAllowed = 'copy'; },
+  onDragStart: (e: React.DragEvent) => {
+    e.dataTransfer.setData(ASSET_MIME, `${kind}|${id}`); e.dataTransfer.effectAllowed = 'copy';
+    if (url) e.dataTransfer.setData(IMAGE_MIME, url);   // a picture also fits an image input of the Inspector
+  },
 });
 
 /** a block of the clip as the user set it: template + (step) the clip / image asset it takes */
@@ -32,10 +37,12 @@ type BlockSpec = { key: string; kind: SceneKind; sceneId: string; asset: string 
 type AudioSpec = { key: string; asset: string; start: number };
 let seq = 0;
 /** the first template of a kind in a frame */
-const tplFor = (kind: SceneKind, f: FrameId) => {
-  const list = scenesOfKind(kind).filter(sc => fitsFrame(sc, f));
-  return (list.find(sc => !sc.id.startsWith('banner-')) ?? list[0])?.id ?? null;   // the clip's own templates before banners
-};
+const tplFor = (kind: SceneKind, f: FrameId) => firstFor(scenesOfKind(kind), f);
+/** the same template in the other frame, by name: x ↔ x-doc, x-ngang ↔ x-doc */
+function counterpart(id: string, kind: SceneKind, f: FrameId) {
+  const base = id.replace(/-(doc|ngang)$/, '');
+  return [base, `${base}-${f}`, `${base}-doc`, `${base}-ngang`].map(sceneById).find(sc => sc && sc.id !== id && sc.kind === kind && fitsFrame(sc, f))?.id ?? null;
+}
 const newBlock = (kind: SceneKind, f: FrameId, asset: string | null = null, sceneId?: string): BlockSpec | null => {
   const id = sceneId ?? tplFor(kind, f);
   return id ? { key: `b${++seq}`, kind, sceneId: id, asset } : null;
@@ -78,10 +85,11 @@ export default function App() {
   const [specs, setSpecs] = useState<BlockSpec[]>([]);     // starts empty: cover / end / steps are all optional
   const [track, setTrack] = useState<AudioSpec[]>([]);
   const [frame, setFrame] = useState<FrameId>('ngang');
-  /** another frame: each block takes the first template of its kind there (none → kept, flagged and skipped) */
+  /** another frame: each block takes its template's counterpart there (end ↔ end-doc, banner-ngang ↔ banner-doc…), else
+      the first template of its kind (none → kept, flagged and skipped). A square template fits both and stays. */
   function changeFrame(f: FrameId) {
     setFrame(f);
-    setSpecs(list => list.map(b => fitsFrame(sceneById(b.sceneId), f) ? b : { ...b, sceneId: tplFor(b.kind, f) ?? b.sceneId }));
+    setSpecs(list => list.map(b => fitsFrame(sceneById(b.sceneId), f) ? b : { ...b, sceneId: counterpart(b.sceneId, b.kind, f) ?? tplFor(b.kind, f) ?? b.sceneId }));
   }
   // template inputs changed by the user, per block key, over the automatic ones
   const [edits, setEdits] = useState<Record<string, Values>>({});
@@ -176,7 +184,7 @@ export default function App() {
     const left = assets.filter(x => x.id !== id);
     setAssets(left);
     setTrack(tr => tr.filter(x => x.asset !== id));
-    if (a.kind !== 'clip') URL.revokeObjectURL(a.url);
+    if (a.kind !== 'clip') { if (a.url.startsWith('blob:')) URL.revokeObjectURL(a.url); }   // a Library picture is not a blob
     else if (!left.some(x => x.kind === 'clip' && x.source === a.source)) dropSource(a.source);
   }
   function dropSource(id: string) {
@@ -219,7 +227,7 @@ export default function App() {
     ` · ${fmtT(clipSpan(c.units).a)}–${fmtT(clipSpan(c.units).b)}`;
 
   const blocks: ClipBlock[] = (() => {
-    let n = 0, m = 0;
+    let n = 0, m = 0, c = 0;
     return specs.map(b => {
       if (b.kind === 'clip') {   // the cut clip, full frame: the file + its start / end in it
         const a = assets.find(x => x.id === b.asset), src = a?.kind === 'clip' ? srcOf(a.source) : undefined;
@@ -227,7 +235,7 @@ export default function App() {
         return { key: b.key, kind: b.kind, label: `Clip ${++m}`, sceneId: b.sceneId, asset: a?.kind === 'clip' ? a.id : null, auto };
       }
       // cover: the temporary title for the clip's own covers (title / chip / sub); a banner keeps its own sample text
-      if (b.kind !== 'step') return { key: b.key, kind: b.kind, label: b.kind === 'cover' ? 'Cover' : 'End', sceneId: b.sceneId,
+      if (b.kind !== 'step') return { key: b.key, kind: b.kind, label: b.kind === 'cover' ? 'Cover' : b.kind === 'end' ? 'End' : `Cảnh ${++c}`, sceneId: b.sceneId,
         auto: b.kind === 'cover' && sceneById(b.sceneId)?.config?.title ? COVER_INPUTS : NO_INPUTS };
       const a = assets.find(x => x.id === b.asset), label = `Bước ${++n}`, src = a?.kind === 'clip' ? srcOf(a.source) : undefined;
       const auto = a?.kind === 'clip' && src ? stepInputs(a.units, n, src.video.url)
@@ -253,6 +261,17 @@ export default function App() {
     const rest = list.filter(x => x.key !== key);
     return [...rest.slice(0, index), b, ...rest.slice(index)];
   });
+  /** a Library picture used on the timeline becomes an image asset (once: id lib:<url>) */
+  function libraryAsset(url: string, name = libraryName(decodeURIComponent(url.split('/').pop() ?? url))) {
+    const id = LIB_ID + url;
+    if (!assets.some(a => a.id === id)) {
+      setAssets(x => x.some(a => a.id === id) ? x : [...x, { kind: 'image', id, url, name, w: 0, h: 0 }]);
+      const im = new Image();
+      im.onload = () => setAssets(x => x.map(a => a.id === id && a.kind === 'image' ? { ...a, w: im.naturalWidth, h: im.naturalHeight } : a));
+      im.src = url;
+    }
+    return id;
+  }
   const addAudio = (asset: string, start?: number) => setTrack(tr => {
     // default: after the last item on the track
     const s = start ?? tr.reduce((m, x) => Math.max(m, x.start + (audios.find(a => a.id === x.asset)?.dur ?? 0)), 0);
@@ -348,7 +367,7 @@ export default function App() {
           <div className="ap-h"><b>🖼 Hình ảnh</b><span className="hint">{images.length} hình · màn hình cho block bước</span></div>
           <div className="ap-imgs">
             {images.map(im => (
-              <div className="ap-img asset-drag" key={im.id} {...dragAsset('image', im.id)} onDoubleClick={() => addBlock('step', im.id)} title={`${im.name} · ${im.w}×${im.h} — kéo vào track Video, bấm đúp để thêm`}>
+              <div className="ap-img asset-drag" key={im.id} {...dragAsset('image', im.id, im.url)} onDoubleClick={() => addBlock('step', im.id)} title={`${im.name} · ${im.w}×${im.h} — kéo vào track Video, bấm đúp để thêm`}>
                 <img src={im.url} alt="" />
                 <span>{im.name}</span>
                 {used.has(im.id) && <span className="sc-tag ok">dùng</span>}
@@ -391,7 +410,9 @@ export default function App() {
         onReorder={reorder}
         assets={assetRefs}
         onAsset={(key, asset) => patch(key, { asset })}
-        onDropAsset={(asset, index) => addBlock(assets.find(a => a.id === asset)?.kind === 'clip' ? clipKind : 'step', asset, index)}
+        onDropAsset={(asset, index) => asset.startsWith(LIB_ID) ? addBlock('step', libraryAsset(asset.slice(LIB_ID.length)), index)
+          : addBlock(assets.find(a => a.id === asset)?.kind === 'clip' ? clipKind : 'step', asset, index)}
+        onLibrary={(url, name) => addBlock('step', libraryAsset(url, name))}
         audio={audioClips}
         audioAssets={audios.map(a => ({ id: a.id, label: `${a.name} · ${fmtT(a.dur)}`, kind: 'audio' as const }))}
         onAudioAdd={(asset, start) => addAudio(asset, start)}

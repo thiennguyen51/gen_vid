@@ -23,10 +23,10 @@ export const NO_INPUTS: Values = {};
 
 /** size: only the templates of this frame (the current one is listed anyway) */
 export function TemplateSelect({ kind, value, onChange, size }: { kind: SceneKind; value: string; onChange: (id: string) => void; size?: { w: number; h: number } }) {
-  const list = scenesOfKind(kind).filter(s => !size || s.id === value || (s.width === size.w && s.height === size.h));
+  const list = scenesOfKind(kind).filter(s => !size || s.id === value || (s.width === size.w && s.height === size.h) || s.width === s.height);   // square: letterboxed in any frame
   return (
     <select className="sel tpl" value={value} onChange={e => onChange(e.target.value)} title="Đổi template">
-      {list.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}
+      {list.map(s => <option key={s.id} value={s.id}>{s.title}{s.isNew ? ' · New' : ''}</option>)}
     </select>
   );
 }

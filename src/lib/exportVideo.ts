@@ -77,12 +77,14 @@ async function encodeAudio(a: Audio, seconds: number, add: (c: EncodedAudioChunk
   if (failed) throw failed;
 }
 
-/** onP: 0..1 over all frames. signal: stop early (throws AbortError). audio: the audio track (cut to the clip). */
-export async function exportClip(segs: ClipSegment[], onP?: (p: number) => void, signal?: AbortSignal, audio?: AudioItem[]): Promise<Blob> {
+/** onP: 0..1 over all frames. signal: stop early (throws AbortError). audio: the audio track (cut to the clip).
+    size: the video's frame (default: the first block's size); a block of another size (a square template) is drawn
+    centred in it, as large as fits, black around (letterbox). */
+export async function exportClip(segs: ClipSegment[], onP?: (p: number) => void, signal?: AbortSignal, audio?: AudioItem[], size?: { w: number; h: number }): Promise<Blob> {
   if (!canExportVideo()) throw new Error('Trình duyệt chưa hỗ trợ xuất video (WebCodecs) — dùng Chrome hoặc Edge bản mới.');
   const scenes = segs.map(g => sceneById(g.sceneId));
   if (!segs.length || scenes.some(s => !s?.draw)) throw new Error('Có template chưa có bản canvas, chưa xuất được.');
-  const { width, height } = scenes[0]!;
+  const width = size?.w ?? scenes[0]!.width, height = size?.h ?? scenes[0]!.height;
   const config = await pickCodec(width, height);
 
   const mixed = audio?.length ? await prepareAudio(audio, clipDuration(segs)) : null;
@@ -104,10 +106,17 @@ export async function exportClip(segs: ClipSegment[], onP?: (p: number) => void,
       const res = await loadSceneResources(scene, values);
       try {
         const frames = Math.round(durationOf(scene, values) * FPS);
+        // another size: drawn on its own canvas, then contained in the frame
+        const own = scene.width === width && scene.height === height ? null : Object.assign(document.createElement('canvas'), { width: scene.width, height: scene.height });
+        const g = own ? own.getContext('2d')! : ctx, k = Math.min(width / scene.width, height / scene.height);
         const paint = (t: number) => {
-          ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.filter = 'none'; ctx.globalCompositeOperation = 'source-over';
-          ctx.clearRect(0, 0, width, height);
-          ctx.save(); scene.draw!(ctx, t, res.images, values, res.videos); ctx.restore();
+          g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.filter = 'none'; g.globalCompositeOperation = 'source-over';
+          g.clearRect(0, 0, scene.width, scene.height);
+          g.save(); scene.draw!(g, t, res.images, values, res.videos); g.restore();
+          if (own) {
+            ctx.fillStyle = '#000'; ctx.fillRect(0, 0, width, height);
+            ctx.drawImage(own, (width - scene.width * k) / 2, (height - scene.height * k) / 2, scene.width * k, scene.height * k);
+          }
         };
         for (let f = 0; f < frames; f++) {
           if (signal?.aborted) throw new DOMException('Đã dừng', 'AbortError');

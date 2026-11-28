@@ -1,6 +1,22 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { accepts, defaultValues, imageKey, parseImages, type SceneDef, type SceneImages, type SceneVideos, type Values } from './types';
+import { accepts, defaultValues, imageKey, parseImages, parseShots, type SceneConfig, type SceneDef, type SceneImages, type SceneVideos, type Values } from './types';
 import { easeVars } from './anim';
+
+/* ---------- what an input set needs loaded ---------- */
+/** text of the inputs (the font glyphs to load) */
+const textOf = (cfg: SceneConfig, v: Values) => Object.entries(cfg).flatMap(([k, f]) =>
+  f.type === 'text' ? [v[k] ?? ''] : f.type === 'shots' ? parseShots(v[k]).map(s => s.text) : []).join('\n');
+/** pictures of the inputs: [name in `images`, url] */
+const picsOf = (cfg: SceneConfig, v: Values) => Object.entries(cfg).flatMap(([k, f]): [string, string][] =>
+  f.type === 'image' ? [[k, v[k] ?? '']]
+  : f.type === 'images' ? parseImages(v[k]).map((it, i) => [imageKey(k, i), it.src])
+  : f.type === 'shots' ? parseShots(v[k]).flatMap((it, i): [string, string][] => it.kind === 'image' ? [[imageKey(k, i), it.src]] : [])
+  : []);
+/** clips of the inputs: [name in `videos`, url] */
+const clipsOf = (cfg: SceneConfig, v: Values) => Object.entries(cfg).flatMap(([k, f]): [string, string][] =>
+  f.type === 'video' ? [[k, v[k] ?? '']]
+  : f.type === 'shots' ? parseShots(v[k]).flatMap((it, i): [string, string][] => it.kind === 'video' ? [[imageKey(k, i), it.src]] : [])
+  : []);
 
 /** Renders a w×h frame scaled to the available width.
     Uses CSS zoom, not transform: scale() — under a scaled ancestor Chrome's backdrop-filter loses the backdrop. */
@@ -76,10 +92,7 @@ export function useSceneResources(scene: SceneDef, values: Values) {
   const [assets, setAssets] = useState<SceneImages | null>(null);
   const [fieldImgs, setFieldImgs] = useState<SceneImages | null>(null);
   const [error, setError] = useState('');
-  const textKey = Object.entries(cfg).filter(([, f]) => f.type === 'text').map(([k]) => values[k]).join('\n');
-  const imgKey = JSON.stringify(Object.entries(cfg).flatMap(([k, f]) =>
-    f.type === 'image' ? [[k, values[k] ?? '']] : f.type === 'images' ? parseImages(values[k]).map((it, i) => [imageKey(k, i), it.src]) : []));
-  const vidKey = JSON.stringify(Object.entries(cfg).filter(([, f]) => f.type === 'video').map(([k]) => [k, values[k] ?? '']));
+  const textKey = textOf(cfg, values), imgKey = JSON.stringify(picsOf(cfg, values)), vidKey = JSON.stringify(clipsOf(cfg, values));
   const [videos, setVideos] = useState<SceneVideos | null>(null);
 
   useEffect(() => {
@@ -133,25 +146,23 @@ export function useSceneResources(scene: SceneDef, values: Values) {
     call `release()` when done. */
 export async function loadSceneResources(scene: SceneDef, values: Values) {
   const cfg = scene.config ?? {};
-  const text = Object.entries(cfg).filter(([, f]) => f.type === 'text').map(([k]) => values[k]).join('\n');
-  await Promise.all((scene.fonts ?? []).map(f => document.fonts.load(f, VI + text).catch(() => [])));
+  await Promise.all((scene.fonts ?? []).map(f => document.fonts.load(f, VI + textOf(cfg, values)).catch(() => [])));
   const images: SceneImages = {};
-  const pics: [string, string][] = [...Object.entries(scene.assets ?? {}), ...Object.entries(cfg).flatMap(([k, f]) =>
-    f.type === 'image' ? [[k, values[k] ?? '']] : f.type === 'images' ? parseImages(values[k]).map((it, i) => [imageKey(k, i), it.src]) : []) as [string, string][]];
+  const pics: [string, string][] = [...Object.entries(scene.assets ?? {}), ...picsOf(cfg, values)];
   await Promise.all(pics.filter(([, u]) => u).map(async ([k, u]) => { images[k] = await loadImg(u); }));
   const videos: SceneVideos = {}, els: HTMLVideoElement[] = [];
-  await Promise.all(Object.entries(cfg).filter(([k, f]) => f.type === 'video' && values[k]).map(([k]) => new Promise<void>((res, rej) => {
+  await Promise.all(clipsOf(cfg, values).filter(([, u]) => u).map(([k, u]) => new Promise<void>((res, rej) => {
     const v = document.createElement('video'); els.push(v);
     v.muted = true; v.playsInline = true; v.preload = 'auto';
     v.addEventListener('loadeddata', () => { videos[k] = v; res(); }, { once: true });
-    v.addEventListener('error', () => rej(new Error(values[k])), { once: true });
-    v.src = values[k];
+    v.addEventListener('error', () => rej(new Error(u)), { once: true });
+    v.src = u;
   })));
   return { images, videos, release: () => els.forEach(v => { v.removeAttribute('src'); v.load(); }) };
 }
 
 /** Current config values of a scene. Text, colours, boxes are remembered in this browser; images / videos (local files) and data are not. */
-const keep = (type: string) => type !== 'image' && type !== 'images' && type !== 'video' && type !== 'data';
+const keep = (type: string) => type !== 'image' && type !== 'images' && type !== 'shots' && type !== 'video' && type !== 'data';
 export function useSceneValues(scene: SceneDef & { id: string }) {
   const cfg = scene.config ?? {}, key = 'momo-scene:' + scene.id;
   const [values, setValues] = useState<Values>(() => {

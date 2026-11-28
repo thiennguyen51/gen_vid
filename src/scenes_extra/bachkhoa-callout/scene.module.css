@@ -1,0 +1,51 @@
+.root{position:absolute;inset:0;overflow:hidden}
+
+/* Frame (Card / Bands / Footer in Scene.tsx). Numbers = shared.ts (the canvas twin is canvas.ts). */
+
+/* black frame (= BLACK) under the light pink card (= CARD_BG; --fill overrides it).
+   card: x 68–1858, y 62–1019; notches 40×90 (top-left), 92×90 (top-right, under the bands), 401×125 (bottom-left,
+   logo row); corners r 5 — the path is CARD_D = notchD(CARD, 5) */
+.black{position:absolute;left:0;top:0;width:1920px;height:1080px;background:#000000}
+.card{
+  position:absolute;left:0;top:0;width:1920px;height:1080px;background:var(--fill,#FDEBF4);
+  clip-path:path('M108 107 L108 67 A5 5 0 0 1 113 62 L1761 62 A5 5 0 0 1 1766 67 L1766 147 A5 5 0 0 0 1771 152 L1853 152 A5 5 0 0 1 1858 157 L1858 1014 A5 5 0 0 1 1853 1019 L474 1019 A5 5 0 0 1 469 1014 L469 899 A5 5 0 0 0 464 894 L73 894 A5 5 0 0 1 68 889 L68 157 A5 5 0 0 1 73 152 L103 152 A5 5 0 0 0 108 147 Z');
+}
+
+/* bands: clipped to y 62–1020.3 (= BAND.y0 / BAND.y1); 26.875 × 27.225 cells (= BAND.cw / ch) at x 1803.75 / 1830.625,
+   placed by bandCells(ts) (left / top inline). Solid cells #EA3C95 (= PINK) are SEAM 0.5 px larger to cover the seams;
+   texture cells stretch band_tex.png (--tex = cssUrl(ASSET.bandTex), absolute) to the cell */
+.bands{position:absolute;left:0;top:62px;width:1920px;height:958.3px;overflow:hidden}
+.solid{position:absolute;width:27.375px;height:27.725px;background:#EA3C95}
+.tex{position:absolute;width:26.875px;height:27.225px;background:var(--tex) 0 0/100% 100%}
+
+/* footer on black (= FOOTER.card): ink of the logo 71–168 × 926–1015, badge 208–441 × 926–1015 */
+.logo{position:absolute;left:69px;top:924px;width:102px;height:94px}
+.badge{position:absolute;left:206px;top:924px;width:238px;height:94px}
+
+/* illustration (config image): box (8, 2, 1910×1017) = ILL in shared.ts, object-fit cover; slow zoom ×1.05 about
+   (1120, 1080) → transform-origin = (ILL.cx − ILL.x, ILL.cy − ILL.y); scale of t inline */
+.illus{position:absolute;left:8px;top:2px;width:1910px;height:1017px;object-fit:cover;transform-origin:1112px 1078px}
+
+/* box: 829×235 at (156.5, 115.5), r 35, 10 px pink outline (--accent), white inside (= BOX in shared.ts: x, r, line).
+   top rises with t and width / height grow with the text: inline */
+.box{position:absolute;left:156.5px;border-radius:35px;background:var(--accent)}
+.inside{position:absolute;left:166.5px;border-radius:25px;background:#fff;overflow:hidden}   /* BOX.x + line, BOX.r − line */
+
+/* text: Sans 65 px (400 / 700) at x +238, baselines +105.5 / +181.5 (= fontS(65) / fontS(65, 700) / fontSig(65)
+   in shared.ts), pink; left / top / line-height from the font metrics (inline) */
+.text,.bold,.script{position:absolute;white-space:pre;color:var(--accent)}
+.text{font:400 65px var(--f)}
+.bold{font:700 65px var(--f)}
+.script{font:400 65px 'Momo Signature',cursive}
+
+/* icon square 136.5 at +59 / +49 (r 18, 9 px #F570AD border, #FAD5E5 inside) = ICON in shared.ts; top rises with the box */
+.icon{position:absolute;left:215.5px;width:136.5px;height:136.5px;border-radius:18px;background:#F570AD}   /* BOX.x + ICON.dx */
+.iconFill{position:absolute;left:9px;top:9px;width:118.5px;height:118.5px;border-radius:13.5px;background:#FAD5E5}   /* ICON.border, ICON.r − border / 2 */
+.glyph{position:absolute;left:0;top:0;width:136.5px;height:136.5px}
+/* check: 2 legs, 14 px round stroke (= TICK.w), drawn by stroke-dasharray (inline, t) */
+.tick{fill:none;stroke:var(--accent);stroke-width:14px;stroke-linecap:round;stroke-linejoin:round}
+/* clock: pink disc r S·.25, white hands S·.05 wide (S = ICON.s) */
+.clockFace{fill:var(--accent)}
+.clockHands{fill:none;stroke:#fff;stroke-width:6.825px;stroke-linecap:round;stroke-linejoin:round}
+/* any other icon text: Sans 700 at S·.32, centred */
+.label{fill:var(--accent);text-anchor:middle;dominant-baseline:central;font:700 43.68px 'Momo Trust Sans',system-ui,sans-serif}

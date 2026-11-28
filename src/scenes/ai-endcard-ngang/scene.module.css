@@ -1,0 +1,25 @@
+/* ai-endcard-ngang (0331 Demo AI.mp4 end card, 1920×1080): footage, text rows and pill. Rows are END in shared.ts
+   (Sans 700 126 px rows from x 111, then a 400 100 px row), the pill PILL_AT in shared.ts: shared with the canvas (sizes
+   fitted to the measured rows), so they stay in TS and their geometry stays inline; fixed styling is here.
+   --fw / --fh: the frame size (W, H props of <Footage>). */
+.root{position:absolute;inset:0;overflow:hidden;background:#000}
+
+/* <Footage>: video or still, object-fit: cover over the frame; grey when neither is set */
+.footage{position:absolute;left:0;top:0;width:var(--fw);height:var(--fh);object-fit:cover}
+.blank{background:#888}
+
+/* <Text>: one run of a row; left / top / line-height (ascent + descent) / size / weight / colour inline, per piece */
+.text{position:absolute;font-family:var(--f);white-space:pre}
+
+/* <Pill> "Ví Trả Sau": white part with soft pink edges + light ring; box / radius inline (pillGeom: width from the label) */
+.pill{
+  position:absolute;overflow:hidden;
+  box-shadow:0 0 0 3px rgba(255,222,236,.9);                                     /* = PILL.ring, PILL_FILL.ring */
+  background:linear-gradient(90deg, #FCEEF3, #FFFFFF 35%, #FFFFFF 65%, #FCEEF3);   /* = PILL_FILL.edge, .mid */
+}
+/* label: Sans 700 (= the weight pillGeom measures), colour = --ink; position / size inline (pillGeom) */
+.label{position:absolute;font-family:var(--f);font-weight:700;white-space:pre;color:var(--ink)}
+/* pink square on the right, full height; left / width inline */
+.square{position:absolute;top:0;height:100%;background:linear-gradient(135deg, #EE5387, #A41258)}   /* = PILL_FILL.sq0, .sq1 */
+/* white momo logo centred in the square; box inline */
+.logo{position:absolute}

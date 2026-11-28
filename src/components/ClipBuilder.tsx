@@ -1,6 +1,7 @@
 /* The studio (the whole page): the final clip as blocks of templates the user puts together, plus an audio track.
    Top bar: frame of the clip, export · left, Resources: tab Template (names; click → preview under the list, drag /
-   double-click → add) and tab Asset (`assetPanel`, from App: drop files, split recordings, the asset list) ·
+   double-click → add), tab Asset (`assetPanel`, from App: drop files, split recordings, the asset list) and tab Library
+   (the pictures of public/library: drag onto an image input or the video track) ·
    centre, Preview: the whole clip played block after block (canvas versions, as exported) with the audio ·
    right, Inspector: the selected block (template, asset, fields) · bottom: the timeline —
      video track: blocks side by side, as long as they last; drag a block to reorder, drop a clip / image asset to add a
@@ -16,6 +17,8 @@ import { FPS, canExportVideo, exportClip, type ClipSegment } from '../lib/export
 import { saveBlob } from '../lib/screenshots';
 import { TemplateInputs, autoValues, editedFields } from './TemplateInputs';
 import { TemplateSelect } from './TemplatePreview';
+import { LibraryPanel } from './LibraryPanel';
+import { GroupHead, useCollapsed } from './Collapse';
 import '../scenes/_kit/scenes.css';
 
 export type ClipBlock = { key: string; kind: SceneKind; label: string; sceneId: string; auto: Values; asset?: string | null };
@@ -31,8 +34,16 @@ const TEMPLATE_MIME = 'application/x-momo-template';
 /** the frame of the clip: every block's template must have this size */
 export const FRAMES = { ngang: { w: 1920, h: 1080, label: 'Ngang 16:9' }, doc: { w: 1080, h: 1920, label: 'Dọc 9:16' } } as const;
 export type FrameId = keyof typeof FRAMES;
-export const fitsFrame = (sc: { width: number; height: number } | undefined, f: FrameId) => !!sc && sc.width === FRAMES[f].w && sc.height === FRAMES[f].h;
-const KINDS: [SceneKind, string][] = [['cover', 'Cover · mở đầu'], ['clip', 'Clip · video toàn khung'], ['step', 'Bước'], ['end', 'End · kết']];
+/** exactly the frame's size */
+export const sameSize = (sc: { width: number; height: number } | undefined, f: FrameId) => !!sc && sc.width === FRAMES[f].w && sc.height === FRAMES[f].h;
+/** a template usable in the frame: its size, or square (centred, black bars above / below or left / right — letterbox) */
+export const fitsFrame = (sc: { width: number; height: number } | undefined, f: FrameId) => !!sc && (sameSize(sc, f) || sc.width === sc.height);
+/** the first template of a kind for a frame: same size before square, the clip's own before banners */
+export const firstFor = <S extends { id: string; width: number; height: number }>(list: S[], f: FrameId) => {
+  const ok = list.filter(sc => fitsFrame(sc, f)), rank = (sc: S) => (sameSize(sc, f) ? 0 : 2) + (sc.id.startsWith('banner-') ? 1 : 0);
+  return [...ok].sort((a, b) => rank(a) - rank(b))[0]?.id ?? null;
+};
+const KINDS: [SceneKind, string][] = [['cover', 'Cover · mở đầu'], ['clip', 'Clip · video toàn khung'], ['step', 'Bước'], ['content', 'Nội dung · cảnh riêng'], ['end', 'End · kết']];
 const BLOCK_MIME = 'application/x-momo-block';
 
 type Props = {
@@ -66,6 +77,8 @@ type Props = {
   /** content of the Asset tab (drop zone, splitting, asset list) and the number shown on the tab */
   assetPanel: ReactNode;
   assetCount: number;
+  /** a Library picture double-clicked: a step block with it */
+  onLibrary: (url: string, name: string) => void;
   frame: FrameId;
   onFrame: (f: FrameId) => void;
 };
@@ -111,11 +124,15 @@ function useSegments(blocks: ClipBlock[], edits: Record<string, Values>, wide: V
 }
 
 /** one block's canvas, always mounted (resources stay loaded); only the block under the playhead is shown and redrawn */
-const SegStage = memo(function SegStage({ scene, values, t, active }: { scene: RegisteredScene; values: Values; t: number; active: boolean }) {
+const SegStage = memo(function SegStage({ scene, values, t, active, frame }: { scene: RegisteredScene; values: Values; t: number; active: boolean; frame: { w: number; h: number } }) {
   const res = useSceneResources(scene, values);
+  // another size (square): centred, as large as fits, black around — as exported
+  const k = Math.min(frame.w / scene.width, frame.h / scene.height), boxed = scene.width !== frame.w || scene.height !== frame.h;
   return (
-    <div className="cb-stage" style={{ visibility: active ? 'visible' : 'hidden' }}>
-      <CanvasStage scene={scene} t={t} values={values} images={res.images} videos={res.videos} ready={res.ready} />
+    <div className={'cb-stage' + (boxed ? ' boxed' : '')} style={{ visibility: active ? 'visible' : 'hidden' }}>
+      <div style={boxed ? { position: 'absolute', left: (frame.w - scene.width * k) / 2, top: (frame.h - scene.height * k) / 2, transform: `scale(${k})`, transformOrigin: '0 0' } : undefined}>
+        <CanvasStage scene={scene} t={t} values={values} images={res.images} videos={res.videos} ready={res.ready} />
+      </div>
     </div>
   );
 });
@@ -136,8 +153,8 @@ function TemplateBox({ scene, kind, wide, onAdd, onClose }: { scene: RegisteredS
         </Fit>
       </div>
       <div className="cb-tbox-i">
-        <b>{scene.title}<button className="lnk asset-x" onClick={onClose} title="Đóng xem trước">✕</button></b>
-        <span>{scene.description?.split('. ')[0]} · {dur.toFixed(1)}s</span>
+        <b>{scene.title}{scene.isNew && <em className="tag-new">New</em>}<button className="lnk asset-x" onClick={onClose} title="Đóng xem trước">✕</button></b>
+        <span>{dur.toFixed(1)}s</span>
       </div>
       <button className="btn pri sm" onClick={onAdd}>+ Thêm vào timeline</button>
     </div>
@@ -209,7 +226,7 @@ export function ClipBuilder(p: Props) {
     setExporting(0); setErr(''); setPlaying(false);
     try {
       const blob = await exportClip(segs.map((g): ClipSegment => ({ sceneId: g.b.sceneId, inputs: g.inputs })), x => setExporting(x), ctl.signal,
-        audio.filter(a => a.start < total).map(a => ({ url: a.url, start: a.start })));
+        audio.filter(a => a.start < total).map(a => ({ url: a.url, start: a.start })), { w: F.w, h: F.h });
       saveBlob(blob, `${p.fileName}.mp4`);
     } catch (e) {
       if ((e as Error).name !== 'AbortError') setErr('Không xuất được video: ' + ((e as Error).message || e));
@@ -289,7 +306,8 @@ export function ClipBuilder(p: Props) {
   const pct = (s: number) => `${(s / scale) * 100}%`;
   const assetLabel = (id?: string | null) => assets.find(a => a.id === id)?.label ?? '';
 
-  const [tab, setTab] = useState<'template' | 'asset'>('asset');
+  const [tab, setTab] = useState<'template' | 'asset' | 'library'>('asset');
+  const groupOpen = useCollapsed();
   const sharedL = cur ? sharedLabels(cur.b.sceneId) : [];
 
   return (
@@ -318,6 +336,7 @@ export function ClipBuilder(p: Props) {
         <div className="st-tabs">
           <button className={tab === 'template' ? 'on' : ''} onClick={() => setTab('template')}>Template</button>
           <button className={tab === 'asset' ? 'on' : ''} onClick={() => setTab('asset')}>Asset{p.assetCount ? <em>{p.assetCount}</em> : null}</button>
+          <button className={tab === 'library' ? 'on' : ''} onClick={() => setTab('library')}>Library</button>
         </div>
         {tab === 'template' && (
           <div className="st-panel-b cb-browser">
@@ -326,21 +345,24 @@ export function ClipBuilder(p: Props) {
               const list = ofFrame(k);
               return list.length ? (
                 <div key={k} className="cb-tgroup">
-                  <div className="cb-pick-h">{label}</div>
-                  <div className="cb-tnames">{list.map(sc => (
+                  <GroupHead label={label} count={list.length} open={groupOpen.isOpen(k)} onToggle={() => groupOpen.toggle(k)} />
+                  {groupOpen.isOpen(k) && <div className="cb-tnames">{list.map(sc => (
                     <button key={sc.id} className={tplScene?.id === sc.id ? 'on' : ''} draggable title={sc.description?.split('. ')[0]}
                       onClick={() => setTpl({ kind: k, id: sc.id })}
                       onDoubleClick={() => p.onAdd(k, sc.id)}
-                      onDragStart={e => { e.dataTransfer.setData(TEMPLATE_MIME, `${k}|${sc.id}`); e.dataTransfer.effectAllowed = 'copy'; }}>{sc.title}</button>
-                  ))}</div>
+                      onDragStart={e => { e.dataTransfer.setData(TEMPLATE_MIME, `${k}|${sc.id}`); e.dataTransfer.effectAllowed = 'copy'; }}>{sc.title}{sc.isNew && <em className="tag-new">New</em>}</button>
+                  ))}</div>}
                 </div>
               ) : null;
             })}
           </div>
         )}
-        {tab === 'template' && tplScene && tpl &&
-          <TemplateBox key={tplScene.id} scene={tplScene} kind={tpl.kind} wide={wide} onAdd={() => p.onAdd(tpl.kind, tplScene.id)} onClose={() => setTpl(null)} />}
+        {/* the preview area is always there (fixed height): opening a preview never moves the list under the pointer */}
+        {tab === 'template' && (tplScene && tpl
+          ? <TemplateBox key={tplScene.id} scene={tplScene} kind={tpl.kind} wide={wide} onAdd={() => p.onAdd(tpl.kind, tplScene.id)} onClose={() => setTpl(null)} />
+          : <div className="cb-tbox empty"><span className="hint">Bấm tên một template để xem trước ở đây.</span></div>)}
         {tab === 'asset' && <div className="st-panel-b">{p.assetPanel}</div>}
+        {tab === 'library' && <div className="st-panel-b"><LibraryPanel onAdd={p.onLibrary} /></div>}
       </aside>
 
       {/* preview: the whole clip, as exported */}
@@ -353,7 +375,7 @@ export function ClipBuilder(p: Props) {
                 {segs.map((g, i) => {
                   const show = still ? g.b.key === curSeg!.b.key : i === at;
                   const lt = still ? posterOf(g.scene, g.values) : i === at ? Math.min(g.dur, t - g.start) : 0;
-                  return <SegStage key={g.b.key + '|' + g.b.sceneId} scene={g.scene} values={g.values} t={show ? lt : 0} active={show} />;
+                  return <SegStage key={g.b.key + '|' + g.b.sceneId} scene={g.scene} values={g.values} t={show ? lt : 0} active={show} frame={F} />;
                 })}
               </Fit>
             </div>

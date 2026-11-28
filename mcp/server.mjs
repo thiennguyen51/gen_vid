@@ -156,9 +156,9 @@ const audioNote = a => !a?.length ? '' : `\nAudio: ${a.map(x => `${x.start}s →
 
 server.registerTool('list_templates', {
   title: 'Danh sách template',
-  description: 'Các template video: id, loại (cover / clip / step / end; banner có loại cover), khung (ngang / doc), thời lượng mặc định, mô tả motion.',
+  description: 'Các template video: id, loại (cover / clip / step / content / end; banner có loại cover), khung (ngang / doc; vuong = dùng được cho cả hai, đặt giữa khung với viền đen), thời lượng mặc định, mô tả motion.',
   inputSchema: {
-    kind: z.enum(['cover', 'clip', 'step', 'end', 'banner']).optional().describe('Chỉ lấy một loại (banner = các template banner-*)'),
+    kind: z.enum(['cover', 'clip', 'step', 'content', 'end', 'banner']).optional().describe('Chỉ lấy một loại (banner = các template banner-*)'),
     frame: Frame,
   },
   annotations: { readOnlyHint: true },
@@ -213,7 +213,7 @@ server.registerTool('render_frame', {
 
 server.registerTool('render_video', {
   title: 'Xuất video từ template',
-  description: 'Xuất MP4 (H.264 30fps, + AAC nếu có audio) từ một hoặc nhiều template nối tiếp nhau (cùng khung hình), kèm track audio. ' +
+  description: 'Xuất MP4 (H.264 30fps, + AAC nếu có audio) từ một hoặc nhiều template nối tiếp nhau (cùng khung hình; template vuông ghép được với khung nào cũng được — đặt giữa, viền đen), kèm track audio. ' +
     'Dựng từng khung nên mất lâu hơn độ dài video (khoảng 1–3 lần).',
   inputSchema: {
     segments: z.array(z.object({ template: z.string(), inputs: Inputs })).min(1).describe('Các template theo thứ tự'),
@@ -273,7 +273,7 @@ server.registerTool('get_segment_images', {
 
 const BlockIn = z.object({
   template: z.string().optional().describe('id template (xem list_templates); bỏ trống → template đầu tiên của kind trong khung'),
-  kind: z.enum(['cover', 'clip', 'step', 'end']).optional().describe('Loại block khi không ghi template'),
+  kind: z.enum(['cover', 'clip', 'step', 'content', 'end']).optional().describe('Loại block khi không ghi template'),
   clip: z.object({ analysis_id: z.string(), segment: z.number().int().min(1) }).optional()
     .describe('Đoạn clip từ analyze_recording. Không ghi template / kind → block clip toàn khung; kind "step" → điện thoại + highlight'),
   image: z.string().optional().describe('Hình (đường dẫn tuyệt đối) làm màn hình trong điện thoại của block bước'),

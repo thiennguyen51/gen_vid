@@ -76,3 +76,13 @@
 .sc-choice button.on{border-color:#F95396;box-shadow:0 0 0 1px #F95396}
 .sc-choice i{width:18px;height:18px;border-radius:5px;border:1px solid rgba(0,0,0,.12)}
 .sc-choice i+i{margin-left:-10px}
+.sc-shot{display:flex;gap:10px;align-items:flex-start}
+.sc-shot .sc-img-pv{flex:none}
+.sc-shot label{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mute)}
+.sc-shot textarea,.sc-shot input{width:100%}
+.sc-num{display:flex;align-items:center;gap:10px}
+.sc-num input[type=range]{flex:1;min-width:0;accent-color:var(--mm)}
+.sc-num-box{display:flex;align-items:center;gap:4px;flex:none;font-size:12px;color:var(--mute)}
+.sc-num-box input{width:76px;text-align:right}
+.sc-img.over{outline:2px dashed var(--mm2);outline-offset:3px;border-radius:10px;background:#FFF5F9}
+.tag-new{display:inline-block;margin-left:6px;padding:0 6px;border-radius:6px;background:#FFE14D;color:#5A4500;font:700 10px/16px var(--f);font-style:normal;letter-spacing:.02em;vertical-align:middle}

@@ -1,0 +1,45 @@
+/* notif-stack-doc — fixed styling of the Design version. Numbers = ST in shared.ts (the canvas reads them there:
+   canvas.ts); per-frame values (card top, layer opacity, zoom scale) stay inline in Scene.tsx. */
+
+.root{position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:hidden;background:#000}   /* ST.W × ST.H */
+
+/* Footage (Scene.tsx; canvas twin: drawFootage in canvas.ts): the scene frame (--w × --h, from the W / H props),
+   overflow: hidden; the still or clip fills it with object-fit: cover. Its zoom (transform-origin + scale) comes from
+   the z prop and stays inline. */
+.footage{position:absolute;left:0;top:0;width:var(--w);height:var(--h);overflow:hidden}
+.media{position:absolute;left:0;top:0;width:var(--w);height:var(--h);object-fit:cover}
+
+/* the whole overlay zooms ×(1 + .0087 t) about the frame centre — scale per frame inline */
+.group{position:absolute;left:0;top:0;width:1080px;height:1920px;transform-origin:540px 960px}   /* = ST.zoom.cx, cy */
+
+/* one full-frame layer per card (its opacity per frame inline) */
+.layer{position:absolute;left:0;top:0;width:1080px;height:1920px}
+
+/* card (top per frame inline): card 1 at 0.4 s: x 131 – 948, y 761 – 985 — = ST.card x, w, h, r.
+   Its content (shadow, icon, text) is clipped to it. --text = ink of the text (= ST.text.color); amounts use
+   --money / --flash (config, set on .root). */
+.card{position:absolute;left:132px;width:816px;height:223px;border-radius:51px;overflow:hidden;--text:#52434B}
+
+/* white fill, alpha down the card (stops at fractions of its height) — = ST.fills[0], [1], [2] */
+.fill0{background:linear-gradient(180deg, rgba(255,255,255,1) 0%, rgba(255,255,255,1) 100%)}   /* newest */
+.fill1{background:linear-gradient(180deg, rgba(255,255,255,.9) 0%, rgba(255,255,255,.91) 20%, rgba(255,255,255,.95) 30%,
+  rgba(255,255,255,.962) 45%, rgba(255,255,255,.965) 100%)}   /* the one before */
+.fill2{background:linear-gradient(180deg, rgba(255,255,255,.72) 0%, rgba(255,255,255,.76) 17%, rgba(255,255,255,.8) 31%,
+  rgba(255,255,255,.84) 45%, rgba(255,255,255,.86) 65%, rgba(255,255,255,.88) 85%, rgba(255,255,255,.885) 100%)}   /* older */
+
+/* hairline over the card (top per frame inline) — = ST.border, ST.borderW */
+.border{position:absolute;left:132px;width:816px;height:223px;box-sizing:border-box;border-radius:51px;border:2px solid rgba(255,255,255,.9)}
+
+/* the card above darkens the one under it (not the footage, not its icon / text): its box-shadow, clipped to the lower
+   card — darkness .2 right under the edge, half at +37 px (read at 1.2 s, x 700). = ST.shadow; top (the card above,
+   relative to this one) inline */
+.shadow{position:absolute;left:0;width:816px;height:223px;border-radius:51px;box-shadow:0 37px 20px rgba(0,0,0,.24)}
+
+/* app icon: x 180 – 320, y 805 – 944 — = ST.icon dx, dy, size */
+.icon{position:absolute;left:49px;top:43px;width:140px;height:140px}
+
+/* RunsView (Scene.tsx; canvas twin: drawRuns in canvas.ts): one span per run; left / top / line-height come from the
+   font metrics (lineBox) and stay inline, with the run's size, weight and colour (all from the placed run). */
+.run{position:absolute;white-space:pre}
+.sans{font-family:var(--f)}       /* fam 'S' */
+.display{font-family:var(--fd)}   /* fam 'D' */

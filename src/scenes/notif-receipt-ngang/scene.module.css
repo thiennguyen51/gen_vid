@@ -1,0 +1,47 @@
+/* notif-receipt-ngang — fixed styling of the Design version. Numbers = RC in shared.ts (the canvas reads them
+   there: canvas.ts); per-frame values (pop scale / opacity, burst clip + scale, typed text) stay inline in Scene.tsx. */
+
+.root{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;background:#000}   /* RC.W × RC.H */
+
+/* Footage (Scene.tsx; canvas twin: drawFootage in canvas.ts): the scene frame (--w × --h, from the W / H props),
+   overflow: hidden; the still or clip fills it with object-fit: cover. Its zoom (transform-origin + scale) comes from
+   the z prop and stays inline. */
+.footage{position:absolute;left:0;top:0;width:var(--w);height:var(--h);overflow:hidden}
+.media{position:absolute;left:0;top:0;width:var(--w);height:var(--h);object-fit:cover}
+
+/* white "momo" (x 64 – 158, y 925 – 1013) — = RC.logo (h = 95 · 235 / 253) */
+.logo{position:absolute;left:64px;top:925px;width:95px;height:calc(95px * 235 / 253)}
+
+/* ---------- phase A: iOS notification (laid out top-left; moved to (notifX, notifY) by translate(dx, dy) inline) ----------
+   Pops in scaled about (--ax, --ay) — the anchor moves with the card's right edge; --w = card width (grows for longer
+   text) — both from notifBox. --text = ink of the text (= RC.notif.text.color). */
+.notif{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:var(--ax) var(--ay);--text:#313131}
+/* card — = RC.notif x, y, h, r; white over the footage, alpha down the card (= RC.notif.fill) */
+.notifCard{position:absolute;left:192px;top:152px;width:var(--w);height:190px;border-radius:28px;
+  background:linear-gradient(180deg, rgba(255,255,255,.81) 0%, rgba(255,255,255,.51) 100%)}
+/* hairline — = RC.notif.border, borderW */
+.notifBorder{position:absolute;left:192px;top:152px;width:var(--w);height:190px;box-sizing:border-box;border-radius:28px;
+  border:2px solid rgba(255,255,255,.75)}
+/* app icon — = RC.notif.x + icon.dx, y + icon.dy, icon.size */
+.notifIcon{position:absolute;left:232px;top:192px;width:110px;height:110px}
+/* RunsView (Scene.tsx; canvas twin: drawRuns in canvas.ts): one span per run; left / top / line-height come from the
+   font metrics (lineBox) and stay inline, with the run's size, weight and colour (all from the placed run). */
+.run{position:absolute;white-space:pre}
+.sans{font-family:var(--f)}       /* fam 'S' */
+.display{font-family:var(--fd)}   /* fam 'D' */
+
+/* ---------- phase B: receipt card ---------- */
+/* clipped to the burst blobs (clip-path per frame inline) */
+.receipt{position:absolute;left:0;top:0;width:1920px;height:1080px}
+/* squash / burst scale (inline) about the card centre — = CARD_C (RC.card x + w / 2, y + h / 2) */
+.receiptZoom{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:478.5px 255px}
+/* card — = RC.card x, y, w, h, r; grey levels down the card (= RC.card.fill) */
+.receiptCard{position:absolute;left:114px;top:152px;width:729px;height:206px;border-radius:34px;
+  background:linear-gradient(180deg, rgb(255,255,255) 0%, rgb(251,251,251) 25%, rgb(242,242,242) 50%, rgb(230,230,230) 75%, rgb(216,216,216) 100%)}
+/* hairline — = RC.card.border, borderW */
+.receiptBorder{position:absolute;left:114px;top:152px;width:729px;height:206px;box-sizing:border-box;border-radius:34px;
+  border:2px solid rgba(255,255,255,.9)}
+/* typed lines: x, baseline, size and colour per frame (receiptFrame) inline */
+.receiptText{position:absolute;white-space:pre;font-family:var(--f)}
+.label{font-weight:400}   /* = label weight in receiptFrame */
+.value{font-weight:700}   /* = value weight in receiptFrame */

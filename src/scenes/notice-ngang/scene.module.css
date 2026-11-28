@@ -1,0 +1,39 @@
+/* Notice (pccc.mp4, 1920×1080) — Design version. Numbers measured on the clip (shared.ts holds the TS twins the canvas
+   uses). Inline in Scene.tsx: only what moves with t (panel clip, art zoom, band flip, text rise / fade, kicker colour,
+   dot scale) and what the text layout measures (run x, baseline → top, line box).
+   Custom properties from config, set on .root: --bg (page), --accent (title, dots), --stripe (stripeColor(--bg)). */
+.root{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
+/* full-frame layers: stripes svg, panel clip, dots svg */
+.layer{position:absolute;left:0;top:0;width:1920px;height:1080px}
+
+/* page stripes: bands from stripesD(), fading in along x 1217 → 1866 (= STRIPES.x0 / x1, gradient attributes);
+   colour = page colour with lightness −0.09 (#FEF9D9 → ≈ #FBF4AC) */
+.fade0{stop-color:var(--stripe);stop-opacity:0}
+.fade1{stop-color:var(--stripe);stop-opacity:1}
+
+/* illustration panel: body x bodyL–1856 × 62–1017 + strip x stripL–bodyL × 98.5–957.5, square corners; its left edges
+   retract with t (clip-path polygon inline: panelPts / panelIn). Sky under the picture: */
+.panel{background:#FAEF7B}   /* = PANEL_FILL in shared.ts */
+/* the picture is laid out (object-fit: cover) in this box, a little larger than the settled panel; zoomed ×1.3 → 1
+   (scale inline) about (1917, 13) → origin relative to the box (= ART in shared.ts) */
+.art{position:absolute;left:948px;top:50px;width:924px;height:967px;object-fit:cover;transform-origin:969px -37px}
+
+/* "momo" barcode bands over the panel's right edge: bands.png 54×947 drawn ×1.0054 (groups at y 64 / 434 / 804);
+   flips about its centre 0–0.6 s (scale inline: bandFlip) (= BANDS in shared.ts) */
+.bands{position:absolute;left:1801px;top:64px;width:calc(54px * 1.0054);height:calc(947px * 1.0054)}
+/* logo.png 253×235, ink 64–167 × 64–159 → drawn 96 tall (= LOGO in shared.ts) */
+.logo{position:absolute;left:64px;top:64px;width:calc(96px * 253 / 235);height:96px}
+
+/* kicker + title rows: Display, cap 57.4 px (T 201.9–259.2) → 76.5 px (cap .75 em), tracking −0.6 px (rows 1.3 %
+   narrower than the font's own spacing), baselines 259.8 + 91·i (= HEAD / fontHead() in shared.ts) */
+.head{position:absolute;left:64.5px;font:400 76.5px var(--fd);letter-spacing:-.6px;white-space:pre}
+.title{color:var(--accent)}   /* the kicker's colour animates accent → black (inline) */
+
+/* bullet runs: Sans 40.3 px (cap 30.2), **bold** runs 700, black; first baseline 100.3 under the last title row, rows
+   48.3 apart, 96.3 between paragraphs, text from x 105.5 wrapped at x 920 — x of each run inline (= BUL / fontBul()) */
+.bul{position:absolute;font:400 40.3px var(--f);letter-spacing:0;white-space:pre;color:#000}
+.bold{font-weight:700}   /* = BUL.bold */
+/* dot: Ø 30 (r attribute = DOT.r) at x 79.5, centred on the cap height; white chevron stroke 3.6 (= CHEVRON.lw);
+   centre + grow inline (svg transform) */
+.dot{fill:var(--accent)}
+.chevron{fill:none;stroke:#fff;stroke-width:3.6;stroke-linecap:round;stroke-linejoin:round}

@@ -1,0 +1,32 @@
+/* Question-intro card (Scene.tsx). Measurements / motion: shared.ts (IN, shared with canvas.ts) — a number here
+   copies the TS constant named next to it. Set from code: --chip (config) and --chipStripe (15 % darker) on .root; the
+   card's exit scale and opening clip path, the text runs (left / top / font: .run below), the row colours and rises,
+   the typed chip width and the script word's wipe — all move with t or follow the text. */
+
+/* the 1200² frame (= IN.W, IN.H) on light pink (= IN.bg) */
+.root{position:absolute;inset:0;overflow:hidden;background:#FDEBF4}
+/* the card: shrinks ×1 → .97 at the end (scale from code) about the frame centre (= IN.W / 2, IN.cy) */
+.card{position:absolute;left:0;top:0;width:1200px;height:1200px;transform-origin:600px 599px}
+/* the card outline opening vertically from a band at IN.cy (clip path from code: introPath(openS(t))) */
+.clip{position:absolute;left:0;top:0;width:1200px;height:1200px}
+/* gradient map stretched over the card box (= IN.box) */
+.fill{position:absolute;left:46px;top:47px;width:1105px;height:1104px}
+
+/* text runs (runAt in shared.ts): text placed by its baseline — left / top (= baseline − ascent) / height / font come
+   from code, measured with the same font string the canvas draws with; the font shorthand leaves line-height normal */
+.run{position:absolute;white-space:pre}
+
+/* chip "…": striped box growing with the typed text (left / top / width from code); height = IN.text.chip.h × size
+   (1.257 × 74), radius and 45° stripes = CHIP.st(h) of shared.ts in the chip colours */
+.chip{position:absolute;height:93.018px;border-radius:5.11599px;background:repeating-linear-gradient(135deg, var(--chip) 0 6.577px, var(--chipStripe) 6.577px 14.273px, var(--chip) 14.273px 20.456px)}
+.chipText{color:#FFFFFF}
+
+/* handwritten word _…_ (Momo Signature IN.script.size 84, pink = IN.script.color), written left → right: a clip box
+   12 px wider on each side, 1.2 × size above the baseline, 1.8 × size tall (left / top / width from code); the word's
+   top (baseline − ascent), height and font from code */
+.write{position:absolute;height:151.2px;overflow:hidden}
+.script{position:absolute;left:12px;white-space:pre;color:#EB3A98}
+
+/* campaign logo in the top-left notch (= IN.camp), momo logo in the bottom-left tab (= IN.logo) */
+.camp{position:absolute;left:47px;top:47px;width:312px;height:132px;object-fit:contain}
+.logo{position:absolute;left:49px;top:1055px;width:104px;height:97px}

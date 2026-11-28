@@ -1,0 +1,37 @@
+/* howto-end (SUPPORT/howto.mp4, 1920×1080) — Design version (Scene.tsx).
+   Fixed styling lives here. Inline (from shared.ts, the same geometry the canvas draws): what moves with t, and what is
+   measured from text or pictures. Numbers mirror shared.ts, the canvas's source: each names its TS twin. */
+.root{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden}   /* the 1920×1080 frame */
+
+/* full-frame layers: their clip paths (clip-path: path(…)) and transforms (matrix(…)) are in frame coordinates */
+.panel, .wipe, .wing{
+  position:absolute;left:0;top:0;width:1920px;height:1080px;
+}
+
+/* ---------- frame ---------- */
+.bg{position:absolute;left:0;top:0;width:1920px;height:1080px}   /* bg.webp: waves, logo baked in */
+
+/* illustration panel: notched corners as clip-path: path(panelD(g)) inline (shared.ts) */
+.panelFill{position:absolute;left:0;top:55px;width:1920px;height:970px;background:#D4EBB9}   /* PANEL.top → PANEL.bottom, PANEL_FILL */
+.ill{position:absolute;left:calc(922px + var(--dx, 0px));top:55px;width:890px;height:970px;object-fit:cover}   /* ILL; --dx: shared.ts illDx (follows the panel centre) */
+.wide{position:absolute;left:55px;top:55px;width:1757px;height:970px;object-fit:cover}   /* WIDE */
+.sunburst{position:absolute;top:55px;width:1757px;height:970px}   /* PANEL.top, sunburst.webp 1757×970; left inline: shared.ts sunburstX (rays on the panel centre) */
+
+/* "3 Bands" barcode on the panel's right edge (BAND: x 1812, 3 blocks × 8 rows × 2 cells); cells on whole px inline
+   (shared.ts bandCellsAt), solid or see-through pink changing every 0.19 s */
+.cell{position:absolute}
+.solid{background:#F78FBE}                 /* BAND.solid */
+.tex{background:rgba(247,143,190,.55)}     /* BAND.tex */
+
+/* ---------- text ---------- */
+/* a run at baseline y: top = y − font ascent, inline. Size fitted to the column in shared.ts (headBlock: HEAD.head /
+   .script / .sub × k) as --size; a new row's colour (pink → black) inline. */
+.text{position:absolute;white-space:pre}
+.display{font:400 var(--size) var(--fd)}                                 /* fontOf('D') */
+.sans{font:700 var(--size) var(--f)}                                     /* fontOf('S'), HEAD.subWeight */
+.script{font:400 var(--size) 'Momo Signature',cursive;color:#6AB43A}    /* fontOf('G'), SCRIPT: handwritten words */
+
+
+/* ---------- end: paper plane carrying the envelope ---------- */
+.plane{position:absolute;width:590px}   /* = 590 in shared.ts flightAt; corner + height (picture aspect) inline */
+.envelope{position:absolute}            /* 542 px × its scale, centred on shared.ts envelopeAt: box inline */

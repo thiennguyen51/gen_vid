@@ -1,0 +1,18 @@
+import { defineScene } from '../_kit/types';
+import { ASSET, listDuration } from './shared';
+import { Scene } from './Scene';
+import { draw } from './canvas';
+import { config, type Values } from './config';
+
+export default defineScene<Values>({
+  title: 'Kudos · danh sách vinh danh',
+  description: 'Theo kudos.mp4 (Mo Kudos 2025, 12.96–39.24 s: 3 danh sách). Cột chữ trái (dòng lớn hồng, tiêu đề, tiền thưởng) nhô lên từng dòng; card góc khuyết bên phải mọc lên từ đáy (hoặc trở về từ mép phải), từng tên trượt vào từ phải cách nhau 0.2 s kèm một đợt confetti, hết trang thì cả trang trượt trái rồi sang trang sau; cuối cùng card thu về mép phải. Mặc định: Top 10 Quý 4 (12.96–20.72 s).',
+  width: 1920,
+  height: 1080,
+  duration: listDuration,
+  config,
+  Dom: Scene,
+  draw,
+  fonts: ['400 104.5px "Momo Trust Display"', '400 62.6px "Momo Trust Sans"', '700 40px "Momo Trust Sans"', '400 40px "Momo Trust Sans"'],
+  assets: { plate: ASSET.plate, footer: ASSET.footer, bandTex: ASSET.bandTex },
+});

@@ -1,0 +1,32 @@
+/* callout-doc (Post 2.mp4, 1080×1920): footage + caption card. The card's position, text sizes and bar (x 123, top 239,
+   Sans 700 44 px…) are DOC in shared.ts: the card is sized from the measured text, so they stay in TS (shared with the
+   canvas) and its geometry (card box, rows, bar cells) stays inline; fixed styling is here.
+   --fw / --fh: the frame size (W, H props of <Footage> / <Card>). */
+.root{position:absolute;inset:0;overflow:hidden;background:#000}
+
+/* <Footage>: video or still, object-fit: cover over the frame; grey when neither is set */
+.footage{position:absolute;left:0;top:0;width:var(--fw);height:var(--fh);object-fit:cover}
+.blank{background:#888}
+
+/* <Text>: one run of a row; left / top / line-height (ascent + descent) / size / weight / colour inline, per piece */
+.text{position:absolute;font-family:var(--f);white-space:pre}
+
+/* <Card>: frame-sized layer faded as one (opacity inline, per frame) */
+.layer{position:absolute;left:0;top:0;width:var(--fw);height:var(--fh)}
+/* white rounded box clipping the bar + waves; box and radius inline (width morphs, radius ≤ w/2 while closing) */
+.card{position:absolute;overflow:hidden;background:#FFFFFF}   /* = WHITE in shared.ts */
+/* rows: clipped to bar right edge → card right edge, card top → bottom (box inline, = Frame.clip) */
+.clip{position:absolute;overflow:hidden}
+/* frame-sized layer inside a clip box, moved back by the box's offset (inline) so its children keep frame coordinates */
+.unclip{position:absolute;width:var(--fw);height:var(--fh)}
+
+/* waves (a card with waves on — not this one): sine lines (path d = wavesD), stroke = a gradient fading in to the right;
+   gradient x1/x2 inline */
+.waves{position:absolute;left:0;top:0;width:var(--fw);height:var(--fh)}
+.wave{fill:none;stroke-width:2px}                 /* = WAVE.lw */
+.wave0{stop-color:#EC78A0;stop-opacity:0}         /* = WAVE.color, at WAVE.fade0 */
+.wave1{stop-color:#EC78A0;stop-opacity:.14}       /* = WAVE.color, WAVE.a, at WAVE.fade1 */
+
+/* <Bar>: one cell (2 columns × N rows); box inline (height + .5 hides seams); background inline, per frame: solid = the
+   bar colour, else the bands.png texture cell (texCss) */
+.cell{position:absolute}

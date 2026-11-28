@@ -16,7 +16,7 @@ export function SceneGallery() {
           <a key={s.id} className="sc-card" href={`#/scenes/${s.id}`}>
             <Fit w={s.width} h={s.height}><DomStage scene={s} t={posterOf(s, defaultValues(s.config))} values={defaultValues(s.config)} /></Fit>
             <div className="sc-card-b">
-              <b>{s.title}</b>
+              <b>{s.title}{s.isNew && <em className="tag-new">New</em>}</b>
               <span className={'sc-tag' + (s.draw ? ' ok' : '')}>{s.draw ? 'Đã port canvas' : 'Chưa port'}</span>
             </div>
             <code>{s.id}</code>

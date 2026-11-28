@@ -1,0 +1,54 @@
+/* notif-caption-ngang — fixed styling of the Design version. Numbers = CP in shared.ts and BAND / BAND_SOLID in
+   _momo/motion.ts (the canvas reads them there: canvas.ts); per-frame values (band cells, pop, caption glyphs) stay inline
+   in Scene.tsx. */
+
+.root{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;background:#FDEBF4}   /* CP.W × CP.H */
+
+/* pale pink background with waves (cropped from the source, logo removed) */
+.frame{position:absolute;left:0;top:0;width:1920px;height:1080px}
+
+/* footage inside the MoMo notched card: --notch = path of the notch (widens for the badge; notchD(frameSpec(bw), CP.frameR)) */
+.scene{position:absolute;left:0;top:0;width:1920px;height:1080px;clip-path:var(--notch)}
+/* Footage (Scene.tsx; canvas twin: drawFootage in canvas.ts): the scene frame (--w × --h, from the W / H props),
+   overflow: hidden; the still or clip fills it with object-fit: cover. Its zoom (transform-origin + scale) comes from
+   the z prop and stays inline. */
+.footage{position:absolute;left:0;top:0;width:var(--w);height:var(--h);overflow:hidden}
+.media{position:absolute;left:0;top:0;width:var(--w);height:var(--h);object-fit:cover}
+
+/* "3 Bands" strip on the card's right edge — = CP.bands x, y; 54 × 947 = the artwork */
+.bands{position:absolute;left:1804px;top:67px;width:54px;height:947px}
+/* one cell: BAND.cw × (BAND.ch + .5); its place in the grid (column, group + row) inline */
+.cell{position:absolute;width:27px;height:26.875px}
+.solid{background:#FF9DBE}   /* = BAND_SOLID */
+/* textured cell = artwork cell (27, 0, 27×26) of bands.png (image inline: assets.bands), scaled to the cell height:
+   54px × 947 · (BAND.ch + .5) / 26 */
+.tex{background:-27px 0 / 54px 978.8701923076923px no-repeat}
+
+/* magenta "momo" x 64 – 158, y 925 – 1013 — = CP.logo (h = 95 · 235 / 253) */
+.logo{position:absolute;left:64px;top:925px;width:95px;height:calc(95px * 235 / 253)}
+/* "An toàn Bảo mật" (1.11) — = CP.badge x, y, h; width from the image's aspect inline */
+.badge{position:absolute;left:198px;top:921px;height:92px}
+
+/* ---------- notification ----------
+   Pops in scaled about (--ax, --ay) near its bottom-right corner; --w / --h = card size (grows right / down for longer
+   text) — all from notifBox. --text / --bold = ink of the text / of *…* (= CP.notif.text color, bold). */
+.notif{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:var(--ax) var(--ay);--text:#8C7581;--bold:#6F5662}
+/* card — = CP.notif x, y, r; white, alpha down the card (= CP.notif.fill) */
+.notifCard{position:absolute;left:450px;top:318px;width:var(--w);height:var(--h);border-radius:27px;
+  background:linear-gradient(180deg, rgba(255,255,255,.93) 0%, rgba(255,255,255,.52) 100%)}
+/* hairline — = CP.notif.border, borderW */
+.notifBorder{position:absolute;left:450px;top:318px;width:var(--w);height:var(--h);box-sizing:border-box;border-radius:27px;
+  border:2px solid rgba(255,255,255,.85)}
+/* app icon — = CP.notif.x + icon.dx, y + icon.dy, icon.size */
+.notifIcon{position:absolute;left:490px;top:355px;width:66px;height:66px}
+/* RunsView (Scene.tsx; canvas twin: drawRuns in canvas.ts): one span per run; left / top / line-height come from the
+   font metrics (lineBox) and stay inline, with the run's size, weight and colour (all from the placed run). */
+.run{position:absolute;white-space:pre}
+.sans{font-family:var(--f)}       /* fam 'S' */
+.display{font-family:var(--fd)}   /* fam 'D' */
+
+/* ---------- captions ----------
+   One span per glyph group: x, baseline (top = base − ascent), line-height (font metrics) and colour per frame inline. */
+.cap{position:absolute;white-space:pre;font-family:var(--fd);font-size:45px}   /* = CP.cap.size */
+/* the first word's first 2 letters rise behind this mask; its bottom (baseline + 9) inline */
+.mask{position:absolute;left:0;top:0;width:1920px;overflow:hidden}

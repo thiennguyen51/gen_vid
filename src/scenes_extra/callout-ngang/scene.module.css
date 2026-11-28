@@ -1,0 +1,49 @@
+/* callout-ngang (0401.mp4, 1920×1080): the picture (footage + card + pill) zoomed about (962, 571). Card / pill
+   geometry: NGANG and PILL_AT in shared.ts (sized from the measured text, shared with the canvas), so it stays inline;
+   fixed styling is here. --fw / --fh: the frame size (W, H props of <Footage> / <Card>). */
+.root{position:absolute;inset:0;overflow:hidden;background:#000}
+
+/* averaged copies of the picture (zoom streaks): scale(s) and opacity 1/(i+1) inline, per frame (shared.ts) */
+.copy{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:962px 571px}   /* = ZOOM.cx, ZOOM.cy in shared.ts */
+
+/* mirrored tiles around the picture while it is smaller than the frame: mirror(tx, ty) inline */
+.tile{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 0}
+
+/* <Footage>: video or still, object-fit: cover over the frame; grey when neither is set */
+.footage{position:absolute;left:0;top:0;width:var(--fw);height:var(--fh);object-fit:cover}
+.blank{background:#888}
+
+/* <Text>: one run of a row; left / top / line-height (ascent + descent) / size / weight / colour inline, per piece */
+.text{position:absolute;font-family:var(--f);white-space:pre}
+
+/* <Card>: frame-sized layer faded as one (opacity inline, per frame) */
+.layer{position:absolute;left:0;top:0;width:var(--fw);height:var(--fh)}
+/* white rounded box clipping the bar + waves; box and radius inline (width morphs, radius ≤ w/2 while closing) */
+.card{position:absolute;overflow:hidden;background:#FFFFFF}   /* = WHITE in shared.ts */
+/* rows: clipped to bar right edge → card right edge, card top → bottom (box inline, = Frame.clip) */
+.clip{position:absolute;overflow:hidden}
+/* frame-sized layer inside a clip box, moved back by the box's offset (inline) so its children keep frame coordinates */
+.unclip{position:absolute;width:var(--fw);height:var(--fh)}
+
+/* waves (ngang card): sine lines (path d = wavesD), stroke = a gradient fading in to the right; gradient x1/x2 inline */
+.waves{position:absolute;left:0;top:0;width:var(--fw);height:var(--fh)}
+.wave{fill:none;stroke-width:2px}                 /* = WAVE.lw */
+.wave0{stop-color:#EC78A0;stop-opacity:0}         /* = WAVE.color, at WAVE.fade0 */
+.wave1{stop-color:#EC78A0;stop-opacity:.14}       /* = WAVE.color, WAVE.a, at WAVE.fade1 */
+
+/* <Bar>: one cell (2 columns × N rows); box inline (height + .5 hides seams); background inline, per frame: solid = the
+   bar colour, else the bands.png texture cell (texCss) */
+.cell{position:absolute}
+
+/* <Pill> "Ví Trả Sau": white part with soft pink edges + light ring; box / radius inline (pillGeom: width from the label) */
+.pill{
+  position:absolute;overflow:hidden;
+  box-shadow:0 0 0 3px rgba(255,222,236,.9);                                     /* = PILL.ring, PILL_FILL.ring */
+  background:linear-gradient(90deg, #FCEEF3, #FFFFFF 35%, #FFFFFF 65%, #FCEEF3);   /* = PILL_FILL.edge, .mid */
+}
+/* label: Sans 700 (= the weight pillGeom measures), colour = --ink; position / size inline (pillGeom) */
+.label{position:absolute;font-family:var(--f);font-weight:700;white-space:pre;color:var(--ink)}
+/* pink square on the right, full height; left / width inline */
+.square{position:absolute;top:0;height:100%;background:linear-gradient(135deg, #EE5387, #A41258)}   /* = PILL_FILL.sq0, .sq1 */
+/* white momo logo centred in the square; box inline */
+.logo{position:absolute}

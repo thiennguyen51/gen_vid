@@ -5,9 +5,9 @@
    Results too big for one call (MP4, screenshots) are kept in `results` and pulled in base64 chunks. */
 import { SCENES, sceneById } from './scenes/_kit/registry';
 import { loadSceneResources } from './scenes/_kit/stage';
-import { accepts, defaultValues, durationOf, parseImages, posterOf, type SceneKind, type Values } from './scenes/_kit/types';
+import { accepts, defaultValues, durationOf, parseImages, parseShots, posterOf, type SceneKind, type Values } from './scenes/_kit/types';
 import { clipDuration, canExportVideo, exportClip, FPS, type AudioItem, type ClipSegment } from './lib/exportVideo';
-import { FRAMES, clipWideValues, fitsFrame, sharedOf, type FrameId } from './components/ClipBuilder';
+import { FRAMES, clipWideValues, firstFor, fitsFrame, sameSize, sharedOf, type FrameId } from './components/ClipBuilder';
 import { detectScenes, wholeVideoUnit } from './lib/detectScenes';
 import { refineTaps } from './lib/refineTaps';
 import { groupUnits, SPLIT_LEVELS, type SplitLevel } from './lib/groupUnits';
@@ -44,13 +44,13 @@ async function valuesOf(id: string, inputs: Values = {}) {
   const s = sceneOf(id), cfg = s.config ?? {}, v = defaultValues(cfg), unknown: string[] = [];
   for (const [k, val] of Object.entries(inputs)) {
     if (!(k in cfg)) { unknown.push(k); continue; }
-    if (!accepts(cfg[k], String(val))) { const f = cfg[k]; throw new Error(`"${k}" chỉ nhận: ${f.type === 'choice' ? f.options.map(o => o.value).join(', ') : ''}`); }
+    if (!accepts(cfg[k], String(val))) { const f = cfg[k]; throw new Error(`"${k}" chỉ nhận: ${f.type === 'choice' ? f.options.map(o => o.value).join(', ') : f.type === 'number' ? `số từ ${f.min} đến ${f.max}` : ''}`); }
     v[k] = String(val);
   }
   for (const [k, f] of Object.entries(cfg)) {
     if (f.type === 'image' || f.type === 'video') v[k] = await localize(v[k] ?? '');
-    if (f.type === 'images') {
-      const items = parseImages(v[k]);
+    if (f.type === 'images' || f.type === 'shots') {
+      const items = f.type === 'images' ? parseImages(v[k]) : parseShots(v[k]);
       for (const it of items) it.src = await localize(it.src);
       v[k] = JSON.stringify(items);
     }
@@ -62,8 +62,8 @@ const DATA_MAX = 400;
 function listTemplates() {
   return SCENES.map(s => ({
     id: s.id, title: s.title, kind: s.kind ?? 'khác', width: s.width, height: s.height,
-    frame: fitsFrame(s, 'ngang') ? 'ngang' : fitsFrame(s, 'doc') ? 'doc' : `khác (${s.width}×${s.height})`,
-    duration: +durationOf(s, defaultValues(s.config)).toFixed(2), canRender: !!s.draw, description: s.description ?? '',
+    frame: s.width === s.height ? 'vuong (ngang + doc, viền đen)' : sameSize(s, 'ngang') ? 'ngang' : sameSize(s, 'doc') ? 'doc' : `khác (${s.width}×${s.height})`,
+    duration: +durationOf(s, defaultValues(s.config)).toFixed(2), canRender: !!s.draw, isNew: !!s.isNew, description: s.description ?? '',
   }));
 }
 function describeTemplate(id: string) {
@@ -74,9 +74,11 @@ function describeTemplate(id: string) {
       name, type: f.type, label: f.label,
       default: (f.default ?? '').length > DATA_MAX ? (f.default ?? '').slice(0, DATA_MAX) + '…' : (f.default ?? ''),
       ...(f.type === 'text' ? { multiline: !!f.multiline } : {}),
+      ...(f.type === 'number' ? { min: f.min, max: f.max, unit: f.unit } : {}),
       ...(f.type === 'choice' ? { options: f.options.map(o => ({ value: o.value, label: o.label })) } : {}),
-      ...(f.type === 'box' ? { image: f.image } : {}),
+      ...(f.type === 'box' || f.type === 'boxes' ? { image: f.image } : {}),
       ...(f.type === 'images' ? { boxes: f.boxes } : {}),
+      ...(f.type === 'shots' ? { item: '{ src: đường dẫn ảnh / video, kind: "image" | "video" (bỏ trống = đoán theo đuôi file), text }', textLabel: f.textLabel } : {}),
     })),
   };
 }
@@ -140,7 +142,7 @@ async function audioTrack(items: AudioIn[] = []): Promise<(AudioItem & { dur: nu
 
 /* ---------- video ---------- */
 type Segment = { template: string; inputs?: Values };
-async function segmentsOf(segs: Segment[]): Promise<{ segs: ClipSegment[]; unknown: string[] }> {
+async function segmentsOf(segs: Segment[]): Promise<{ segs: ClipSegment[]; unknown: string[]; size: { w: number; h: number } }> {
   const out: ClipSegment[] = [], unknown: string[] = [];
   // clip-wide fields (logo, colour set…): the first segment that sets one sets it for all
   const wide = clipWideValues(segs.map(g => ({ sceneId: g.template, inputs: g.inputs ?? {} })));
@@ -149,16 +151,17 @@ async function segmentsOf(segs: Segment[]): Promise<{ segs: ClipSegment[]; unkno
     out.push({ sceneId: g.template, inputs: r.values });
     unknown.push(...r.unknown.map(k => `đoạn ${i + 1} (${g.template}): ${k}`));
   }
-  const sizes = new Set(out.map(g => { const s = sceneById(g.sceneId)!; return `${s.width}×${s.height}`; }));
-  if (sizes.size > 1) throw new Error(`Các đoạn phải cùng khung hình, đang có: ${[...sizes].join(', ')}`);
-  return { segs: out, unknown };
+  // square templates fit any frame (letterboxed); the others must share one size — the video's
+  const scs = out.map(g => sceneById(g.sceneId)!), sizes = new Set(scs.filter(s => s.width !== s.height).map(s => `${s.width}×${s.height}`));
+  if (sizes.size > 1) throw new Error(`Các đoạn phải cùng khung hình (template vuông thì ghép được với khung nào cũng được), đang có: ${[...sizes].join(', ')}`);
+  const s0 = scs.find(s => s.width !== s.height) ?? scs[0];
+  return { segs: out, unknown, size: { w: s0.width, h: s0.height } };
 }
 async function renderVideo(segs: Segment[], job?: string, audio?: AudioIn[]) {
   if (!canExportVideo()) throw new Error('Chrome này không có WebCodecs.');
   const r = await segmentsOf(segs), track = await audioTrack(audio);
-  const blob = await exportClip(r.segs, progress(job), undefined, track);
-  const s = sceneById(r.segs[0].sceneId)!;
-  return { key: keep(blob), bytes: blob.size, duration: +clipDuration(r.segs).toFixed(2), width: s.width, height: s.height, fps: FPS, unknown: r.unknown, audio: track.length };
+  const blob = await exportClip(r.segs, progress(job), undefined, track, r.size);
+  return { key: keep(blob), bytes: blob.size, duration: +clipDuration(r.segs).toFixed(2), width: r.size.w, height: r.size.h, fps: FPS, unknown: r.unknown, audio: track.length };
 }
 
 /* ---------- recording → steps ---------- */
@@ -234,10 +237,7 @@ type BuildBlock = {
   title?: string; title2?: string; label?: string; inputs?: Values;
 };
 const NO_ASSET: Values = { headline: TEMP_TITLE, headline2: '', video: '', subs: '[]', screens: '[]' };
-const tplFor = (kind: SceneKind, f: FrameId) => {
-  const list = SCENES.filter(sc => sc.kind === kind && fitsFrame(sc, f));
-  return (list.find(sc => !sc.id.startsWith('banner-')) ?? list[0])?.id ?? null;
-};
+const tplFor = (kind: SceneKind, f: FrameId) => firstFor(SCENES.filter(sc => sc.kind === kind), f);
 async function buildClip(frame: FrameId, blocks: BuildBlock[], audio: AudioIn[] = [], job?: string) {
   if (!FRAMES[frame]) throw new Error(`Khung "${frame}" không có — dùng ngang hoặc doc`);
   if (!blocks.length) throw new Error('Cần ít nhất 1 block');
@@ -276,10 +276,9 @@ async function buildClip(frame: FrameId, blocks: BuildBlock[], audio: AudioIn[] 
   }
   const r = await segmentsOf(segs), track = await audioTrack(audio);
   const total = clipDuration(r.segs);
-  const blob = await exportClip(r.segs, progress(job), undefined, track.filter(t => t.start < total));
-  const s = sceneById(r.segs[0].sceneId)!;
+  const F = FRAMES[frame], blob = await exportClip(r.segs, progress(job), undefined, track.filter(t => t.start < total), { w: F.w, h: F.h });
   return {
-    key: keep(blob), bytes: blob.size, duration: +total.toFixed(2), width: s.width, height: s.height, fps: FPS,
+    key: keep(blob), bytes: blob.size, duration: +total.toFixed(2), width: F.w, height: F.h, fps: FPS,
     blocks: segs.map((g, i) => `${i + 1}. ${g.template}`), untitled, unknown: r.unknown,
     audio: track.map(t => ({ start: +t.start.toFixed(2), end: +Math.min(total, t.start + t.dur).toFixed(2), cut: t.start + t.dur > total })),
   };

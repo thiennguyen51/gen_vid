@@ -1,0 +1,27 @@
+/* Khung MV vuông (18_1x1_O1M.mp4, 1080×1080) — Design version. Numbers measured on the clip (shared.ts holds the TS
+   twins the canvas uses). Nothing in the frame moves; only the MV plays. Inline in Scene.tsx: what layout() fits to the
+   text (line boxes, the chip's size and stripes, credit word x), the MV window's outline (WIN_D, generated path data
+   like an svg d) and the clip's cover rect.
+   Custom properties set on .root (sizes shrink so each line ends before x 1040): --title-size, --chip-size, --credit-size. */
+.root{position:absolute;inset:0;overflow:hidden;background:#000}   /* = BG */
+/* white momo logo (momo/logo.png recoloured), ink 64..128 × 44..103 (= LOGO) */
+.logo{position:absolute;left:64px;top:44px;width:64.6px;height:60px}
+
+/* text: placed by baseline (top = baseline − ascent of a line box = ascent + descent) */
+.txt{position:absolute;white-space:pre;color:#fff}   /* = WHITE */
+/* title "Ca khúc chiến dịch": Sans 700 76 px, cap 57 px (k 145..201), baseline 202 (= TITLE) */
+.title{left:54px;font:700 var(--title-size) var(--f)}
+/* chip box: x 56.5, y 233 (= CHIP.x / top); size and "/" stripes (stripesCss of the chip colour) inline */
+.chip{position:absolute;left:56.5px;top:233px}
+/* chip text: Sans 800 67.3 px (K cap 50 px, 263..312), 3 px in from the box (= CHIP.x + padL, CHIP.text) */
+.chipText{left:59.5px;font:800 var(--chip-size) var(--f)}
+/* credit: Momo Signature 47 px, red, baseline 420; one span per word (x inline), 0.21 em apart (= CREDIT, SIG) */
+.credit{font:400 var(--credit-size) 'Momo Signature',cursive;color:#E60000}
+
+/* MV window: notched card (top-left tab, right edge steps out at y 821, bottom-left step) — clip-path inline */
+.win{position:absolute;left:0;top:0;width:1080px;height:1080px}
+/* the still covering the window (= WIN) */
+.still{position:absolute;left:40px;top:486.5px;width:1001px;height:556px;object-fit:cover}
+/* <Clip>: placed at coverRect() once the video's size is known, hidden until then */
+.clip{position:absolute}
+.clipWait{opacity:0;width:1px;height:1px}
