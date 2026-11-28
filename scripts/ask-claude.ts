@@ -19,7 +19,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 const MCP = 'mcp__momo-studio__';
 const SYSTEM = `Bạn đang trả lời trong popup "Ask AI" của MoMo Studio (app dựng clip hướng dẫn / marketing MoMo); các tool momo-studio chạy ngay trong tab người dùng đang mở. ` +
   `Tệp đính kèm là asset của trang (asset:<id>, xem list_assets — video đã được tách thành các đoạn clip); hình Library là đường dẫn /library/… — truyền thẳng vào tool. ` +
-  `Dựng clip: mặc định dùng open_in_studio (đặt lên timeline để người dùng xem, sửa, tự xuất; sửa clip đang có: get_timeline trước, mode append để nối thêm); ` +
+  `Dựng clip: list_presets nếu yêu cầu hợp một loại nội dung có sẵn (dùng block của preset làm khung); mặc định dùng open_in_studio (đặt lên timeline để người dùng xem, sửa, tự xuất; sửa clip đang có: get_timeline trước, mode append để nối thêm); ` +
   `chỉ render MP4 (build_clip, render_video, make_tutorial) khi người dùng muốn có file — khi đó nêu đường dẫn file. ` +
   `Trả lời ngắn gọn bằng tiếng Việt.`;
 

@@ -2,10 +2,12 @@
    own format (content blocks text / tool_use, stop_reason tool_use | end_turn, usage), so the page runs its real loop.
    Stateless, like the API: each turn reads the conversation — the request (the last user text: what to build, then
    "---" and the frame + the attached assets the popup adds) and the tool calls made since, with their results — and plans:
-     1. list_templates + list_assets (+ list_library without an attached picture, + get_timeline to append), in parallel
-     2. describe_template of the chosen cover / step (their text limits)
-     3. open_in_studio: cover (title, a picture) → one step per clip / picture / line → end; assets attached or named in
-        the request (file name), audio assets on the track; "thêm / nối" → append steps to the timeline
+     1. list_templates + list_presets + list_assets (+ list_library without an attached picture, + get_timeline to
+        append), in parallel
+     2. describe_template of the chosen cover / step (their text limits) — a preset's when the request names its kind
+        of content (Kudos, Bách khoa, thông báo, story, quảng cáo, hướng dẫn)
+     3. open_in_studio: the preset's blocks, or cover (title, a picture) → one step per clip / picture / line → end;
+        assets attached or named in the request (file name), audio assets on the track; "thêm / nối" → append steps
      4. end_turn: what was put on the timeline (or the error) */
 import type Anthropic from '@anthropic-ai/sdk';
 
@@ -14,6 +16,10 @@ type Tpl = { id: string; kind: string; frame: string; isNew?: boolean };
 type Field = { name: string; type: string; maxChars?: number; maxLines?: number };
 type Pic = { path: string; name: string; topics: string[] };
 type Att = { kind: 'video' | 'đoạn video' | 'hình' | 'audio'; name: string; refs: string[] };
+type PresetLite = { id: string; group: string; title: string; frame: string; blocks: (Record<string, unknown> & { template: string; kind?: string })[] };
+/** kind of content named in the request → preset group */
+const KINDS: [RegExp, string][] = [[/kudos|vinh danh/, 'Kudos'], [/bach khoa/, 'Bách khoa'], [/thong bao|an toan|otp|lua dao/, 'Thông báo'],
+  [/story|reels|tiktok/, 'Mạng xã hội'], [/quang cao|performance/, 'Quảng cáo'], [/huong dan/, 'Hướng dẫn sử dụng']];
 type Listed = { images: { ref: string; name: string }[]; audio: { ref: string; name: string }[]; recordings: { ref: string; name: string; clips: { ref: string }[] }[] };
 
 let seq = 0;
@@ -84,17 +90,21 @@ function plan(prompt: string, calls: Call[]): { content: Anthropic.ContentBlock[
   const tpls = json<Tpl[]>(done('list_templates')[0]?.result);
   if (!tpls) return { stop: 'tool_use', content: [
     say(`Mình xem các template khung ${r.frame}, asset của trang${attPics.length ? '' : ', hình hợp chủ đề trong Library'}${r.append ? ' và timeline hiện tại' : ''}.`),
-    use('list_templates', { frame: r.frame }), use('list_assets', {}),
+    use('list_templates', { frame: r.frame }), ...(r.append ? [] : [use('list_presets', { frame: r.frame })]), use('list_assets', {}),
     ...(attPics.length ? [] : [use('list_library', {})]),
     ...(r.append ? [use('get_timeline', {})] : []),
   ] };
-  const cover = r.append ? null : pick(tpls, 'cover', r.frame), step = pick(tpls, 'step', r.frame), end = r.append ? null : pick(tpls, 'end', r.frame);
+  const presets = json<{ presets: PresetLite[] }>(done('list_presets')[0]?.result)?.presets ?? [];
+  const group = KINDS.find(([re]) => re.test(fold(r.body)))?.[1], preset = r.append || !group ? undefined : presets.find(x => x.group === group);
+  const first = (k: string) => preset?.blocks.find(b => b.kind === k)?.template ?? null;
+  const cover = r.append ? null : preset ? first('cover') : pick(tpls, 'cover', r.frame), step = preset ? first('step') : pick(tpls, 'step', r.frame);
+  const end = r.append ? null : preset ? first('end') : pick(tpls, 'end', r.frame);
 
   // 2. the text limits of the chosen templates
   const described = new Map(done('describe_template').map(c => [String(c.input.template), json<{ fields: Field[] }>(c.result)?.fields ?? []]));
   const need = [cover, step].filter((t): t is string => !!t && !described.has(t));
   if (need.length) return { stop: 'tool_use', content: [
-    say(`Chọn ${[cover && `cover ${cover}`, step && `bước ${step}`, end && `end ${end}`].filter(Boolean).join(', ')}. Xem giới hạn chữ của chúng trước khi điền.`),
+    say(`${preset ? `Dùng preset "${preset.title}" (${preset.group}) làm khung. ` : ''}Chọn ${[cover && `cover ${cover}`, step && `bước ${step}`, end && `end ${end}`].filter(Boolean).join(', ')}. Xem giới hạn chữ của chúng trước khi điền.`),
     ...need.map(t => use('describe_template', { template: t })),
   ] };
 
@@ -113,16 +123,34 @@ function plan(prompt: string, calls: Call[]): { content: Anthropic.ContentBlock[
   const picField = (cover ? described.get(cover) ?? [] : []).find(f => f.type === 'image')?.name;
   const lib = coverOwn || pics.length ? null : pictureFor(r.body, json<{ items: Pic[] }>(done('list_library')[0]?.result)?.items ?? []);
   const coverPic = coverOwn ?? lib?.path;
-  const blocks: Record<string, unknown>[] = [];
-  if (cover) blocks.push({ template: cover, title: fit(r.title, field(cover, 'title', 'headline')), ...(coverPic && picField ? { inputs: { [picField]: coverPic } } : {}) });
-  if (step) for (let i = 0; i < n; i++) blocks.push({
+  let blocks: Record<string, unknown>[] = [];
+  if (preset) {
+    // the preset's blocks: the request's title on its cover, its steps / clips take the lines and the assets in order
+    const slots = preset.blocks.filter(b => b.kind === 'step' || b.kind === 'clip').length, extra = Math.max(0, (clips.length || r.steps.length) - slots);
+    const last = preset.blocks.map(b => b.kind).lastIndexOf(preset.blocks.some(b => b.kind === 'step') ? 'step' : 'clip');
+    const src = last < 0 ? preset.blocks : [...preset.blocks.slice(0, last + 1), ...Array.from({ length: extra }, () => ({ ...preset.blocks[last] })), ...preset.blocks.slice(last + 1)];
+    let k = 0;
+    blocks = src.map(b => {
+      const out: Record<string, unknown> = { ...b };
+      if (b.kind === 'cover' && cover) out.title = fit(r.title, field(cover, 'title', 'headline'));
+      if (b.kind === 'step' || b.kind === 'clip') {
+        const i = k++;
+        if (b.kind === 'step' && r.steps[i]) out.title = fit(r.steps[i], field(step, 'headline', 'title'));
+        const a = clips[i] ?? screens[i];
+        if (a) out.asset = a;
+      }
+      return out;
+    });
+  }
+  if (!preset && cover) blocks.push({ template: cover, title: fit(r.title, field(cover, 'title', 'headline')), ...(coverPic && picField ? { inputs: { [picField]: coverPic } } : {}) });
+  if (!preset && step) for (let i = 0; i < n; i++) blocks.push({
     kind: 'step', template: step, title: fit(r.steps[i] ?? `Nội dung bước ${i + 1}`, field(step, 'headline', 'title')),
     ...(clips[i] ? { asset: clips[i] } : screens[i] ? { asset: screens[i] } : {}),
   });
-  if (end) blocks.push({ template: end });
+  if (!preset && end) blocks.push({ template: end });
   const audio = sounds.map((ref, i) => ({ file: ref, ...(i ? { volume: .3 } : {}) }));
   return { stop: 'tool_use', content: [
-    say(`${r.append ? 'Nối thêm' : 'Đặt lên timeline'} ${blocks.length} block: ${[cover && 'cover', step && `${n} bước${clips.length ? ' (mỗi bước một đoạn video)' : screens.length ? ` (${screens.length} hình làm màn hình)` : ''}`, end && 'end'].filter(Boolean).join(', ')}` +
+    say(preset ? `Đặt preset "${preset.title}" lên timeline: ${blocks.length} block${cover ? ', tiêu đề của bạn trên cover' : ' (chữ mẫu — sửa ở Inspector)'}${r.steps.length && step ? ', các dòng làm tiêu đề bước' : ''}${clips.length || screens.length ? ', asset gắn vào các bước' : ''}.` : `${r.append ? 'Nối thêm' : 'Đặt lên timeline'} ${blocks.length} block: ${[cover && 'cover', step && `${n} bước${clips.length ? ' (mỗi bước một đoạn video)' : screens.length ? ` (${screens.length} hình làm màn hình)` : ''}`, end && 'end'].filter(Boolean).join(', ')}` +
       `${coverOwn ? '; hình mở đầu: hình đính kèm' : lib ? `; hình mở đầu từ Library: ${lib.name}` : ''}${audio.length ? `; ${audio.length} audio` : ''}.`),
     use('open_in_studio', { frame: r.frame, ...(r.append ? { mode: 'append' } : {}), blocks, ...(audio.length ? { audio } : {}) }),
   ] };

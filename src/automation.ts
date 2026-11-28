@@ -21,6 +21,7 @@ import { probeVideo } from './lib/video';
 import { idOf, refOf, studioApp, type AssetLite, type TimelineLoad } from './studioLink';
 import { COVER_INPUTS, TEMP_TITLE, stepInputs } from './components/TemplatePreview';
 import type { Unit, VideoInfo } from './types';
+import { PRESETS } from './presets';
 
 type Progress = (p: number) => void;
 const progress = (job?: string): Progress => p => (window as unknown as { __studioProgress?: (j: string, p: number) => void }).__studioProgress?.(job ?? '', p);
@@ -63,6 +64,18 @@ async function valuesOf(id: string, inputs: Values = {}) {
     }
   }
   return { scene: s, values: v, unknown };
+}
+
+/* ---------- presets: ready-made timelines by kind of content (src/presets.ts, tab Preset) ---------- */
+/** the presets (of a group / frame), read-only: copies of their blocks in the shape open_in_studio / build_clip take, with
+    each template's kind — to build from, never to edit (no tool changes a preset) */
+function listPresets(group?: string, frame?: FrameId) {
+  const list = PRESETS.filter(p => (!group || p.group === group) && (!frame || p.frame === frame));
+  return {
+    groups: [...new Set(PRESETS.map(p => p.group))],
+    presets: list.map(p => ({ id: p.id, group: p.group, title: p.title, description: p.description, frame: p.frame,
+      blocks: structuredClone(p.blocks).map(b => ({ ...b, kind: b.kind ?? sceneById(b.template)?.kind })) })),
+  };
 }
 
 /* ---------- library: the pictures of public/library with their topics (MoMo services, public/library/tags.json) ---------- */
@@ -463,7 +476,7 @@ function tutorial(id: string, steps: StepIn[], cover: Block | null, end: Block |
 
 const studio = {
   ready: true,
-  listTemplates, describeTemplate, renderFrames, renderVideo, textBoxes, listLibrary,
+  listTemplates, describeTemplate, renderFrames, renderVideo, textBoxes, listLibrary, listPresets,
   analyze, relevel, stepImages, buildClip, tutorial, loadTimeline, listAssets, assetImages, getTimeline,
   pull, drop: (key: string) => results.delete(key),
 };

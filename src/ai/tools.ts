@@ -8,7 +8,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 export const SYSTEM = `Bạn là trợ lý dựng clip trong MoMo Studio (app dựng clip hướng dẫn / marketing MoMo, khung ngang 1920×1080 hoặc dọc 1080×1920). ` +
   `Các tool chạy ngay trong trang người dùng đang mở. Tài nguyên của trang là asset dạng asset:<id> (tab Asset — tệp người dùng đính kèm cũng nằm ở đó, ` +
   `video quay màn hình đã được tách thành các đoạn clip), hình Library có dạng /library/… — truyền nguyên vào tool. ` +
-  `Dựng clip: list_templates (+ list_assets / list_library khi cần hình, đoạn video, audio) → describe_template để biết giới hạn chữ → open_in_studio. ` +
+  `Dựng clip: list_presets nếu yêu cầu hợp một loại nội dung có sẵn (dùng block của preset làm khung), list_templates (+ list_assets / list_library khi cần hình, đoạn video, audio) → describe_template để biết giới hạn chữ → open_in_studio. ` +
   `Sửa clip đang có: get_timeline trước, rồi open_in_studio (mode replace để thay, append để nối thêm). ` +
   `get_asset_images để xem màn hình của đoạn clip trước khi viết tiêu đề. Trả lời ngắn gọn bằng tiếng Việt.`;
 
@@ -47,6 +47,8 @@ export const TOOLS: Anthropic.Tool[] = [
     input_schema: { type: 'object', properties: { kind: { type: 'string', enum: ['cover', 'clip', 'step', 'content', 'end'] }, frame } } },
   { name: 'describe_template', description: 'Các field input của một template: tên, kiểu, nhãn, mặc định, giới hạn chữ (maxChars / maxLines), lựa chọn, khoảng số.',
     input_schema: { type: 'object', properties: { template: str('id template') }, required: ['template'] } },
+  { name: 'list_presets', description: 'Bộ timeline dựng sẵn theo loại nội dung (hướng dẫn sử dụng, Kudos, Bách khoa, thông báo, story dọc, quảng cáo…): khung + các block (template, chữ mẫu) đúng dạng blocks của open_in_studio. Preset chỉ đọc: sao chép block làm khung, thay chữ, gắn asset rồi gọi open_in_studio — preset không đổi.',
+    input_schema: { type: 'object', properties: { group: str('Chỉ lấy một nhóm (tên trong groups)'), frame } } },
   { name: 'list_library', description: 'Hình có sẵn của app, gắn chủ đề là dịch vụ MoMo (Chuyển tiền, Bảo hiểm…). Trả về chủ đề (+ số hình) và các hình khớp bộ lọc; path dùng thẳng làm input hình.',
     input_schema: { type: 'object', properties: { topic: str('Tên chủ đề đúng như trong danh sách topics'), query: str('Tìm theo tên / chủ đề, không dấu được'), group: str('3D, BU Icon, Illustration, Photography') } } },
   { name: 'list_assets', description: 'Tab Asset của trang: hình, audio, video quay màn hình (mỗi video đã tách thành các đoạn clip: thời điểm, số màn hình) — mỗi mục một ref asset:<id>; on_timeline = đang dùng.',

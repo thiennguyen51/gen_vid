@@ -154,6 +154,7 @@ const server = new McpServer({ name: 'momo-studio', version: '0.2.0' }, {
     'MoMo Studio: template video MoMo (cover, clip toàn khung, bước có điện thoại + highlight, end, banner motion), khung ngang 1920×1080 hoặc dọc 1080×1920. ' +
     'Template mặc định dùng hình / chữ placeholder — truyền input thật. ' +
     'Banner / 1 template: list_templates → describe_template → render_frame (xem thử) → render_video. ' +
+    'Clip theo loại nội dung có sẵn (hướng dẫn, Kudos, Bách khoa…): list_presets lấy khung block rồi điền nội dung. ' +
     'Clip từ video quay màn hình: analyze_recording (tách thành các đoạn, chỉ JSON) → get_segment_images nếu cần đọc màn hình → ' +
     'build_clip (lắp block tuỳ ý: template, đoạn clip, hình + track audio) hoặc make_tutorial (cover → mọi đoạn → end). ' +
     'Ảnh / video / audio là đường dẫn tuyệt đối trên máy; hình có sẵn của app: list_library (lọc theo chủ đề dịch vụ MoMo) → dùng path của nó. Audio chỉnh được âm lượng (volume 0–2) và tốc độ (speed 0.5–2, giữ cao độ). ' +
@@ -186,6 +187,17 @@ server.registerTool('list_templates', {
   if (frame) list = list.filter(t => t.frame === frame);
   return { content: [text(list)] };
 }));
+
+server.registerTool('list_presets', {
+  title: 'Preset timeline',
+  description: 'Bộ timeline dựng sẵn theo loại nội dung (hướng dẫn sử dụng, Kudos, Bách khoa, thông báo, story dọc, quảng cáo…): khung + các block theo thứ tự ' +
+    '(template, chữ mẫu, transition) đúng dạng blocks của open_in_studio / build_clip. Preset là tài nguyên chỉ đọc của trang: dùng = sao chép block làm khung, thay chữ, gắn clip / hình / asset rồi gọi tool dựng — kết quả là timeline mới, preset không đổi.',
+  inputSchema: {
+    group: z.string().optional().describe('Chỉ lấy một nhóm (tên đúng như trong groups)'),
+    frame: Frame,
+  },
+  annotations: { readOnlyHint: true },
+}, tool(async ({ group, frame }) => ({ content: [text(await call('listPresets', group, frame))] })));
 
 server.registerTool('list_library', {
   title: 'Hình trong Library',

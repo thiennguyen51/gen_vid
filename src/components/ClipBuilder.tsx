@@ -1,5 +1,6 @@
 /* The studio (the whole page): the final clip as blocks of templates the user puts together, plus an audio track.
-   Top bar: frame of the clip, export · left, Resources: tab Template (names; click → preview under the list, drag /
+   Top bar: frame of the clip, export · left, Resources: tab Preset (ready-made timelines by kind of content,
+   PresetPanel), tab Template (names; click → preview under the list, drag /
    double-click → add), tab Asset (`assetPanel`, from App: drop files, split recordings, the asset list) and tab Library
    (the pictures of public/library: drag onto an image input or the video track) ·
    centre, Preview: the whole clip played block after block (canvas versions, as exported) with the audio ·
@@ -19,6 +20,7 @@ import { saveBlob } from '../lib/screenshots';
 import { TemplateInputs, autoValues, editedFields } from './TemplateInputs';
 import { TemplateSelect } from './TemplatePreview';
 import { LibraryPanel } from './LibraryPanel';
+import { PresetPanel } from './PresetPanel';
 import { AskAI } from './AskAI';
 import { LEAVE_KEY } from '../scenes/_kit/leave';
 import { GroupHead, useCollapsed } from './Collapse';
@@ -351,7 +353,7 @@ export function ClipBuilder(p: Props) {
   const pct = (s: number) => `${(s / scale) * 100}%`;
   const assetLabel = (id?: string | null) => assets.find(a => a.id === id)?.label ?? '';
 
-  const [tab, setTab] = useState<'template' | 'asset' | 'library'>('asset');
+  const [tab, setTab] = useState<'preset' | 'template' | 'asset' | 'library'>('asset');
   const groupOpen = useCollapsed();
   const sharedL = cur ? sharedLabels(cur.b.sceneId) : [];
 
@@ -381,6 +383,7 @@ export function ClipBuilder(p: Props) {
       {/* resources: templates · assets */}
       <aside className="st-panel st-res">
         <div className="st-tabs">
+          <button className={tab === 'preset' ? 'on' : ''} onClick={() => setTab('preset')} title="Bộ timeline dựng sẵn theo loại nội dung">Preset</button>
           <button className={tab === 'template' ? 'on' : ''} onClick={() => setTab('template')}>Template</button>
           <button className={tab === 'asset' ? 'on' : ''} onClick={() => setTab('asset')}>Asset{p.assetCount ? <em>{p.assetCount}</em> : null}</button>
           <button className={tab === 'library' ? 'on' : ''} onClick={() => setTab('library')}>Library</button>
@@ -410,6 +413,7 @@ export function ClipBuilder(p: Props) {
           : <div className="cb-tbox empty"><span className="hint">Bấm tên một template để xem trước ở đây.</span></div>)}
         {tab === 'asset' && <div className="st-panel-b">{p.assetPanel}</div>}
         {tab === 'library' && <div className="st-panel-b"><LibraryPanel onAdd={p.onLibrary} /></div>}
+        {tab === 'preset' && <div className="st-panel-b"><PresetPanel frame={p.frame} count={p.blocks.length} /></div>}
       </aside>
 
       {/* preview: the whole clip, as exported */}

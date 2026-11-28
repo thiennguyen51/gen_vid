@@ -25,6 +25,7 @@ async function runTool(name: string, i: In): Promise<Anthropic.ToolResultBlockPa
       return text(s.listTemplates().filter(t => (!i.kind || t.kind === i.kind) && (!frame || t.frame === frame || t.frame.startsWith('vuong'))));
     }
     case 'describe_template': return text(s.describeTemplate(String(i.template)));
+    case 'list_presets': return text(s.listPresets(i.group as string | undefined, i.frame as 'ngang' | 'doc' | undefined));
     case 'list_library': return text(s.listLibrary(i.topic as string | undefined, i.query as string | undefined, i.group as string | undefined));
     case 'list_assets': return text(s.listAssets());
     case 'get_timeline': return text(s.getTimeline());
