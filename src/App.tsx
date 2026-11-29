@@ -41,10 +41,10 @@ type AudioSpec = { key: string; asset: string; start: number; volume?: number; s
 let seq = 0;
 /** the first template of a kind in a frame */
 const tplFor = (kind: SceneKind, f: FrameId) => firstFor(scenesOfKind(kind), f);
-/** the same template in the other frame, by name: x ↔ x-doc, x-ngang ↔ x-doc */
+/** the same template in another frame, by name: x ↔ x-doc, x-ngang ↔ x-doc ↔ x-vuong */
 function counterpart(id: string, kind: SceneKind, f: FrameId) {
-  const base = id.replace(/-(doc|ngang)$/, '');
-  return [base, `${base}-${f}`, `${base}-doc`, `${base}-ngang`].map(sceneById).find(sc => sc && sc.id !== id && sc.kind === kind && fitsFrame(sc, f))?.id ?? null;
+  const base = id.replace(/-(doc|ngang|vuong)$/, '');
+  return [base, `${base}-${f}`, `${base}-doc`, `${base}-ngang`, `${base}-vuong`].map(sceneById).find(sc => sc && sc.id !== id && sc.kind === kind && fitsFrame(sc, f))?.id ?? null;
 }
 const newBlock = (kind: SceneKind, f: FrameId, asset: string | null = null, sceneId?: string): BlockSpec | null => {
   const id = sceneId ?? tplFor(kind, f);

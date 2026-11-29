@@ -13,7 +13,7 @@ export const SYSTEM = `Bạn là trợ lý dựng clip trong MoMo Studio (app d�
   `get_asset_images để xem màn hình của đoạn clip trước khi viết tiêu đề. Trả lời ngắn gọn bằng tiếng Việt.`;
 
 const str = (description: string) => ({ type: 'string', description });
-const frame = { type: 'string', enum: ['ngang', 'doc'], description: 'Khung: ngang 1920×1080 (mặc định) hoặc doc 1080×1920' };
+const frame = { type: 'string', enum: ['ngang', 'doc', 'vuong'], description: 'Khung: ngang 1920×1080 (mặc định), doc 1080×1920 hoặc vuong 1200×1200' };
 const inputs = { type: 'object', additionalProperties: true, description: 'Input theo tên field (describe_template); thiếu field nào thì dùng mặc định' };
 const asset = 'asset:<id> (list_assets)';
 

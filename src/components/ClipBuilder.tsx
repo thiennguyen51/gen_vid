@@ -40,15 +40,15 @@ export const ASSET_MIME = 'application/x-momo-asset';
 /** a template dragged from the browser: "<scene kind>|<scene id>" */
 const TEMPLATE_MIME = 'application/x-momo-template';
 /** the frame of the clip: every block's template must have this size */
-export const FRAMES = { ngang: { w: 1920, h: 1080, label: 'Ngang 16:9' }, doc: { w: 1080, h: 1920, label: 'Dọc 9:16' } } as const;
+export const FRAMES = { ngang: { w: 1920, h: 1080, label: 'Ngang 16:9' }, doc: { w: 1080, h: 1920, label: 'Dọc 9:16' }, vuong: { w: 1200, h: 1200, label: 'Vuông 1:1' } } as const;
 export type FrameId = keyof typeof FRAMES;
 /** exactly the frame's size */
 export const sameSize = (sc: { width: number; height: number } | undefined, f: FrameId) => !!sc && sc.width === FRAMES[f].w && sc.height === FRAMES[f].h;
-/** a template usable in the frame: its size, or square (centred, black bars above / below or left / right — letterbox) */
-export const fitsFrame = (sc: { width: number; height: number } | undefined, f: FrameId) => !!sc && (sameSize(sc, f) || sc.width === sc.height);
-/** the first template of a kind for a frame: same size before square, the clip's own before banners */
+/** a template usable in the frame: its size (square templates have a frame of their own, vuong) */
+export const fitsFrame = sameSize;
+/** the first template of a kind for a frame: the clip's own before banners */
 export const firstFor = <S extends { id: string; width: number; height: number }>(list: S[], f: FrameId) => {
-  const ok = list.filter(sc => fitsFrame(sc, f)), rank = (sc: S) => (sameSize(sc, f) ? 0 : 2) + (sc.id.startsWith('banner-') ? 1 : 0);
+  const ok = list.filter(sc => fitsFrame(sc, f)), rank = (sc: S) => sc.id.startsWith('banner-') ? 1 : 0;
   return [...ok].sort((a, b) => rank(a) - rank(b))[0]?.id ?? null;
 };
 const KINDS: [SceneKind, string][] = [['cover', 'Cover · mở đầu'], ['clip', 'Clip · video toàn khung'], ['step', 'Bước'], ['content', 'Nội dung · cảnh riêng'], ['end', 'End · kết']];
@@ -193,7 +193,7 @@ function PresetBox({ preset, shared, frame, count, onClose }: { preset: Preset; 
   const { apply, busy, msg } = usePresetApply(count), other = preset.frame !== frame;
   return (
     <div className="cb-tbox">
-      <div className={'cb-tbox-pv' + (preset.frame === 'doc' ? ' doc' : '')} onClick={() => setPlaying(!playing)} title="Bấm để phát / dừng">
+      <div className={'cb-tbox-pv' + ' ' + preset.frame} onClick={() => setPlaying(!playing)} title="Bấm để phát / dừng">
         <Fit w={F.w} h={F.h}>
           {rows.map((r, i) => (
             <SegStage key={i + '|' + r.scene.id} scene={r.scene} values={r.values} t={i === at ? Math.min(r.natural, (t - r.start) * r.speed) : 0} active={i === at} frame={F} />
@@ -462,9 +462,9 @@ export function ClipBuilder(p: Props) {
       {/* preview: the whole clip, as exported */}
       <main className="st-panel st-pv">
         <div className="st-pv-stage">
-          {!segs.length && <div className={'cb-fit' + (p.frame === 'doc' ? ' doc' : '')}><div className="cb-empty" style={{ aspectRatio: `${F.w} / ${F.h}` }}>Clip trống · {F.label}<br /><span className="hint">Kéo template hoặc asset vào timeline</span></div></div>}
+          {!segs.length && <div className={'cb-fit' + ' ' + p.frame}><div className="cb-empty" style={{ aspectRatio: `${F.w} / ${F.h}` }}>Clip trống · {F.label}<br /><span className="hint">Kéo template hoặc asset vào timeline</span></div></div>}
           {segs.length > 0 && (
-            <div className={'cb-fit' + (p.frame === 'doc' ? ' doc' : '')}>
+            <div className={'cb-fit' + ' ' + p.frame}>
               <Fit w={F.w} h={F.h}>
                 {segs.map((g, i) => {
                   const show = still ? g.b.key === curSeg!.b.key : i === at;

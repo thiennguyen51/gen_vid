@@ -151,7 +151,7 @@ function tool(handler) {
 /* ---------- tools ---------- */
 const server = new McpServer({ name: 'momo-studio', version: '0.2.0' }, {
   instructions:
-    'MoMo Studio: template video MoMo (cover, clip toàn khung, bước có điện thoại + highlight, end, banner motion), khung ngang 1920×1080 hoặc dọc 1080×1920. ' +
+    'MoMo Studio: template video MoMo (cover, clip toàn khung, bước có điện thoại + highlight, end, banner motion), khung ngang 1920×1080, dọc 1080×1920 hoặc vuông 1200×1200. ' +
     'Template mặc định dùng hình / chữ placeholder — truyền input thật. ' +
     'Banner / 1 template: list_templates → describe_template → render_frame (xem thử) → render_video. ' +
     'Clip theo loại nội dung có sẵn (hướng dẫn, Kudos, Bách khoa…): list_presets lấy khung block rồi điền nội dung. ' +
@@ -162,7 +162,7 @@ const server = new McpServer({ name: 'momo-studio', version: '0.2.0' }, {
 });
 
 const Inputs = z.record(z.string(), z.any()).optional().describe('Input theo tên field (xem describe_template). Thiếu field nào thì dùng mặc định (placeholder) của template.');
-const Frame = z.enum(['ngang', 'doc']).optional().describe('Khung của clip: ngang 1920×1080 (mặc định) hoặc doc 1080×1920');
+const Frame = z.enum(['ngang', 'doc', 'vuong']).optional().describe('Khung của clip: ngang 1920×1080 (mặc định), doc 1080×1920 hoặc vuong 1200×1200');
 const Audio = z.array(z.object({
   file: z.string().describe('Đường dẫn tuyệt đối tới file audio (.mp3 .m4a .wav), hoặc asset:<id> của trang (list_assets)'),
   start: z.number().min(0).optional().describe('Giây bắt đầu trong clip (mặc định: ngay sau audio trước, audio đầu ở 0)'),
@@ -175,7 +175,7 @@ const audioNote = a => !a?.length ? '' : `\nAudio: ${a.map(x => `${x.start}s →
 
 server.registerTool('list_templates', {
   title: 'Danh sách template',
-  description: 'Các template video: id, loại (cover / clip / step / content / end; banner có loại cover), khung (ngang / doc; vuong = dùng được cho cả hai, đặt giữa khung với viền đen), thời lượng mặc định, mô tả motion.',
+  description: 'Các template video: id, loại (cover / clip / step / content / end; banner có loại cover), khung (ngang / doc / vuong — clip chỉ ghép template cùng khung), thời lượng mặc định, mô tả motion.',
   inputSchema: {
     kind: z.enum(['cover', 'clip', 'step', 'content', 'end', 'banner']).optional().describe('Chỉ lấy một loại (banner = các template banner-*)'),
     frame: Frame,
@@ -256,7 +256,7 @@ server.registerTool('render_frame', {
 
 server.registerTool('render_video', {
   title: 'Xuất video từ template',
-  description: 'Xuất MP4 (H.264 30fps, + AAC nếu có audio) từ một hoặc nhiều template nối tiếp nhau (cùng khung hình; template vuông ghép được với khung nào cũng được — đặt giữa, viền đen), kèm track audio. ' +
+  description: 'Xuất MP4 (H.264 30fps, + AAC nếu có audio) từ một hoặc nhiều template nối tiếp nhau (cùng khung hình: ngang, doc hoặc vuong), kèm track audio. ' +
     'Dựng từng khung nên mất lâu hơn độ dài video (khoảng 1–3 lần).',
   inputSchema: {
     segments: z.array(z.object({ template: z.string(), inputs: Inputs })).min(1).describe('Các template theo thứ tự'),
@@ -334,7 +334,7 @@ const blockIn = b => ({ ...b, ...(b.image ? { image: appFile(b.image) ? b.image 
 server.registerTool('build_clip', {
   title: 'Dựng clip từ các block',
   description: 'Dựng MP4 như mục "Dựng clip" của Studio: các block nối tiếp trên track video (mỗi block là một template, ' +
-    'có thể mang một đoạn clip đã tách hoặc một hình) + track audio. Mọi block phải hợp khung (ngang / doc). ' +
+    'có thể mang một đoạn clip đã tách hoặc một hình) + track audio. Mọi block phải hợp khung (ngang / doc / vuong). ' +
     'Ví dụ: [{ kind: "cover", title: "…" }, { clip: { analysis_id, segment: 1 } }, { kind: "step", clip: { analysis_id, segment: 2 }, title: "Bấm …" }, { kind: "end" }].',
   inputSchema: {
     frame: Frame,

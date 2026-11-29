@@ -32,7 +32,7 @@ const json = <T>(s: string | undefined): T | null => { try { return s ? JSON.par
 /** the request: the text above "---", the frame and the attachments the popup lists under it */
 function request(prompt: string) {
   const [body, ctx = ''] = prompt.split(/\n---\n/);
-  const frame = /frame "(ngang|doc)"/.exec(ctx)?.[1] ?? 'ngang';
+  const frame = /frame "(ngang|doc|vuong)"/.exec(ctx)?.[1] ?? 'ngang';
   const att: Att[] = [...ctx.matchAll(/^- (đoạn video|video|hình|audio) "(.+?)"[^\n]*?: (asset:\S+(?:, asset:\S+)*)$/gm)]
     .map(m => ({ kind: m[1] as Att['kind'], name: m[2], refs: m[3].split(', ') }));
   const lines = body.split('\n').map(l => l.trim()).filter(Boolean);
@@ -42,10 +42,10 @@ function request(prompt: string) {
   return { body, title, steps, want: Math.min(want, 8), frame, att, append: /\b(thêm|nối)\b/i.test(body) };
 }
 
-/** the first template of a kind for the frame: its own size before square ones, the studio's own before the new ones */
+/** the first template of a kind for the frame: the studio's own before the new ones */
 function pick(list: Tpl[], kind: string, frame: string) {
-  const ok = list.filter(t => t.kind === kind && (t.frame === frame || t.frame.startsWith('vuong')));
-  const rank = (t: Tpl) => (t.frame === frame ? 0 : 4) + (t.isNew ? 2 : 0) + (t.id.startsWith('banner-') ? 1 : 0);
+  const ok = list.filter(t => t.kind === kind && t.frame === frame);
+  const rank = (t: Tpl) => (t.isNew ? 2 : 0) + (t.id.startsWith('banner-') ? 1 : 0);
   return [...ok].sort((a, b) => rank(a) - rank(b))[0]?.id ?? null;
 }
 /** the Library picture whose topics / name best match the request */

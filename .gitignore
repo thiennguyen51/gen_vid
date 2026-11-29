@@ -7,3 +7,4 @@ new_templates
 sample_recording.mp4
 out
 .env*.local
+*.tsbuildinfo

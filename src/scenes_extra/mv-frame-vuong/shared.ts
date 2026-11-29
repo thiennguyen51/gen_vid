@@ -6,7 +6,8 @@ import { FS } from '../../scenes/_kit/canvas';
 import { eOut, mix, ph } from '../../scenes/_kit/anim';
 import { roundPoly } from '../../scenes/_banner/layout';
 
-export const W = 1080, H = 1080;
+/** drawn in the source clip's 1080 px units, scaled ×K to the square frame (1200×1200, FRAMES.vuong) */
+export const W = 1080, H = 1080, OUT = 1200, K = OUT / W;
 export const BG = '#000000', WHITE = '#FFFFFF';   // CSS twins: .root, .txt
 export const DURATION = 15;                       // fixed: the source runs the whole MV (255 s); this template keeps 15 s
 

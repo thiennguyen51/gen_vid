@@ -4,13 +4,14 @@ import { drawFit } from '../../scenes/_kit/canvas';
 import { stripes } from '../../scenes/_momo/cover.canvas';
 import { SET, type Values } from './config';
 import { fromSet } from '../../scenes/_banner/config';
-import { BG, CREDIT, LOGO, WHITE, W, H, WIN, WIN_C, WIN_D, chipStripe, coverRect, inFrame, layout, videoTime } from './shared';
+import { BG, CREDIT, LOGO, WHITE, W, H, K, WIN, WIN_C, WIN_D, chipStripe, coverRect, inFrame, layout, videoTime } from './shared';
 
 const WIN_PATH = new Path2D(WIN_D);
 
 export const draw: DrawFn<Values> = (ctx, t, img, values, videos) => {
   const v = fromSet(values, SET);
   const f = inFrame(t);
+  ctx.save(); ctx.scale(K, K);   // source units → the 1200 px frame (.root transform)
   // .root background, .logo (fading in)
   ctx.fillStyle = BG; ctx.fillRect(0, 0, W, H);
   ctx.globalAlpha = f.logo; ctx.drawImage(img.logo, LOGO.x, LOGO.y, LOGO.w, LOGO.h); ctx.globalAlpha = 1;
@@ -39,5 +40,6 @@ export const draw: DrawFn<Values> = (ctx, t, img, values, videos) => {
     if (Math.abs(vid.currentTime - vt) > 1e-3 && !vid.seeking) vid.currentTime = vt;
     if (vid.videoWidth) { const r = coverRect(vid.videoWidth, vid.videoHeight); ctx.drawImage(vid, r.x, r.y, r.w, r.h); }
   } else if (!v.video && v.still && img.still) drawFit(ctx, img.still, WIN.x, WIN.y, WIN.w, WIN.h, 'cover');
+  ctx.restore();
   ctx.restore();
 };

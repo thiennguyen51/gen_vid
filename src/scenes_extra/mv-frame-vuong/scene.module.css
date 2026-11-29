@@ -3,7 +3,7 @@
    text (line boxes, the chip's size and stripes, credit word x), the MV window's outline (WIN_D, generated path data
    like an svg d) and the clip's cover rect.
    Custom properties set on .root (sizes shrink so each line ends before x 1040): --title-size, --chip-size, --credit-size. */
-.root{position:absolute;inset:0;overflow:hidden;background:#000}   /* = BG */
+.root{position:absolute;left:0;top:0;width:1080px;height:1080px;transform:scale(calc(1200 / 1080));transform-origin:0 0;overflow:hidden;background:#000}   /* = BG; source units scaled to the 1200 px frame (= K) */
 /* white momo logo (momo/logo.png recoloured), ink 64..128 × 44..103 (= LOGO) */
 .logo{position:absolute;left:64px;top:44px;width:64.6px;height:60px}
 

@@ -4,6 +4,7 @@
    until the model ends its turn. Assets are "asset:<id>" (window.studio resolves them, studioLink.ts). */
 import type Anthropic from '@anthropic-ai/sdk';
 import type { Studio } from '../automation';
+import type { FrameId } from '../components/ClipBuilder';
 
 export type AgentEvent =
   | { t: 'text'; text: string }
@@ -22,10 +23,10 @@ async function runTool(name: string, i: In): Promise<Anthropic.ToolResultBlockPa
   switch (name) {
     case 'list_templates': {
       const frame = i.frame as string | undefined;
-      return text(s.listTemplates().filter(t => (!i.kind || t.kind === i.kind) && (!frame || t.frame === frame || t.frame.startsWith('vuong'))));
+      return text(s.listTemplates().filter(t => (!i.kind || t.kind === i.kind) && (!frame || t.frame === frame)));
     }
     case 'describe_template': return text(s.describeTemplate(String(i.template)));
-    case 'list_presets': return text(s.listPresets(i.group as string | undefined, i.frame as 'ngang' | 'doc' | undefined));
+    case 'list_presets': return text(s.listPresets(i.group as string | undefined, i.frame as FrameId | undefined));
     case 'list_library': return text(s.listLibrary(i.topic as string | undefined, i.query as string | undefined, i.group as string | undefined));
     case 'list_assets': return text(s.listAssets());
     case 'get_timeline': return text(s.getTimeline());
@@ -38,7 +39,7 @@ async function runTool(name: string, i: In): Promise<Anthropic.ToolResultBlockPa
     }
     case 'open_in_studio': {
       const audio = ((i.audio as In[] | undefined) ?? []).map(a => ({ url: String(a.file), start: a.start as number | undefined, volume: a.volume as number | undefined, speed: a.speed as number | undefined }));
-      const r = await s.loadTimeline((i.frame as 'ngang' | 'doc' | undefined) ?? 'ngang', i.blocks as Parameters<Studio['loadTimeline']>[1], audio, i.mode === 'append' ? 'append' : 'replace');
+      const r = await s.loadTimeline((i.frame as FrameId | undefined) ?? 'ngang', i.blocks as Parameters<Studio['loadTimeline']>[1], audio, i.mode === 'append' ? 'append' : 'replace');
       return `${r.mode === 'append' ? 'Đã nối thêm vào' : 'Đã đặt lên'} timeline: ${r.blocks.join(' · ')}` + (r.untitled.length ? `\nBlock bước chưa có tiêu đề: ${r.untitled.join(', ')}` : '') +
         (r.audio.length ? `\nAudio: ${r.audio.map(a => `${a.start}s → ${a.end}s`).join(', ')}` : '') + (r.unknown.length ? `\nBỏ qua input không có: ${r.unknown.join(', ')}` : '');
     }

@@ -97,7 +97,7 @@ const DATA_MAX = 400;
 function listTemplates() {
   return SCENES.map(s => ({
     id: s.id, title: s.title, kind: s.kind ?? 'khác', width: s.width, height: s.height,
-    frame: s.width === s.height ? 'vuong (ngang + doc, viền đen)' : sameSize(s, 'ngang') ? 'ngang' : sameSize(s, 'doc') ? 'doc' : `khác (${s.width}×${s.height})`,
+    frame: (Object.keys(FRAMES) as FrameId[]).find(f => sameSize(s, f)) ?? `khác (${s.width}×${s.height})`,
     duration: +durationOf(s, defaultValues(s.config)).toFixed(2), canRender: !!s.draw, isNew: !!s.isNew, beta: !!s.beta, transition: s.leave ?? null, description: s.description ?? '',
   }));
 }
@@ -282,10 +282,10 @@ async function segmentsOf(segs: Segment[]): Promise<{ segs: ClipSegment[]; unkno
     out.push({ sceneId: g.template, inputs: r.values, speed: g.speed, transition: g.transition });
     unknown.push(...r.unknown.map(k => `đoạn ${i + 1} (${g.template}): ${k}`));
   }
-  // square templates fit any frame (letterboxed); the others must share one size — the video's
-  const scs = out.map(g => sceneById(g.sceneId)!), sizes = new Set(scs.filter(s => s.width !== s.height).map(s => `${s.width}×${s.height}`));
-  if (sizes.size > 1) throw new Error(`Các đoạn phải cùng khung hình (template vuông thì ghép được với khung nào cũng được), đang có: ${[...sizes].join(', ')}`);
-  const s0 = scs.find(s => s.width !== s.height) ?? scs[0];
+  // every segment the same size — the video's (ngang, doc or vuong)
+  const scs = out.map(g => sceneById(g.sceneId)!), sizes = new Set(scs.map(s => `${s.width}×${s.height}`));
+  if (sizes.size > 1) throw new Error(`Các đoạn phải cùng khung hình, đang có: ${[...sizes].join(', ')}`);
+  const s0 = scs[0];
   return { segs: out, unknown, size: { w: s0.width, h: s0.height } };
 }
 async function renderVideo(segs: Segment[], job?: string, audio?: AudioIn[]) {
@@ -373,7 +373,7 @@ const tplFor = (kind: SceneKind, f: FrameId) => firstFor(SCENES.filter(sc => sc.
     an asset) and the ones given (`given`: title / label → the template's fields, + inputs) */
 type Planned = { kind: SceneKind; template: string; clip?: { id: string; a: Analysis; segment: number }; image?: string; asset?: string; auto: Values; given: Values; speed?: number; transition?: boolean };
 function planClip(frame: FrameId, blocks: BuildBlock[]) {
-  if (!FRAMES[frame]) throw new Error(`Khung "${frame}" không có — dùng ngang hoặc doc`);
+  if (!FRAMES[frame]) throw new Error(`Khung "${frame}" không có — dùng ngang, doc hoặc vuong`);
   if (!blocks.length) throw new Error('Cần ít nhất 1 block');
   const rows: Planned[] = [], untitled: number[] = [];
   let n = 0;

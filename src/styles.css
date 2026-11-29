@@ -212,6 +212,7 @@ figcaption{font-size:11px;color:var(--mute);text-align:center;margin-top:3px}
 .cb-tbox{flex:0 0 46%;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:12px;border-top:1px solid var(--line);background:#fffafc}
 .cb-tbox-pv{cursor:grab;max-width:100%}
 .cb-tbox-pv.doc{width:min(100%,220px);align-self:center}
+.cb-tbox-pv.vuong{width:min(100%,300px);align-self:center}
 .cb-tbox-pv .sc-fit{border-radius:8px;box-shadow:none;pointer-events:none}
 .cb-tbox-i{display:flex;flex-direction:column;gap:2px}
 .cb-tbox-i b{display:flex;align-items:center;gap:8px;font:400 14px var(--fd)}
@@ -283,6 +284,7 @@ figcaption{font-size:11px;color:var(--mute);text-align:center;margin-top:3px}
 .st-pv-stage{flex:1;min-height:0;display:grid;place-items:center;container-type:size}
 .cb-fit{width:min(100cqw,100cqh * 16 / 9)}
 .cb-fit.doc{width:min(100cqw,100cqh * 9 / 16)}
+.cb-fit.vuong{width:min(100cqw,100cqh)}
 .cb-fit .sc-fit{border-radius:8px;box-shadow:0 4px 18px rgba(165,0,100,.12)}
 .cb-empty{text-align:center}
 .cb-ctl{flex:none;display:flex;align-items:center;gap:12px}
