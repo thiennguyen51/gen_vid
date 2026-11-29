@@ -7,6 +7,7 @@ import { QR_FILL, qrLook } from './shared';
 
 export default defineScene({
   title: 'Perf · thẻ QR kết vuông 1200×1200',
+  ai: 'Kết vuông kêu gọi quét mã: card có tiêu đề kèm chip, mã QR và nút CTA, logo MoMo góc dưới.',
   description: 'Techday ad 48, 14.333 – 17.2 s: card đỏ hồng trồi lên từ đáy, tiêu đề có chip (chữ chip mở từ giữa, dòng thường hồng → đen), mã QR phóng ×.72 → 1, nút CTA nổi 3D; dải "momo" bên phải, logo góc dưới.',
   kind: 'end',
   group: 'end-cta',

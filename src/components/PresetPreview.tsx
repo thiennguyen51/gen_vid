@@ -55,7 +55,7 @@ function Player({ sc, frame }: { sc: Scenario; frame: FrameId }) {
   return (
     <>
       <div className={'pp-stage ' + frame}>
-        <div className={'cb-fit' + (frame === 'doc' ? ' doc' : '')}>
+        <div className={'cb-fit ' + frame}>
           <Fit w={F.w} h={F.h}>
             {segs.map((g, i) => (
               <SegStage key={g.b.key} scene={g.scene} values={g.values} t={i === at ? Math.min(g.natural, (t - g.start) * g.speed) : 0} active={i === at} frame={F} />

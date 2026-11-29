@@ -1,5 +1,5 @@
 /* Step 3, Render: the clip in every frame the user picked, side by side (each block already switched to its template
-   of that frame), each with its own play / pause — only the playing one sounds; blocks with no template for a frame
+   of that frame: its family's version, else the beat's / group's / kind's), each with its own play / pause — only the playing one sounds; blocks with no template for a frame
    are listed under it. Export: one MP4 per frame, one after another; the first one saves itself, every file also gets a
    download button (a browser blocks a 2nd automatic download made without a click). */
 import { useEffect, useRef, useState } from 'react';
@@ -15,7 +15,6 @@ import './flow.css';
 type Props = { frames: { frame: FrameId; blocks: ClipBlock[] }[]; edits: Record<string, Values>; shared: Values; audio: AudioClip[]; fileName: string; onBack: () => void };
 
 const fmt = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
-const isDoc = (f: FrameId) => FRAMES[f].h > FRAMES[f].w;
 
 /** one frame: its preview (as exported) + play / pause; reports its segments up for the export */
 function FramePlayer({ frame, blocks, edits, shared, audio, live, onLive, onSegs, keys }: {
@@ -53,10 +52,10 @@ function FramePlayer({ frame, blocks, edits, shared, audio, live, onLive, onSegs
     e.preventDefault(); setT(Math.max(0, Math.min(total, to)));
   };
   return (
-    <div className={'rd-cell' + (isDoc(frame) ? ' doc' : '')}>
+    <div className={'rd-cell ' + frame} data-scenes={segs.map(g => g.b.sceneId).join(' ')}>
       <div className="rd-h"><b>{F.label}</b><span>{segs.length} scene · {fmt(total)}</span></div>
       <div className="rd-stage">
-        <div className={'cb-fit' + (isDoc(frame) ? ' doc' : '')}>
+        <div className={'cb-fit ' + frame}>
           {segs.length
             ? <Fit w={F.w} h={F.h}>
                 {segs.map((g, i) => {

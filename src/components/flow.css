@@ -114,7 +114,8 @@
 .pg-blurb{display:block;margin-top:-4px;font-size:12.5px;line-height:1.4;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* poster width: ~5 scenes fill the card (a wide card: bigger posters, up to 150px; 9:16 ones narrower) */
 .pg-chain{--pw:clamp(84px,calc((100cqw - 64px) / 5),150px);display:flex;align-items:flex-start;gap:16px;min-width:0;padding:2px 0;overflow-x:auto;scrollbar-width:thin}
-.pg.doc .pg-chain{--pw:clamp(56px,calc((100cqw - 96px) / 7),84px)}
+.pg-card.doc .pg-chain{--pw:clamp(56px,calc((100cqw - 96px) / 7),84px)}
+.pg-card.vuong .pg-chain{--pw:clamp(70px,calc((100cqw - 80px) / 6),116px)}
 /* the arrow between two scenes: in the gap, at the middle of the poster */
 .pg-sc + .pg-sc .pg-pic::before{content:'›';position:absolute;left:-13px;top:50%;width:10px;transform:translateY(-50%);font:700 16px/1 var(--f);color:#D29AB4;text-align:center}
 .pg-sc{display:flex;flex-direction:column;align-items:center;gap:4px;width:var(--pw);min-width:calc(var(--pw) * .66);flex:0 1 var(--pw)}
@@ -141,15 +142,17 @@
 @keyframes pp-in{from{opacity:0}}
 .pp-box{display:flex;flex-direction:column;gap:10px;width:min(980px,100%);max-height:100%;padding:16px 18px;border-radius:18px;background:#fff;box-shadow:0 20px 60px rgba(0,0,0,.3);outline:none}
 .pp-box.doc{width:min(560px,100%)}
+.pp-box.vuong{width:min(760px,100%)}
 .pp-head{display:flex;align-items:flex-start;gap:12px}
 .pp-head > div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .pp-head b{font:400 19px/1.25 var(--fd)}
 .pp-head span{font-size:12px;color:var(--mute)}
 .pp-x{flex:none;width:30px;height:30px;padding:0;border:0;border-radius:8px;background:var(--pink2);color:var(--mm);font-size:14px;cursor:pointer}
 .pp-x:hover{background:var(--mm);color:#fff}
-/* the player: as large as the window allows, 16:9 or 9:16 */
+/* the player: as large as the window allows, 16:9, 1:1 or 9:16 */
 .pp-stage{display:grid;place-items:center;container-type:size;height:min(56vh,calc((min(980px,100vw - 40px) - 36px) * 9 / 16));background:#1B1B1F;border-radius:10px}
 .pp-stage.doc{height:min(60vh,760px)}
+.pp-stage.vuong{height:min(60vh,680px)}
 .pp-stage .cb-fit .sc-fit{border-radius:0;box-shadow:none}
 .pp-ctl{display:flex;align-items:center;gap:12px}
 .pp-ctl .play{flex:none;width:38px;height:38px}
@@ -181,6 +184,7 @@
 .rd-row{flex:1;min-height:0;display:flex;gap:16px;align-items:stretch;justify-content:center}
 .rd-cell{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;gap:6px}
 .rd-cell.doc{flex:.56}
+.rd-cell.vuong{flex:.75}
 .rd-h{flex:none;display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .rd-h b{font:400 14px var(--fd)}
 .rd-h span{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
@@ -195,7 +199,7 @@
 .rd-files{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px}
 .rd-files .hint{margin:0}
 .rd-skip{flex:none;font-size:12px;color:#B3261E;background:#FFF0F3;border-radius:8px;padding:6px 10px}
-@media (max-width:760px){.rd-row{flex-direction:column}.rd-cell,.rd-cell.doc{flex:1}.rd-exp{margin-left:0}}
+@media (max-width:760px){.rd-row{flex-direction:column}.rd-cell,.rd-cell.doc,.rd-cell.vuong{flex:1}.rd-exp{margin-left:0}}
 
 /* DetailPanel (step 2): header · tabs · body · footer, inside the left panel (wide in the edit step: 2 thumbnails a row) */
 .dp{flex:1;min-height:0;display:flex;flex-direction:column}
@@ -314,3 +318,11 @@
 .ms-mock .tplin{background:transparent}
 .ms-store .ap{margin-top:6px}
 .ms-guide{font-size:12.5px;line-height:1.45;color:var(--ink,#1B1B1F);background:#FFF8E1;border:1px solid #F5E2A8;border-radius:10px;padding:8px 10px}
+
+/* Library: the visual-style filter ("Hiện tất cả") and the mark of a group of another style */
+.lib-all{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink);cursor:pointer}
+.lib-all em{font-style:normal;color:var(--mute)}
+.lib-off{margin:2px 0 4px;font-size:11px;color:#B3261E}
+/* Template tab: the clip's visual style */
+.dp-style{display:inline-flex;align-items:center;gap:6px;margin-top:6px;padding:2px 10px;border-radius:999px;background:var(--pink2);font-size:11.5px;color:var(--mute)}
+.dp-style b{color:var(--ink);font-weight:700}

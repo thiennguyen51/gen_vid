@@ -1,22 +1,28 @@
 /* Step 1 "Nhu cầu": what the clip is about (product, purpose), how it is built (AI picks the chain of scenes, or the user
    picks a preset in the gallery — PresetGallery, centre), the description, how long, which frames — the AI builds the
-   timeline from it. The submit button waits for the required ones (`missing`). A preset that no longer fits the purpose /
-   duration / frame is dropped (`keepPreset`). HDSD can take the screen recordings / screenshots here (optional — they go
-   into the assets, recordings are cut first). */
+   timeline from it. The submit button waits for the required ones (`missing`) and, in AI mode, for a scenario every
+   chosen frame can play (`aiFrameIssue`: else it says which frame to drop). A preset that no longer fits the purpose /
+   duration / frames is dropped (`keepPreset`). "Phong cách hình" (optional, none by default — the AI picks one): which
+   Library groups the clip's pictures come from (src/lib/visualStyle.ts). HDSD can take the screen recordings / screenshots here
+   (optional — they go into the assets, recordings are cut first). */
 import { useRef, useState } from 'react';
 import { topics } from 'virtual:library';
-import { BUMPER_MAX, PURPOSES, presetOfPurpose, scenarioById, type Purpose, type Scenario } from '../lib/scenarios';
-import { AI_DURATION, scenarioFits } from '../lib/aiPlan';
+import { BUMPER_MAX, PURPOSES, presetOfPurpose, purposeLabel, scenarioById, scenariosFor, type Purpose, type Scenario } from '../lib/scenarios';
+import { AI_DURATION, scenarioFits, scenarioFitsAll } from '../lib/aiPlan';
+import { STYLES, type VisualStyle } from '../lib/visualStyle';
 import type { Asset } from '../types';
-import type { FrameId } from './ClipBuilder';
+import { FRAME_ORDER, type FrameId } from './ClipBuilder';
 import './flow.css';
 
 /** ai: the model picks the chain of scenes among the purpose's · preset: the user picked one (`preset`, a scenario id) */
 export type BuildMode = 'ai' | 'preset';
-export type Need = { product: string; purpose: Purpose | ''; mode: BuildMode | ''; preset: string; description: string; duration: number; frames: FrameId[] };
-export const EMPTY_NEED: Need = { product: '', purpose: '', mode: '', preset: '', description: '', duration: 0, frames: [] };
-/** the frame edited in the studio: Ngang before Dọc (Vuông: later) */
-export const primaryFrame = (frames: FrameId[]): FrameId => frames.includes('ngang') ? 'ngang' : 'doc';
+/** style: the clip's visual style ('' = none chosen: the AI picks one) */
+export type Need = { product: string; purpose: Purpose | ''; mode: BuildMode | ''; preset: string; description: string; duration: number; frames: FrameId[]; style: VisualStyle | '' };
+export const EMPTY_NEED: Need = { product: '', purpose: '', mode: '', preset: '', description: '', duration: 0, frames: [], style: '' };
+/** the style asked (null: none) */
+export const styleOf = (n: Need): VisualStyle | null => n.style || null;
+/** the frame edited in the studio: the first chosen of Ngang → Vuông → Dọc */
+export const primaryFrame = (frames: FrameId[]): FrameId => FRAME_ORDER.find(f => frames.includes(f)) ?? 'ngang';
 /** the frame the presets are shown / checked in: the primary one, Ngang before any is chosen */
 export const galleryFrame = (frames: FrameId[]): FrameId => frames.length ? primaryFrame(frames) : 'ngang';
 /** the field the guide stands next to: the first one still empty, else the submit button (data-nf of the form / gallery).
@@ -32,10 +38,15 @@ export const sampleOnly = (n: Need) => n.mode === 'preset' && !!n.preset && !n.d
 
 /** the shortest clip a how-to fits in */
 export const GUIDE_MIN = 15;
-const FRAME_SHORT: Record<FrameId, string> = { ngang: 'Ngang', doc: 'Dọc' };
-/** why a preset cannot be used now ('' = it can): no template of the frame, a bumper only at 6 s, the others not at 6 s */
-export function presetIssue(sc: Scenario, frame: FrameId, duration: number): string {
-  if (!scenarioFits(sc, frame)) return `chưa có template khung ${FRAME_SHORT[frame]}`;
+const FRAME_SHORT: Record<FrameId, string> = { ngang: 'Ngang', vuong: 'Vuông', doc: 'Dọc' };
+const shortList = (fs: FrameId[]) => fs.map(f => FRAME_SHORT[f]).join(', ');
+/** the frames a scenario can be played in, in order */
+export const framesOf = (sc: Scenario) => FRAME_ORDER.filter(f => scenarioFits(sc, f));
+/** why a preset cannot be used now ('' = it can): a chosen frame it has no template for (none chosen yet: Ngang), a
+    bumper only at 6 s, the others not at 6 s */
+export function presetIssue(sc: Scenario, frames: FrameId[], duration: number): string {
+  const want = frames.length ? frames : ['ngang' as const], lack = want.filter(f => !scenarioFits(sc, f));
+  if (lack.length) { const has = framesOf(sc); return !has.length ? 'chưa có template' : has.length === 1 ? `Chỉ có khung ${FRAME_SHORT[has[0]]}` : `Thiếu khung ${shortList(lack)}`; }
   if (sc.id === 'bumper') return duration > BUMPER_MAX ? 'chỉ dùng cho 6s' : '';
   if (duration && duration <= BUMPER_MAX) return sc.purposes.includes('guide') ? `HDSD cần ít nhất ${GUIDE_MIN}s` : 'chỉ dùng cho clip ≥ 15s';
   return '';
@@ -43,7 +54,24 @@ export function presetIssue(sc: Scenario, frame: FrameId, duration: number): str
 /** the need with its preset dropped when it no longer fits the purpose / duration / frame */
 export function keepPreset(n: Need): Need {
   const sc = n.preset ? scenarioById(n.preset) : undefined;
-  return n.preset && (!sc || !presetOfPurpose(n.preset, n.purpose) || presetIssue(sc, galleryFrame(n.frames), n.duration)) ? { ...n, preset: '' } : n;
+  return n.preset && (!sc || !presetOfPurpose(n.preset, n.purpose) || presetIssue(sc, n.frames, n.duration)) ? { ...n, preset: '' } : n;
+}
+/** AI Suggest Flow: why the AI cannot be asked with these frames ('' = it can) — no scenario of the purpose (6 s: the
+    bumper) is usable in every chosen frame: says which frame(s) to drop (the most frames kept, the main one first), or
+    which frames the purpose has. hasVideo: a screen recording was cut (the scenarios made for one count). */
+export function aiFrameIssue(n: Need, hasVideo: boolean): string {
+  if (n.mode !== 'ai' || !n.purpose || !n.duration || !n.frames.length) return '';
+  const pool = scenariosFor(n.purpose, n.duration).filter(sc => !sc.needsVideo || hasVideo);
+  const fits = (fs: FrameId[]) => pool.some(sc => scenarioFitsAll(sc, fs));
+  if (fits(n.frames)) return '';
+  const chosen = FRAME_ORDER.filter(f => n.frames.includes(f)), what = n.duration <= BUMPER_MAX ? 'Bumper 6s' : `đường dây ${purposeLabel(n.purpose)}`;
+  // the subsets of the chosen frames, most frames first (in order, so the main frame stays when it can)
+  const subsets = Array.from({ length: (1 << chosen.length) - 1 }, (_, m) => chosen.filter((_, i) => (m + 1) & (1 << i)))
+    .sort((a, b) => b.length - a.length);
+  const keep = subsets.find(fits);
+  if (keep) return `Chưa có ${what} nào dựng được cả khung ${shortList(chosen)} — bỏ khung ${shortList(chosen.filter(f => !keep.includes(f)))} để AI dựng.`;
+  const any = FRAME_ORDER.filter(f => fits([f]));
+  return `Chưa có ${what} nào cho khung ${shortList(chosen)}` + (any.length ? ` — chọn khung ${shortList(any)}.` : '.');
 }
 /** a preset card clicked: preset mode with it; the purpose follows its group, a bumper sets 6 s */
 export function pickPreset(n: Need, id: string): Need {
@@ -73,9 +101,11 @@ const EXAMPLES: Record<Purpose, string[]> = {
     'Thông báo: Year End Party 2026 tổ chức tối 20/12 tại GEM Center. Đăng ký trước 10/12 qua form nội bộ, dress code trắng – hồng.',
   ],
 };
-const SIZES: { id: FrameId | 'vuong'; label: string; soon?: boolean }[] = [
-  { id: 'ngang', label: 'Ngang 16:9' }, { id: 'doc', label: 'Dọc 9:16' }, { id: 'vuong', label: 'Vuông 1:1', soon: true },
+const SIZES: { id: FrameId; label: string }[] = [
+  { id: 'ngang', label: 'Ngang 16:9' }, { id: 'doc', label: 'Dọc 9:16' }, { id: 'vuong', label: 'Vuông 1:1' },
 ];
+/** what each style takes from the Library (the hint under the field) */
+const styleHint = (id: VisualStyle) => `Hình Library: ${STYLES.find(x => x.id === id)!.groups.join(' + ')} + icon dịch vụ.`;
 const MODES: { id: BuildMode; label: string; sub: string }[] = [
   { id: 'ai', label: '✨ AI Suggest Flow', sub: 'AI chọn đường dây hợp mô tả' },
   { id: 'preset', label: '📋 Chọn Preset có sẵn', sub: 'Bạn chọn một đường dây' },
@@ -87,9 +117,10 @@ type Props = { need: Need; onNeed: (n: Need) => void; busy: boolean; err: string
   onFiles: (f: File[]) => void; uploads: Asset[]; splitting: boolean;
   /** what reading the files gave (unreadable video, skipped files) · the recording being read */
   notice: string; onNoticeClose: () => void; reading: { name: string; progress: number } | null;
-  /** the AI will rebuild over edits */ warn: string; onSubmit: () => void; onCancel: () => void; submitLabel: string };
+  /** the AI will rebuild over edits */ warn: string; onSubmit: () => void; onCancel: () => void; submitLabel: string;
+  /** a screen recording was cut (AI: the scenarios made for one count) */ hasVideo: boolean };
 
-export function NeedForm({ need, onNeed, busy, err, onFiles, uploads, splitting, notice, onNoticeClose, reading, warn, onSubmit, onCancel, submitLabel }: Props) {
+export function NeedForm({ need, onNeed, busy, err, onFiles, uploads, splitting, notice, onNoticeClose, reading, warn, onSubmit, onCancel, submitLabel, hasVideo }: Props) {
   const [over, setOver] = useState(false), fileEl = useRef<HTMLInputElement>(null);
   const set = (x: Partial<Need>) => onNeed(keepPreset({ ...need, ...x }));
   const guide = need.purpose === 'guide', chosen = need.preset ? scenarioById(need.preset) : undefined;
@@ -97,7 +128,8 @@ export function NeedForm({ need, onNeed, busy, err, onFiles, uploads, splitting,
   const pickMode = (m: BuildMode) => set({ mode: m, ...(m === 'ai' ? { preset: '' } : {}) });
   const examples = EXAMPLES[need.purpose || 'guide'];
   const toggleFrame = (f: FrameId) => set({ frames: need.frames.includes(f) ? need.frames.filter(x => x !== f) : [...need.frames, f] });
-  const ready = !missing(need).length && !busy && !splitting;
+  const frameErr = aiFrameIssue(need, hasVideo);
+  const ready = !missing(need).length && !frameErr && !busy && !splitting;
 
   return (
     <div className="nf">
@@ -144,6 +176,18 @@ export function NeedForm({ need, onNeed, busy, err, onFiles, uploads, splitting,
         )}
       </div>
 
+      <div className="nf-card" data-nf="style">
+        <span className="nf-lab" id="nf-style">Phong cách hình (tuỳ chọn)</span>
+        <div className="seg" role="group" aria-labelledby="nf-style">
+          {STYLES.map(o => {
+            const on = need.style === o.id;
+            return <button key={o.id} className={on ? 'on' : ''} aria-pressed={on} disabled={busy} title={styleHint(o.id)}
+              onClick={() => set({ style: on ? '' : o.id })}>{o.label}</button>;
+          })}
+        </div>
+        <div className="hint">{need.style ? styleHint(need.style) : 'Không chọn: AI tự chọn phong cách hợp với nội dung.'}</div>
+      </div>
+
       <div className="nf-card" data-nf="duration">
         <span className="nf-lab" id="nf-dur">Duration</span>
         <div className="seg" role="group" aria-labelledby="nf-dur" aria-describedby={guide ? 'nf-dur-hint' : undefined}>
@@ -160,10 +204,9 @@ export function NeedForm({ need, onNeed, busy, err, onFiles, uploads, splitting,
         <span className="nf-lab" id="nf-size">Kích thước</span>
         <div className="nf-sizes" role="group" aria-labelledby="nf-size">
           {SIZES.map(s => (
-            <label key={s.id} className={'nf-size' + (s.soon ? ' dis' : '')} title={s.soon ? 'sắp có' : undefined}>
-              <input type="checkbox" disabled={busy || s.soon} checked={!s.soon && need.frames.includes(s.id as FrameId)}
-                onChange={() => !s.soon && toggleFrame(s.id as FrameId)} />
-              <span>{s.label}</span>{s.soon && <em>sắp có</em>}
+            <label key={s.id} className="nf-size">
+              <input type="checkbox" disabled={busy} checked={need.frames.includes(s.id)} onChange={() => toggleFrame(s.id)} />
+              <span>{s.label}</span>
             </label>
           ))}
         </div>
@@ -205,7 +248,7 @@ export function NeedForm({ need, onNeed, busy, err, onFiles, uploads, splitting,
       )}
 
       <div className="nf-foot" data-nf="submit">
-        {err && <div className="nf-err">{err}</div>}
+        {(frameErr || err) && <div className="nf-err">{frameErr || err}</div>}
         {warn && <div className="nf-warn">⚠ {warn}</div>}
         <div className="nf-row">
           <button className="btn pri nf-go" disabled={!ready} onClick={onSubmit} title="⌘/Ctrl + Enter">{busy ? 'Đang dựng…' : submitLabel}</button>

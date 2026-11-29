@@ -1,6 +1,10 @@
 /* Scenarios ("đường dây" / presets): a scenario is a way to tell a story — a chain of beats, in order. Each beat says
    what it has to do in the clip (`goal`, read by the model) and which scenes of src/scenes can play it (`templates`: any
-   frame's; the ones of the clip's frame are offered, the first is the default). Each scenario belongs to one purpose
+   frame's; the ones of the clip's frame are offered, the first is the default). A scenario is usable in a frame when
+   every beat that is not optional has a template of exactly that size; it is offered only when usable in EVERY frame
+   the user chose (the gallery locks it otherwise, saying which frame is missing). The clip is built in the main frame;
+   Render plays each block in the other frames as its family's version there (src/scenes/_kit/families.ts), else the
+   beat's first template there. Each scenario belongs to one purpose
    group (the "Mục đích" of the form) and is shown as a card of the preset gallery (name + `blurb` + its chain).
    Two ways to build (form "Cách dựng"):
      AI      the model gets the scenarios of the purpose (scenariosFor; a 6 s clip gets the bumper), picks the one that
@@ -52,7 +56,9 @@ export type Scenario = {
 
 const END: Beat = { id: 'end', name: 'Kết', goal: 'Kết clip bằng logo MoMo.', templates: ['end', 'end-doc', 'logo-end-doc'] };
 /** an internal clip's opening: a cover with a big picture, or a banner */
-const INTERNAL_COVER = ['cover-mv', 'banner-ngang', 'banner-doc'];
+const INTERNAL_COVER = ['cover-mv', 'banner-ngang', 'banner-doc', 'banner-vuong'];
+/** a call to action over a picture: the callout card (Ngang / Dọc), the end card, a story line */
+const CTA = ['callout-ngang', 'callout-doc', 'ai-endcard-ngang', 'story-chip-doc'];
 
 export const SCENARIOS: Scenario[] = [
   /* ---------- Hướng dẫn sử dụng ---------- */
@@ -68,7 +74,7 @@ export const SCENARIOS: Scenario[] = [
         templates: ['step', 'clip', 'clip-doc'] },
       { id: 'note', name: 'Lưu ý', optional: true,
         goal: 'Chỉ khi mô tả nhấn mạnh một lợi ích, lưu ý hoặc tính năng đi kèm: nêu nó trong một cảnh.',
-        templates: ['notice-ngang', 'callout-ngang', 'story-chip-doc'] },
+        templates: ['notice-ngang', 'callout-ngang', 'callout-doc', 'story-chip-doc'] },
       END,
     ],
   },
@@ -89,7 +95,7 @@ export const SCENARIOS: Scenario[] = [
     when: 'CHỈ khi có video quay màn hình: một banner giới thiệu việc cần làm, rồi phát liền cả video thao tác (không chia bước) — hợp với thao tác liền mạch, ít bước.',
     beats: [
       { id: 'banner', name: 'Banner', goal: 'Tên việc cần làm + dịch vụ trên banner: chip là tên dịch vụ, tiêu đề nói làm được gì, ảnh chính về dịch vụ.',
-        templates: ['banner-ngang', 'banner-doc'] },
+        templates: ['banner-ngang', 'banner-doc', 'banner-vuong'] },
       { id: 'demo', name: 'Video demo', whole: true,
         goal: 'Cả video quay màn hình phát liền một mạch, toàn khung, từ đoạn đầu tới đoạn cuối. Một cảnh duy nhất, không có chữ: không cần viết inputs.',
         templates: ['clip', 'clip-doc'] },
@@ -104,11 +110,11 @@ export const SCENARIOS: Scenario[] = [
     when: 'Mô tả là một ưu đãi, chương trình khuyến mãi, hoặc một thông báo / thay đổi cần người dùng biết: có nội dung chính, điều kiện hoặc thời hạn.',
     beats: [
       { id: 'headline', name: 'Tin chính', goal: 'Tin chính trong tiêu đề: ưu đãi gì / thông báo gì; phần quan trọng nhất làm chip.',
-        templates: ['banner-ngang', 'cover-mv', 'banner-doc', 'banner-a30'] },
+        templates: ['banner-ngang', 'cover-mv', 'banner-doc', 'banner-a30', 'banner-vuong'] },
       { id: 'details', name: 'Chi tiết', goal: 'Điều kiện, thời hạn, cách nhận — chỉ những gì mô tả có nói, dạng gạch đầu dòng.',
         templates: ['notice-ngang', 'story-chip-doc'], repeat: 2 },
       { id: 'cta', name: 'Kêu gọi', goal: 'Lời kêu gọi hành động trên nút.',
-        templates: ['callout-ngang', 'ai-endcard-ngang', 'story-chip-doc'], optional: true },
+        templates: CTA, optional: true },
       END,
     ],
   },
@@ -118,11 +124,40 @@ export const SCENARIOS: Scenario[] = [
     when: 'Clip rất ngắn (6 giây): một thông điệp duy nhất, chữ + hình.',
     beats: [
       { id: 'open', name: 'Mở màn', goal: 'Một thông điệp chính thật ngắn: tên sản phẩm / ưu đãi + một câu. Có hình.',
-        templates: ['cover-mv', 'banner-ngang', 'cover-icon3d', 'banner-doc', 'banner-a30', 'banner-finhub'] },
+        templates: ['cover-mv', 'banner-ngang', 'cover-icon3d', 'banner-doc', 'banner-a30', 'banner-finhub', 'banner-vuong', 'perf-vuong'] },
       { id: 'close', name: 'Chốt', optional: true,
         goal: 'Chỉ khi mô tả có một câu chốt / lời kêu gọi: chữ + hình chốt thông điệp. Không lặp lại cảnh mở màn.',
         // no End-kind card here (ai-endcard-ngang): a bumper has no End logo
-        templates: ['callout-ngang', 'story-chip-doc'] },
+        templates: ['callout-ngang', 'callout-doc', 'story-chip-doc'] },
+    ],
+  },
+  {
+    id: 'perf', name: 'Perf quảng cáo', purposes: ['ads'],
+    blurb: 'Banner hiệu suất: tiêu đề + ưu đãi + nút CTA → logo',
+    when: 'Quảng cáo hiệu suất (performance) gọn trong một màn: một ưu đãi / lợi ích chính, vài điều kiện ngắn và một lời kêu gọi bấm (nút CTA) — hợp khi cần xuất nhiều kích thước (ngang, dọc, vuông).',
+    beats: [
+      { id: 'perf', name: 'Perf',
+        goal: 'Headline 2–3 dòng nói ưu đãi / lợi ích chính, phần quan trọng nhất đặt trong "…" thành chip; subline 1–2 dòng nói điều kiện / thời hạn có trong mô tả; nút CTA là lời kêu gọi ngắn (ví dụ "NHẬN NGAY"); huy hiệu là tên dịch vụ. Key visual về sản phẩm / ưu đãi.',
+        templates: ['perf-ngang', 'perf-doc', 'perf-vuong'] },
+      { id: 'end', name: 'Kết',
+        goal: 'Kết clip bằng logo MoMo. Ở khung vuông là thẻ QR: tiêu đề 1–2 dòng mời quét mã / mở app (phần chính trong "…" thành chip) + nút CTA ngắn.',
+        templates: ['end', 'end-doc', 'perfseq-qr-vuong'] },
+    ],
+  },
+  {
+    id: 'perf-vietlott', name: 'Perf Vietlott / QR', purposes: ['ads'], noEnd: true,
+    blurb: 'Câu hỏi mở đầu → bảng jackpot Vietlott → thẻ QR kêu gọi (chỉ khung vuông)',
+    when: 'CHỈ cho quảng cáo Vietlott / xổ số mua trên MoMo, khung vuông: mở bằng một câu hỏi gợi tò mò, rồi bảng jackpot với số tiền chạy, kết bằng thẻ QR + nút mua.',
+    beats: [
+      { id: 'question', name: 'Câu hỏi mở đầu',
+        goal: 'Một câu hỏi gợi tò mò 2–4 dòng ngắn: dòng đầu là chip trong "…" (ví dụ "Bạn có biết"), một từ nhấn viết tay trong _…_.',
+        templates: ['perfseq-intro-vuong'] },
+      { id: 'jackpot', name: 'Jackpot',
+        goal: 'Tiêu đề 1–2 dòng IN HOA, từ nhấn trong "…"; dòng phụ một câu; nhãn bảng ngắn; số jackpot chạy từ → đến (chỉ số có trong mô tả) + đơn vị (ví dụ "TỶ"); nút CTA ngắn (ví dụ "MUA NGAY").',
+        templates: ['perf-vietlott-vuong'] },
+      { id: 'qr', name: 'Thẻ QR',
+        goal: 'Lời mời quét mã / mua ngay trên MoMo: tiêu đề 1–2 dòng, phần chính trong "…" thành chip, nút CTA ngắn.',
+        templates: ['perfseq-qr-vuong'] },
     ],
   },
 
@@ -133,7 +168,7 @@ export const SCENARIOS: Scenario[] = [
     when: 'Mô tả giới thiệu một dịch vụ / tính năng: nó là gì, có lợi ích gì — không phải từng bước thao tác, không xoay quanh một vấn đề của người dùng.',
     beats: [
       { id: 'open', name: 'Mở đầu', goal: 'Tên tính năng + một câu nó là gì.',
-        templates: ['cover-mv', 'banner-ngang', 'bachkhoa-cover', 'banner-doc', 'banner-finhub'] },
+        templates: ['cover-mv', 'banner-ngang', 'bachkhoa-cover', 'banner-doc', 'banner-finhub', 'banner-vuong'] },
       { id: 'benefits', name: 'Lợi ích', repeat: 3,
         goal: 'Các lợi ích / điểm chính có trong mô tả: gom vào một cảnh dạng gạch đầu dòng, hoặc mỗi ý một cảnh. Không thêm lợi ích mà mô tả không nói.',
         templates: ['notice-ngang', 'notif-caption-ngang', 'story-chip-doc', 'notif-stack-doc'] },
@@ -141,7 +176,7 @@ export const SCENARIOS: Scenario[] = [
         goal: 'Chỉ khi có video quay màn hình hoặc ảnh màn hình: cho thấy tính năng trong app.',
         templates: ['step', 'clip', 'clip-doc'], repeat: 2 },
       { id: 'cta', name: 'Kêu gọi', goal: 'Một câu chốt + lời kêu gọi hành động trên nút.',
-        templates: ['callout-ngang', 'ai-endcard-ngang', 'story-chip-doc'] },
+        templates: CTA },
       END,
     ],
   },
@@ -159,7 +194,7 @@ export const SCENARIOS: Scenario[] = [
         templates: ['step', 'story-chip-doc', 'clip-doc'], repeat: 2 },
       { id: 'resolve', name: 'Giải quyết + CTA',
         goal: 'Vấn đề đã được giải quyết: tóm lại lợi ích trong 1–2 dòng, kèm hình và lời kêu gọi hành động rõ ràng trên nút (ví dụ "Mở MoMo").',
-        templates: ['callout-ngang', 'ai-endcard-ngang', 'story-chip-doc'] },
+        templates: CTA },
       END,
     ],
   },
@@ -167,13 +202,16 @@ export const SCENARIOS: Scenario[] = [
   /* ---------- Internal Comms ---------- */
   {
     id: 'kudos', name: 'Kudos / vinh danh', purposes: ['internal'],
-    blurb: 'Bìa vinh danh → con số nổi bật → ảnh người / nhóm được ghi nhận',
+    blurb: 'Bìa vinh danh → con số nổi bật → danh sách → ảnh người / nhóm được ghi nhận',
     when: 'Ghi nhận, vinh danh, cảm ơn một người / một nhóm trong MoMo (Kudos): thành tích, con số, đóng góp nổi bật.',
     beats: [
       { id: 'cover', name: 'Bìa', goal: 'Tên chương trình / dịp vinh danh + người hoặc nhóm được ghi nhận. Ảnh chính: ăn mừng, cúp, tràng pháo tay.',
         templates: INTERNAL_COVER, picture: 'ăn mừng thành công' },
       { id: 'stat', name: 'Kudos số liệu', goal: 'Thành tích nổi bật nhất trong mô tả: một con số hoặc một ý ngắn, chữ lớn. Chỉ dùng số liệu có trong mô tả.',
         templates: ['kudos-stat'] },
+      { id: 'list', name: 'Kudos danh sách', optional: true,
+        goal: 'Chỉ khi mô tả có tên những người / nhóm được vinh danh: dòng lớn là hạng mục (ví dụ "Top 10"), tiêu đề + dòng phụ (giải thưởng), danh sách mỗi dòng "TÊN|username" — chỉ tên có trong mô tả.',
+        templates: ['kudos-list'] },
       { id: 'photo', name: 'Kudos ảnh', goal: 'Lời cảm ơn / ghi nhận tóm tắt, kèm ảnh người hoặc nhóm được vinh danh (nếu người dùng có hình).',
         templates: ['kudos-photo'] },
       END,
@@ -200,7 +238,7 @@ export const SCENARIOS: Scenario[] = [
       { id: 'question', name: 'Câu hỏi', goal: 'Mở bằng một câu hỏi gợi tò mò về chủ đề cần góp ý (ví dụ "Bạn muốn MoMo cải thiện điều gì?"), chip là tên chương trình.',
         templates: ['howto-cover'] },
       { id: 'content', name: 'Nội dung', goal: 'Cần góp ý về điều gì, góp ý ở đâu, hạn chót, quà (nếu mô tả có nói).',
-        templates: ['notice-ngang', 'callout-ngang', 'story-chip-doc'] },
+        templates: ['notice-ngang', 'callout-ngang', 'callout-doc', 'story-chip-doc'] },
       { id: 'thanks', name: 'Kết góp ý', goal: 'Lời mời gửi góp ý / cảm ơn trong 2 headline ngắn.',
         templates: ['howto-end'] },
     ],
@@ -213,7 +251,7 @@ export const SCENARIOS: Scenario[] = [
       { id: 'cover', name: 'Bìa', goal: 'Tiêu đề 2–3 dòng nêu điều sẽ giải thích, một cụm chữ nhấn viết tay; dòng phụ nói ngắn lợi ích.',
         templates: ['bachkhoa-cover'] },
       { id: 'explain', name: 'Giải thích', goal: 'Giải thích ngắn: các ý chính / con số có trong mô tả.',
-        templates: ['notice-ngang', 'kudos-stat', 'story-chip-doc'] },
+        templates: ['bachkhoa-callout', 'notice-ngang', 'kudos-stat', 'story-chip-doc'] },
       { id: 'close', name: 'Kết', goal: 'Tiêu đề chốt lại tính năng / điều vừa giải thích, kèm màn hình điện thoại.',
         templates: ['bachkhoa-end'] },
     ],

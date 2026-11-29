@@ -13,6 +13,7 @@ import { GROUPS, SECTIONS, groupOf, sectionLabel, sectionOf, type SectionId } fr
 import { type Field, type RegisteredScene, type SceneGroup, type SceneKind, type Values } from '../scenes/_kit/types';
 import { THEMES } from '../scenes/_banner/layout';
 import { AUDIO_SPEED, VOLUME, clampAudioSpeed, clampVolume } from '../lib/exportVideo';
+import { styleLabel, useClipStyle } from '../lib/visualStyle';
 import { TemplateInputs, editedFields, type AiInputs } from './TemplateInputs';
 import { GroupHead } from './Collapse';
 import { TemplateThumb } from './TemplateThumb';
@@ -25,8 +26,8 @@ export type DetailTab = 'template' | 'text' | 'stock' | 'music';
 const TABS: [DetailTab, string][] = [['template', 'Template'], ['text', 'Text'], ['stock', 'Stock'], ['music', 'Music']];
 
 /** the templates listed in a frame, per section and sub-group (empty sub-groups / sections left out): exactly the
-    frame's size — a square template is not offered in Ngang / Dọc (a square block already on the timeline still plays,
-    and its own template is listed anyway, as in TemplateSelect: its "đang dùng" tile) */
+    frame's size — square ones only in Vuông, Ngang / Dọc ones only in theirs (a block of another size already on the
+    timeline: its own template is listed anyway, its "đang dùng" tile) */
 function sectionsIn(frame: FrameId, usingId: string | null) {
   const byGroup = new Map<SceneGroup, RegisteredScene[]>();
   for (const sc of SCENES) {
@@ -43,6 +44,15 @@ function sectionsIn(frame: FrameId, usingId: string | null) {
 
 const fmt = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 const AiTag = () => <span className="sc-ai"><b>AI</b></span>;
+/** the clip's visual style (why the Library is filtered): the user's, the AI's (AI tag), the first picture's, or none */
+function StyleChip() {
+  const { style, by } = useClipStyle();
+  return (
+    <span className="dp-style" title={style ? `Library chỉ hiện hình hợp phong cách ${styleLabel(style)} (tab Stock: "Hiện tất cả" để xem hết)` : 'Video chưa có phong cách hình — Library hiện mọi hình'}>
+      Phong cách hình: <b>{style ? styleLabel(style) : 'chưa chọn'}</b>{by === 'ai' && <AiTag />}{by === 'first' && <em>theo hình đầu</em>}
+    </span>
+  );
+}
 /** the tabs' fields: Text = words / options of the scene, Stock = its pictures and clips (+ their tap boxes); `data` in neither */
 /** Text tab: the words and the non-colour options. Colours (text, fills, backgrounds) follow the clip's colour set
     (Template tab), so a free colour field or a colour choice (options with swatches) is not offered here. */
@@ -177,6 +187,7 @@ export function DetailPanel(p: Props) {
                   style={{ background: `linear-gradient(135deg,${t.chip} 50%,${t.bg} 50%)` }} onClick={() => p.onTheme(id)} />
               ))}
             </div>
+            <StyleChip />
           </div>
           {cur && (
             <div className="dp-sec dp-scene">

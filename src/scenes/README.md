@@ -81,9 +81,27 @@ kudos) — block đổi theo `kind` mới (nhãn "Bước n" / "Clip n" / "Cản
 không dùng vẫn được giữ trên block: đổi lại template cũ là có lại. Chỉ block `clip` (đoạn clip) và `step` (clip / ảnh màn hình) nhận
 asset của block; template `content` — kể cả trong Raw Source — dùng hình / video riêng của nó (tab Stock).
 
-Mỗi khung (Ngang 1920×1080, Dọc 1080×1920) chỉ **liệt kê** template đúng kích thước của nó — template vuông (`width === height`) không hiện
-trong tab Template, nút "+" của timeline, và không được chọn làm template mặc định cho block mới; block vuông đã có trên timeline vẫn phát
-và xuất bình thường (viền đen).
+Mỗi khung (Ngang 1920×1080, Vuông 1200×1200, Dọc 1080×1920) chỉ **liệt kê** template đúng kích thước của nó — template vuông chỉ hiện
+ở khung Vuông, template ngang / dọc chỉ ở khung của nó (tab Template, nút "+" của timeline, template mặc định cho block mới). Block vuông
+không có bản khác ở khung ngang / dọc vẫn phát và xuất ở đó (đặt giữa, viền đen).
+
+## Họ template (`FAMILIES`)
+Cùng một thiết kế vẽ cho nhiều khung là một **họ** — khai báo ở [_kit/families.ts](_kit/families.ts), mỗi họ một danh sách id, cái
+đầu tiên đúng kích thước khung được dùng:
+
+| Họ | Template (theo thứ tự) |
+|---|---|
+| `banner` | banner-ngang · banner-doc · banner-vuong · banner-a30 · banner-finhub |
+| `perf` | perf-ngang · perf-doc · perf-vuong |
+| `callout` | callout-ngang · callout-doc |
+| `clip` | clip · clip-doc |
+| `end` | end · end-doc · logo-end-doc |
+| `notice` | notice-ngang · story-chip-doc |
+
+Khi block sang khung khác (đổi khung chính, bước Render phát clip ở mọi khung đã chọn), `App.sceneIn` chọn template ở khung đó theo thứ
+tự: giữ nguyên nếu đúng kích thước → bản cùng họ (`variantIn(id, khung)`) → template đầu tiên của nhịp preset mà block đóng (block do
+preset / AI dựng nhớ nhịp của nó) → template vuông giữ nguyên (viền đen) → template đầu tiên cùng `group` (cùng `kind`) → cùng `kind`.
+Template mới có bản cho khung khác: thêm vào họ ở đây — không còn đoán theo tên `x-ngang` ↔ `x-doc`.
 
 ## Config — người dùng sửa chữ, ảnh, màu
 Khai báo trong `config.ts`:

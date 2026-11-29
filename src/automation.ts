@@ -81,7 +81,7 @@ const DATA_MAX = 400;
 function listTemplates() {
   return SCENES.map(s => ({
     id: s.id, title: s.title, kind: s.kind ?? 'khác', width: s.width, height: s.height,
-    frame: s.width === s.height ? 'vuong (ngang + doc, viền đen)' : sameSize(s, 'ngang') ? 'ngang' : sameSize(s, 'doc') ? 'doc' : `khác (${s.width}×${s.height})`,
+    frame: sameSize(s, 'vuong') ? 'vuong (cũng phát được ở ngang / doc, viền đen)' : sameSize(s, 'ngang') ? 'ngang' : sameSize(s, 'doc') ? 'doc' : `khác (${s.width}×${s.height})`,
     duration: +durationOf(s, defaultValues(s.config)).toFixed(2), canRender: !!s.draw, isNew: !!s.isNew, transition: s.leave ?? null, description: s.description ?? '',
   }));
 }
@@ -303,7 +303,7 @@ type BuildBlock = {
 const NO_ASSET: Values = { headline: TEMP_TITLE, headline2: '', video: '', subs: '[]', screens: '[]' };
 const tplFor = (kind: SceneKind, f: FrameId) => firstFor(SCENES.filter(sc => sc.kind === kind), f);
 async function buildClip(frame: FrameId, blocks: BuildBlock[], audio: AudioIn[] = [], job?: string) {
-  if (!FRAMES[frame]) throw new Error(`Khung "${frame}" không có — dùng ngang hoặc doc`);
+  if (!FRAMES[frame]) throw new Error(`Khung "${frame}" không có — dùng ngang, doc hoặc vuong`);
   if (!blocks.length) throw new Error('Cần ít nhất 1 block');
   const segs: Segment[] = [], untitled: number[] = [];
   let n = 0;

@@ -6,6 +6,7 @@ import { config } from './config';
 
 export default defineScene({
   title: 'Perf · thẻ câu hỏi mở đầu vuông 1200×1200',
+  ai: 'Mở đầu vuông bằng một câu hỏi gợi tò mò trên card hồng: dòng đầu là chip (ví dụ "Bạn có biết"), 2–3 dòng câu hỏi, một từ viết tay trong _…_. Rất ngắn (3 giây).',
   description: 'Techday ad 42 / 43, 0 – 3.08 s: card hồng mở ra từ dải giữa, chip "Bạn có biết" gõ từng chữ, các dòng câu hỏi hiện hồng → đen, chữ viết tay "linh hoạt" viết dần; cuối card thu nhỏ ×.97 trước khi cắt.',
   kind: 'cover',
   group: 'cover-text',

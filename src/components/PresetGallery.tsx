@@ -1,9 +1,10 @@
 /* Step 1, centre: the presets ("đường dây") — the scenarios of src/lib/scenarios.ts as cards, so the user sees what each
    purpose can make and picks one. No purpose yet: every group, each with its heading; a purpose: its group (a 6 s clip of
    another group: the bumper too — the only preset of a 6 s clip).
-   A card: name, blurb, the chain of scenes (each beat as a still poster of its first template in the primary frame — Ngang
-   before any frame is chosen —, optional beats faded, repeats marked), an approximate length. Disabled with the reason
-   (presetIssue: no template of the frame, the 6 s rules). Click: preset mode with it (pickPreset, App). In AI mode the
+   A card: name, blurb, the chain of scenes (each beat as a still poster of its first template in the main frame — Ngang
+   before any frame is chosen; a preset with nothing there: its own first frame —, optional beats faded, repeats marked),
+   an approximate length. Disabled with the reason (presetIssue: a chosen frame it has no template for — "Chỉ có khung
+   Ngang" / "Thiếu khung Dọc" —, the 6 s rules). Click: preset mode with it (pickPreset, App). In AI mode the
    cards stay, a note says the AI picks one of them. "▶ Preview mẫu": the chain playing with sample inputs (PresetPreview).
    Before a way to build is chosen ("Cách dựng"): only a quiet empty state. */
 import { memo, useCallback, useState } from 'react';
@@ -11,8 +12,8 @@ import { sceneById } from '../scenes/_kit/registry';
 import { defaultValues, durationOf } from '../scenes/_kit/types';
 import { beatTemplates } from '../lib/aiPlan';
 import { BUMPER_MAX, PURPOSES, SCENARIOS, purposeLabel, scenarioById, type Beat, type Scenario } from '../lib/scenarios';
-import { FRAMES, type FrameId } from './ClipBuilder';
-import { galleryFrame, presetIssue, type Need } from './NeedForm';
+import { FRAMES, FRAME_ORDER, type FrameId } from './ClipBuilder';
+import { framesOf, galleryFrame, presetIssue, type Need } from './NeedForm';
 import { PresetPreview } from './PresetPreview';
 import { ScenePoster } from './TemplateThumb';
 import './flow.css';
@@ -54,7 +55,7 @@ const Card = memo(function Card({ sc, frame, on, issue, busy, onPick, onPreview 
   // an optional beat the frame has no template for is never used: not shown
   const beats = sc.beats.filter(b => !b.optional || beatTemplates(b.templates, frame).length), len = lengthOf(sc, frame);
   return (
-    <div className={'pg-card' + (on ? ' on' : '') + (issue ? ' off' : '')}>
+    <div className={'pg-card ' + frame + (on ? ' on' : '') + (issue ? ' off' : '')}>
      <button type="button" className="pg-card-b" disabled={!!issue || busy} aria-pressed={on} onClick={() => onPick(sc.id)}>
       <span className="pg-card-h">
         <b>{sc.name}</b>
@@ -82,7 +83,10 @@ const Card = memo(function Card({ sc, frame, on, issue, busy, onPick, onPreview 
 type Props = { need: Need; busy: boolean; onPick: (id: string) => void };
 
 export function PresetGallery({ need, busy, onPick }: Props) {
-  const frame = galleryFrame(need.frames), F = FRAMES[frame];
+  const frame = galleryFrame(need.frames);
+  /** the frame a card shows: the main one, else the scenario's own first */
+  const frameOf = (sc: Scenario) => framesOf(sc).includes(frame) ? frame : framesOf(sc)[0] ?? frame;
+  const frameNames = need.frames.length ? FRAME_ORDER.filter(f => need.frames.includes(f)).map(f => FRAMES[f].label.split(' ')[0]).join(' · ') : FRAMES[frame].label;
   const short = need.duration > 0 && need.duration <= BUMPER_MAX;
   const groups = need.purpose ? PURPOSES.filter(p => p.id === need.purpose) : PURPOSES;
   // a 6 s clip of a group without the bumper: it is shown too (the only preset of a 6 s clip)
@@ -92,7 +96,7 @@ export function PresetGallery({ need, busy, onPick }: Props) {
   const [preview, setPreview] = useState<string | null>(null), shown = preview ? scenarioById(preview) : undefined;
   const closePreview = useCallback(() => setPreview(null), []);
   const card = (sc: Scenario) => (
-    <Card key={sc.id} sc={sc} frame={frame} on={!!chosen && chosen.id === sc.id} issue={presetIssue(sc, frame, need.duration)} busy={busy} onPick={onPick} onPreview={setPreview} />
+    <Card key={sc.id} sc={sc} frame={frameOf(sc)} on={!!chosen && chosen.id === sc.id} issue={presetIssue(sc, need.frames, need.duration)} busy={busy} onPick={onPick} onPreview={setPreview} />
   );
   const note = need.mode === 'ai'
     ? short ? 'Clip 6s: AI dùng Bumper 6s.' : need.purpose ? 'AI sẽ chọn 1 đường dây phù hợp trong nhóm này.' : 'AI sẽ chọn 1 đường dây trong nhóm Mục đích bạn chọn.'
@@ -107,7 +111,7 @@ export function PresetGallery({ need, busy, onPick }: Props) {
     <div className={'pg ' + frame}>
       <div className="pg-head">
         <h2 data-nf="preset">Các đường dây preset{need.purpose && <em>{purposeLabel(need.purpose)}</em>}</h2>
-        <span className="pg-frame" title="Thẻ hiện template của khung chính (Ngang nếu có chọn, không thì Dọc)">Khung {F.label}</span>
+        <span className="pg-frame" title="Preset phải có template cho mọi khung đã chọn · thẻ hiện template của khung chính (Ngang → Vuông → Dọc)">Khung {frameNames}</span>
       </div>
       <p className={'pg-note' + (need.mode === 'ai' ? ' ai' : '')}>{note}</p>
       {groups.map(g => {
@@ -125,7 +129,7 @@ export function PresetGallery({ need, busy, onPick }: Props) {
           <div className="pg-grid">{card(bumper)}</div>
         </section>
       )}
-      {shown && !busy && <PresetPreview sc={shown} frame={frame} issue={presetIssue(shown, frame, need.duration)} onUse={() => onPick(shown.id)} onClose={closePreview} />}
+      {shown && !busy && <PresetPreview sc={shown} frame={frameOf(shown)} issue={presetIssue(shown, need.frames, need.duration)} onUse={() => onPick(shown.id)} onClose={closePreview} />}
     </div>
   );
 }

@@ -42,6 +42,8 @@ Dữ liệu gửi kèm:
 - "scenarios": các kịch bản được phép (thường chỉ có 1–2). Mỗi kịch bản có "when" (dùng khi nào) và "beats" — chuỗi các nhịp của câu chuyện, theo đúng thứ tự. Mỗi nhịp có "goal" (nhịp này phải làm gì, viết thế nào) và "templates" (các template được phép dùng cho nhịp đó).
 - "templates": mô tả từng template — "use" (dùng cho việc gì), "seconds" (dài bao lâu), "fields" (các ô của nó).
 - "themes": các bộ màu, mỗi bộ có "id" và "label".
+- "library": các hình có sẵn được phép dùng — mỗi hình có "name", "group" (nhóm = phong cách: 3D, Illustration, Photography; BU Icon là icon dịch vụ, hợp mọi phong cách) và "topics". "pictures": tên các hình của chính người dùng.
+- "visual_styles": các phong cách hình ("id", "label"). "visual_style" (nếu có): phong cách người dùng đã chọn.
 
 Cách làm:
 1. Đọc "product", "purpose" và mô tả, ghi "brief". "service" là dịch vụ / tính năng cụ thể trong mô tả, thuộc chủ đề "product"; mô tả không nói rõ thì lấy chính "product".
@@ -50,17 +52,20 @@ Cách làm:
 4. Clip hướng dẫn: thao tác không cần bấm (ví dụ "mở app") không phải là bước. "steps_count" có số thì có đúng chừng đó bước, viết theo các ảnh màn hình "Bước N" kèm theo; là null thì lấy bước từ mô tả (nhiều nhất "max_steps").
 5. Kịch bản "bumper" (clip rất ngắn, khoảng 6 giây): chỉ 1 cảnh mở màn, thêm 1 cảnh kết chốt thông điệp nếu mô tả có nội dung cho nó; không có cảnh logo cuối. Chữ thật ngắn — một thông điệp, đọc trong 2–3 giây.
 6. Chọn "theme": "id" của một bộ màu trong "themes" hợp với sản phẩm / mục đích.
+7. Chọn "visual_style": có "visual_style" thì dùng đúng nó; không có thì chọn MỘT "id" trong "visual_styles" hợp với sản phẩm / mô tả (dịch vụ, tài chính → 3d; con người, đời sống → photo; giải thích thân thiện → illus).
 
 Cách điền "inputs" (một giá trị cho mỗi ô trong "fields" của template, theo đúng "name"):
 - "text": mỗi dòng không quá "maxChars" ký tự, không quá "maxLines" dòng, xuống dòng bằng \\n — đếm trước khi viết. "example" là chữ mẫu cho thấy cách ngắt dòng và cách đánh dấu chữ cần nhấn của ô đó (ví dụ "…", *…*, […], **…**, nghĩa của chúng ghi trong "label"): dùng đúng kiểu đánh dấu đó cho 1–3 từ cần nhấn, không chép lại chữ mẫu. Ô không có gì để viết thì để "".
 - "choice": một "value" trong "options", hoặc bỏ qua.
-- "image": viết 2–5 từ nói hình cần có, theo "goal" của nhịp và chủ đề của clip (ví dụ "người bối rối", "hoá đơn điện") — Studio sẽ tìm hình. Nếu người dùng có hình hợp trong "pictures" thì ghi đúng tên hình đó.
+- "image": ghi ĐÚNG "name" của MỘT hình trong "pictures" (hình của người dùng, ưu tiên) hoặc trong "library" hợp với "goal" của nhịp, chủ đề của clip và "visual_style" (nhóm của hình phải hợp phong cách đó; BU Icon chỉ cho ô icon). Dùng lại một hình đã chọn ở cảnh khác còn hơn chọn hình không hợp. Chỉ khi không hình nào hợp mới viết 2–5 từ nói hình cần có (ví dụ "người bối rối") — Studio sẽ tìm hình.
+- Mọi hình của clip theo cùng MỘT phong cách "visual_style" đã chọn (3d: vật thể / nhân vật 3D; illus: tranh minh hoạ phẳng; photo: ảnh chụp thật) — mô tả mọi hình đúng phong cách đó, không trộn.
 - Chữ tiếng Việt, giọng MoMo: ngắn, rõ, thân thiện. CHỈ dùng thông tin có trong mô tả: không bịa tính năng, số liệu, khuyến mãi, cam kết. Mô tả quá ít thông tin thì viết ít, nói chung chung về đúng tên dịch vụ — đừng tự thêm chi tiết.
 
 Chỉ trả về JSON (một phương án duy nhất):
 {
   "brief": { "service": "tên dịch vụ / tính năng cụ thể", "chip": "tên đó trong 2–3 từ", "title": "tiêu đề clip", "sub": "dòng phụ", "message": "thông điệp chính", "steps": ["các bước, nếu là hướng dẫn"] },
   "theme": "<id bộ màu trong themes>",
+  "visual_style": "<id phong cách trong visual_styles>",
   "plan": { "scenario": "<id kịch bản>", "why": "vì sao kịch bản này hợp, một câu",
     "scenes": [ { "beat": "<id nhịp>", "template": "<id template của nhịp đó>", "inputs": { "<name của ô>": "giá trị" } } ] }
 }`;
@@ -94,6 +99,9 @@ function messagesOf(body: Record<string, unknown>, vision: boolean): Message[] |
     product: str(body.product, 120), purpose: str(body.purpose, 60), description, frame: body.frame, duration: body.duration,
     steps_count: typeof body.steps_count === 'number' ? body.steps_count : null, max_steps: typeof body.max_steps === 'number' ? body.max_steps : 6,
     ...(typeof body.scenario_chosen === 'string' ? { scenario_chosen: str(body.scenario_chosen, 60) } : {}),
+    ...(typeof body.visual_style === 'string' ? { visual_style: str(body.visual_style, 20) } : {}),
+    visual_styles: Array.isArray(body.visual_styles) ? body.visual_styles : [],
+    library: Array.isArray(body.library) ? body.library.slice(0, 40) : [],
     pictures: Array.isArray(body.pictures) ? body.pictures : [],
     scenarios: Array.isArray(body.scenarios) ? body.scenarios : [],
     templates: body.templates,

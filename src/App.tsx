@@ -10,16 +10,19 @@ import { captureFrames, freezeTime, saveBlob, snapThumbs } from './lib/screensho
 import { HighlightEditor } from './components/HighlightEditor';
 import { ScreenFigure } from './components/ScreenFigure';
 import { StepClip } from './components/StepClip';
-import { ASSET_MIME, ClipBuilder, firstFor, fitsFrame, sameSize, type AssetRef, type AudioClip, type ClipBlock, type FrameId } from './components/ClipBuilder';
+import { ASSET_MIME, ClipBuilder, FRAMES, FRAME_ORDER, firstFor, fitsFrame, sameSize, type AssetRef, type AudioClip, type ClipBlock, type FrameId } from './components/ClipBuilder';
 import { autoInputs, clipSpan } from './lib/blockInputs';
 import { sceneById, scenesOfKind } from './scenes/_kit/registry';
+import { variantIn } from './scenes/_kit/families';
+import { groupOf } from './scenes/_kit/groups';
 import { IMAGE_MIME } from './scenes/_kit/ConfigPanel';
 import { LIB_ID, libraryName } from './components/LibraryPanel';
-import { askDraft, buildPlan, PLACEHOLDER_SCREEN, presetDraft, refitSpeeds, type Draft, type Plan } from './lib/aiPlan';
+import { askDraft, beatTemplates, buildPlan, libraryFor, PLACEHOLDER_SCREEN, presetDraft, refitSpeeds, scenarioFitsAll, type Draft, type Plan } from './lib/aiPlan';
+import { StyleContext, styleLabel, type ClipStyle } from './lib/visualStyle';
 import { BUMPER_MAX, scenarioById, type Purpose } from './lib/scenarios';
 import { autoValues } from './components/TemplateInputs';
 import { valuesOf } from './components/clipStage';
-import { EMPTY_NEED, missing, NeedForm, nextSpot, pickPreset, primaryFrame, sampleOnly, type Need, type NeedSpot } from './components/NeedForm';
+import { aiFrameIssue, EMPTY_NEED, missing, NeedForm, nextSpot, pickPreset, primaryFrame, sampleOnly, styleOf, type Need, type NeedSpot } from './components/NeedForm';
 import { PresetGallery } from './components/PresetGallery';
 import { Mascot } from './components/Mascot';
 import { RenderStep } from './components/RenderStep';
@@ -39,8 +42,9 @@ const dragAsset = (kind: Asset['kind'], id: string, url?: string) => ({
   },
 });
 
-/** a block of the clip as the user set it: template + (step) the clip / image asset it takes */
-type BlockSpec = { key: string; kind: SceneKind; sceneId: string; asset: string | null; speed?: number; transition?: boolean };
+/** a block of the clip as the user set it: template + (step) the clip / image asset it takes · beat: the templates of the
+    preset beat it plays (another frame takes its template there when its own has no family version) */
+type BlockSpec = { key: string; kind: SceneKind; sceneId: string; asset: string | null; speed?: number; transition?: boolean; beat?: string[] };
 type AudioSpec = { key: string; asset: string; start: number; volume?: number; speed?: number };
 /** what the AI put in a block: its template, its asset, its inputs — the block / a field keeps the AI tag while it still holds them */
 type AiFill = { sceneId: string; asset: string | null; values: Values };
@@ -55,7 +59,7 @@ const FIELD_TIP: Record<NeedSpot, string> = {
   preset: 'Chọn một đường dây bên phải nhé — bấm vào thẻ để chọn.',
   description: 'Mô tả ngắn nội dung bạn muốn nói — AI dựa vào đây để viết chữ cho từng cảnh.',
   duration: 'Video dài bao lâu?',
-  frames: 'Chọn kích thước — chọn nhiều cũng được, mình chỉnh trên khung Ngang trước, cuối cùng xuất đủ các khung.',
+  frames: 'Chọn kích thước — chọn nhiều cũng được, mình chỉnh trên khung chính (Ngang → Vuông → Dọc) trước, cuối cùng xuất đủ các khung.',
   files: '', submit: '',
 };
 /** step 1, a preset with no description: the guide at the description field (it is optional there) */
@@ -63,24 +67,61 @@ const SAMPLE_TIP = 'Có mô tả thì AI viết chữ theo nội dung của bạ
 const HELLO = 'AI đã suggest flow video phù hợp nhất với bạn. Muốn sửa scene nào, click vào scene đó nhé.';
 /** the greeting of a preset built with its sample texts (no AI) */
 const HELLO_SAMPLE = 'Đã dựng đường dây với chữ, hình mẫu của preset. Click vào scene để sửa chữ, thay hình nhé.';
-/** the frames of Render, in this order */
-const FRAME_ORDER: FrameId[] = ['ngang', 'doc'];
 let seq = 0;
+/** what a field is for, across templates that name it differently: a swap carries a value from one to the other */
+const ROLES: [string, RegExp][] = [
+  ['title', /^(headline|title|text)$/], ['sub', /^(sub|subline)$/], ['chip', /^(chip|kicker)$/], ['cta', /^(cta)$/],
+  ['picture', /^(visual|mv|kv|art|footage|image|illu|photo|still|icon)$/],
+];
+/** small fixed marks of a template (badge, logo, QR…): never the scene's picture */
+const MARK_FIELD = /badge|logo|qr|camp|fill/i;
+/** edits of a block whose template changes from `from` to `to`: each value the block set (by the AI or the user) on a
+    field of `from` goes to the field of `to` with the same role, when `to` has no value of its own for it there.
+    null: nothing to carry. */
+function carryOver(from: string, to: string, e: Values): Values | null {
+  const a = sceneById(from)?.config ?? {}, b = sceneById(to)?.config ?? {}, out = { ...e };
+  const role = (k: string, t: string) => t === 'text' || t === 'image' ? ROLES.find(([r, re]) => re.test(k) && (r === 'picture') === (t === 'image') && !(t === 'image' && MARK_FIELD.test(k)))?.[0] : undefined;
+  let moved = false;
+  for (const [r] of ROLES) {
+    const src = Object.keys(a).find(k => role(k, a[k].type) === r && !!e[k]);
+    const dst = Object.keys(b).find(k => role(k, b[k].type) === r);
+    if (!src || !dst || dst === src || dst in e) continue;
+    // highlight marks differ between templates ("…" chips, *…* colour): keep only the ones the new field uses
+    let v = e[src];
+    if (b[dst].type === 'text') { const eg = b[dst].default ?? ''; for (const ch of ['"', '*', '[', ']']) if (!eg.includes(ch)) v = v.split(ch).join(''); }
+    out[dst] = v; moved = true;
+  }
+  return moved ? out : null;
+}
 /** the first template of a kind in a frame (exactly its size — never a square one) */
 const tplFor = (kind: SceneKind, f: FrameId) => firstFor(scenesOfKind(kind), f);
-/** the same template in the other frame, by name: x ↔ x-doc, x-ngang ↔ x-doc (exactly the frame's size) */
-function counterpart(id: string, kind: SceneKind, f: FrameId) {
-  const base = id.replace(/-(doc|ngang)$/, '');
-  return [base, `${base}-${f}`, `${base}-doc`, `${base}-ngang`].map(sceneById).find(sc => sc && sc.id !== id && sc.kind === kind && sameSize(sc, f))?.id ?? null;
-}
+/** the first template of the scene's group (same kind) in a frame */
+const groupFor = (id: string, kind: SceneKind, f: FrameId) => {
+  const g = groupOf(sceneById(id));
+  return g ? firstFor(scenesOfKind(kind).filter(sc => groupOf(sc) === g), f) : null;
+};
 /** the asset a block holds is used by a block of this kind: a clip block plays a cut clip, a step block shows a clip or a
     picture; other kinds take none (the block keeps it — swapping back to such a template uses it again) */
 const kindUses = (kind: SceneKind, a: Asset | undefined) => !!a && (kind === 'clip' ? a.kind === 'clip' : kind === 'step' ? a.kind !== 'audio' : false);
+/** an AI build with few Library pictures for its topic in its style, or pictures left on their placeholder: the guide
+    says so (Stock tab) */
+const THIN_LIBRARY = 3;
+function libraryTip(product: string, d: Draft, placeholders: number) {
+  const n = libraryFor(product, d.style).length, ph = placeholders ? `${placeholders} hình đang là placeholder` : '';
+  if (n >= THIN_LIBRARY) return ph ? `${ph} — có thể tải thêm hình ở tab Stock.` : '';
+  return `Library chỉ có ${n} hình${d.style ? ` ${styleLabel(d.style)}` : ''} cho chủ đề ${product}${ph ? ` (${ph})` : ''} — có thể tải thêm hình ở tab Stock.`;
+}
 /** the guide, when a template swap leaves a block's asset unused */
 const ASSET_TIP = 'Scene này có video / ảnh màn hình nhưng template mới không dùng — đổi lại template cũ là có lại nhé.';
-/** a block's template in a frame: kept when it fits, else its counterpart there, else the first of its kind (none → kept) */
-const sceneIn = (b: { sceneId: string; kind: SceneKind }, f: FrameId) =>
-  fitsFrame(sceneById(b.sceneId), f) ? b.sceneId : counterpart(b.sceneId, b.kind, f) ?? tplFor(b.kind, f) ?? b.sceneId;
+/** a block's template in a frame: kept when it is the frame's size; else the same design there (its family,
+    families.ts), else the first template of its preset beat there, else kept when it plays there (square, letterboxed),
+    else the first of its group, then of its kind (none → kept, flagged and skipped) */
+const sceneIn = (b: { sceneId: string; kind: SceneKind; beat?: string[] }, f: FrameId) => {
+  const sc = sceneById(b.sceneId);
+  if (sameSize(sc, f)) return b.sceneId;
+  const beat = b.beat ? beatTemplates(b.beat, f).find(id => sceneById(id)?.kind === b.kind) : undefined;
+  return variantIn(b.sceneId, FRAMES[f]) ?? beat ?? (fitsFrame(sc, f) ? b.sceneId : null) ?? groupFor(b.sceneId, b.kind, f) ?? tplFor(b.kind, f) ?? b.sceneId;
+};
 const newBlock = (kind: SceneKind, f: FrameId, asset: string | null = null, sceneId?: string): BlockSpec | null => {
   const id = sceneId ?? tplFor(kind, f);
   return id ? { key: `b${++seq}`, kind, sceneId: id, asset } : null;
@@ -119,8 +160,8 @@ export default function App() {
   const [specs, setSpecs] = useState<BlockSpec[]>([]);     // starts empty: cover / end / steps are all optional
   const [track, setTrack] = useState<AudioSpec[]>([]);
   const [frame, setFrame] = useState<FrameId>('ngang');
-  /** another frame: each block takes its template's counterpart there (end ↔ end-doc, banner-ngang ↔ banner-doc…), else
-      the first template of its kind (none → kept, flagged and skipped). A square template fits both and stays.
+  /** another frame: each block takes its template there (sceneIn: its family's version — end ↔ end-doc, banner-ngang ↔
+      banner-doc ↔ banner-vuong… —, else its beat's, group's, kind's first).
       Not an edit: the AI's template moves along, so its blocks keep the AI tag. */
   function changeFrame(f: FrameId) {
     setFrame(f);
@@ -144,6 +185,10 @@ export default function App() {
   // what the AI put in each block it made (by block key), the colour set it chose
   const [aiFill, setAiFill] = useState<Record<string, AiFill>>({});
   const [aiTheme, setAiTheme] = useState<string | null>(null);
+  /** the clip's visual style (Library filter, Template tab chip) */
+  const [clipStyle, setClipStyle] = useState<ClipStyle>({ style: null, by: null });
+  /** the guide's note on the Library after an AI build (thin topic × style, placeholders left) */
+  const [libTip, setLibTip] = useState('');
   /** the guide's messages the user closed (✕) or got past — the next one shows */
   const [seen, setSeen] = useState<Set<string>>(new Set());
   const dismiss = (m: string) => setSeen(s => s.has(m) ? s : new Set(s).add(m));
@@ -275,6 +320,8 @@ export default function App() {
   /* ---------- the clip ---------- */
   const srcOf = (id: string) => sources.find(s => s.id === id);
   const clips = assets.filter((a): a is ClipAsset => a.kind === 'clip');
+  /** a screen recording was cut (AI: the scenarios made for one count) */
+  const hasVideo = clips.length > 0;
   /** a cut clip dropped / added to the clip: a "clip" block (full-frame video), else a step block */
   const clipKind: SceneKind = tplFor('clip', frame) ? 'clip' : 'step';
   const images = assets.filter((a): a is ImageAsset => a.kind === 'image');
@@ -316,7 +363,10 @@ export default function App() {
       setAssetTip(true);
       setSeen(s => { if (!s.has(ASSET_TIP)) return s; const n = new Set(s); n.delete(ASSET_TIP); return n; });
     }
-    patch(key, { sceneId, kind });
+    // the words and the picture the scene already has go along, by role (headline ↔ title, visual ↔ mv…)
+    setEdits(m => { const next = carryOver(b.sceneId, sceneId, m[key] ?? {}); return next ? { ...m, [key]: next } : m; });
+    // a template outside the preset beat: the beat no longer says what the block is in another frame
+    patch(key, { sceneId, kind, ...(b.beat && !b.beat.includes(sceneId) ? { beat: undefined } : {}) });
   }
   const reorder = (key: string, index: number) => setSpecs(list => {
     const b = list.find(x => x.key === key); if (!b) return list;
@@ -334,7 +384,7 @@ export default function App() {
     }
     return id;
   }
-  /** the blocks of the clip in another frame: each template's counterpart there (as changeFrame does) */
+  /** the blocks of the clip in another frame: each template's version there (as changeFrame does) */
   const blocksIn = (f: FrameId) => blocksOf(specs.map(b => ({ ...b, sceneId: sceneIn(b, f) })), assets);
   /** a block's own length: its template's duration with the values it plays with */
   const naturalOf = (b: ClipBlock) => { const sc = sceneById(b.sceneId); return sc ? durationOf(sc, valuesOf(b, edits[b.key] ?? {}, shared)) : 0; };
@@ -368,26 +418,32 @@ export default function App() {
     const ed: Record<string, Values> = {}, fill: Record<string, AiFill> = {};
     const list = plan.blocks.flatMap(b => {
       const spec = newBlock(b.kind, f, b.asset, b.sceneId); if (!spec) return [];
+      if (b.beat) spec.beat = b.beat;
       ed[spec.key] = { ...b.inputs };
       if (ai) fill[spec.key] = { sceneId: b.sceneId, asset: b.asset, values: b.inputs };
       return [b.speed === 1 ? spec : { ...spec, speed: b.speed }];
     });
     setSpecs(list); setEdits(ed); setAiFill(fill);
     setShared(s => d.theme ? { ...s, theme: d.theme } : s); setAiTheme(d.theme);
+    setClipStyle({ style: d.style, by: d.styleBy });
+    setLibTip(ai ? libraryTip(need.product, d, plan.placeholders) : '');
     setTrack(d.audio.map(a => ({ key: `a${++seq}`, asset: a.asset, start: a.start, volume: a.volume })));
     setSeen(new Set()); setAssetTip(false);   // a new clip: the guide starts over
   }
   /** the clip is built again (by the AI, or from a preset's samples when it has no description — sampleOnly) when what it
-      is about or how it is built (AI / which preset) changes, or the duration goes to / from the bumper */
+      is about or how it is built (AI / which preset) changes, the visual style changes, the duration goes to / from the
+      bumper, or a chosen frame cannot play the scenario it follows */
   const needsAI = (n: Need) => {
-    const a = asked.current?.need;
+    const a = asked.current?.need, sc = asked.current && scenarioById(asked.current.draft.story.id);
     return !a || a.product !== n.product || a.purpose !== n.purpose || a.description.trim() !== n.description.trim() ||
-      a.mode !== n.mode || a.preset !== n.preset || (a.duration <= BUMPER_MAX) !== (n.duration <= BUMPER_MAX);
+      a.mode !== n.mode || a.preset !== n.preset || a.style !== n.style || (a.duration <= BUMPER_MAX) !== (n.duration <= BUMPER_MAX) ||
+      !sc || !scenarioFitsAll(sc, n.frames);
   };
   /** the user changed what the AI made (a block edited, added or removed) */
   const edited = specs.some(b => !isAiBlock(b.key)) || Object.keys(aiFill).some(k => !specs.some(b => b.key === k));
   async function submitNeed() {
     const f = primaryFrame(need.frames), prev = asked.current?.need;
+    if (aiFrameIssue(need, hasVideo)) return;   // no scenario every chosen frame can play: the form says which to drop
     if (f !== frame) changeFrame(f);
     if (!needsAI(need) && specs.length) {   // only the duration / frames changed: re-pace the blocks, no AI
       if (prev && (prev.duration !== need.duration || primaryFrame(prev.frames) !== f)) {
@@ -402,7 +458,7 @@ export default function App() {
     }
     if (sampleOnly(need)) {   // a preset with no description: its chain with the templates' own texts, no AI
       try {
-        const mine = assets.filter(a => !a.id.startsWith(LIB_ID)), d = presetDraft(need.preset, f, mine);
+        const mine = assets.filter(a => !a.id.startsWith(LIB_ID)), d = presetDraft(need.preset, f, mine, styleOf(need), need.frames);
         loadPlan(buildPlan(d, f, need.duration, mine, sources, !!scenarioById(need.preset)?.noEnd), d, f, false);
         asked.current = { need, draft: d }; setAiErr(''); setStep('edit');
       } catch (e) { setAiErr(e instanceof Error ? e.message : 'Không dựng được preset.'); }
@@ -411,8 +467,8 @@ export default function App() {
     const ac = new AbortController(); abort.current = ac; setBusyAI(true); setAiErr('');
     try {
       const mine = assets.filter(a => !a.id.startsWith(LIB_ID));
-      const d = await askDraft({ product: need.product, purpose: need.purpose as Purpose, description: need.description.trim(), frame: f, duration: need.duration,
-        assets: mine, sources, ...(need.mode === 'preset' ? { scenarioId: need.preset } : {}) }, s => setStage(STAGE[s]), ac.signal);
+      const d = await askDraft({ product: need.product, purpose: need.purpose as Purpose, description: need.description.trim(), frame: f, frames: need.frames,
+        duration: need.duration, assets: mine, sources, style: styleOf(need), ...(need.mode === 'preset' ? { scenarioId: need.preset } : {}) }, s => setStage(STAGE[s]), ac.signal);
       if (ac.signal.aborted) return;
       const sc = scenarioById(d.story.id);
       loadPlan(buildPlan(d, f, need.duration, mine, sources, !!sc?.noEnd), d, f);
@@ -550,20 +606,21 @@ export default function App() {
       notice={notice} onNoticeClose={() => setNotice('')}
       reading={split?.phase === 'reading' ? { name: split.video.name, progress: split.progress } : null}
       warn={overwrite ? `${sampleOnly(need) ? 'Timeline sẽ được dựng lại' : 'AI sẽ dựng lại'} và thay các chỗ bạn đã sửa.` : ''}
-      onSubmit={submitNeed} onCancel={cancelAI} submitLabel={submitLabel} />
+      onSubmit={submitNeed} onCancel={cancelAI} submitLabel={submitLabel} hasVideo={hasVideo} />
   );
   const needPreview = step === 'need' && <PresetGallery need={need} busy={busyAI} onPick={id => onNeed(pickPreset(need, id))} />;
   const renderPanel = step === 'render' && (
     <RenderStep frames={FRAME_ORDER.filter(f => need.frames.includes(f)).map(f => ({ frame: f, blocks: f === frame ? blocks : blocksIn(f) }))}
       edits={edits} shared={shared} audio={audioClips} fileName={fileName} onBack={() => setStep('edit')} />
   );
-  const left = missing(need);
+  const left = missing(need), frameErr = aiFrameIssue(need, hasVideo);
   /** edit step, in order: the greeting (until a scene is clicked), the asset a template swap left unused (until closed /
       swapped back), the HDSD placeholder reminder, the long texts — each until closed / fixed */
   const hiddenAsset = specs.some(b => { const a = assets.find(x => x.id === b.asset); return !!a && !kindUses(b.kind, a); });
   const hello = asked.current && !asked.current.draft.model ? HELLO_SAMPLE : HELLO;
   const tips = [
     ...(selKey ? [] : [hello]),
+    ...(libTip ? [libTip] : []),
     ...(assetTip && hiddenAsset ? [ASSET_TIP] : []),
     ...(need.purpose === 'guide' && blocks.some(b => b.kind === 'step' && !b.asset) ? ['Thả video quay màn hình ở tab Stock để thay màn hình mẫu nhé.'] : []),
     ...longNotes,
@@ -573,6 +630,7 @@ export default function App() {
   const mascotText = step === 'need'
     ? busyAI ? `Đang dựng video: ${stage || 'chuẩn bị'}`
       : left.length ? FIELD_TIP[spot]
+      : frameErr ? frameErr
       : aiErr ? `Ôi, có lỗi: ${aiErr}`
       : splitting ? 'Đang tách video quay màn hình — duyệt cách tách xong là tạo video được nhé.'
       : overwrite ? `${sampleOnly(need) ? 'Timeline sẽ được dựng lại' : 'AI sẽ dựng lại cả timeline'} và thay các chỗ bạn đã sửa — bấm "${submitLabel}" nếu chắc nhé.`
@@ -580,53 +638,55 @@ export default function App() {
         ? `Đủ rồi! Có video quay màn hình thì thả vào ô phía trên để AI viết đúng từng bước, không thì bấm "${submitLabel}" luôn nhé.`
         : sampleOnly(need) ? `${SAMPLE_TIP} Bấm "${submitLabel}" khi sẵn sàng nhé.`
         : need.mode === 'preset' ? `Xong rồi! Bấm "${submitLabel}" để AI viết nội dung theo đường dây "${scenarioById(need.preset)?.name ?? ''}" nhé.`
-        : `Xong rồi! Bấm "${submitLabel}" để AI dựng flow video nhé.`
+        : `Xong rồi! Bấm "${submitLabel}" để AI dựng flow video nhé.${need.style ? '' : ' Chưa chọn phong cách hình thì AI tự chọn một phong cách cho cả video.'}`
     : step === 'edit' ? tips[0] ?? ''
       : `Xem lại ${need.frames.length} khung rồi bấm Xuất nhé.`;
 
   return (
     <>
-      <ClipBuilder
-        blocks={blocks} edits={edits} fileName={fileName}
-        assetPanel={assetPanel} assetCount={assets.length} onFiles={handleFiles}
-        frame={frame} step={step} needPanel={needPanel} needPreview={needPreview} renderPanel={renderPanel}
-        mascot={<Mascot spot={step === 'need' ? 'form' : step === 'edit' ? 'timeline' : 'render'} text={mascotText} busy={busyAI}
-          anchor={step === 'need' ? `[data-nf="${busyAI ? 'submit' : left.length ? spot : mascotText.startsWith(SAMPLE_TIP) ? 'description' : 'submit'}"]` : undefined}
-          onClose={step === 'edit' ? () => dismiss(mascotText) : undefined} />}
-        onBack={() => setStep('need')} onApply={() => setStep('render')}
-        aiOf={aiOf} isAiBlock={isAiBlock} aiTheme={aiTheme} onSelect={k => { setSelKey(k); if (k) dismiss(hello); }}
-        onEdits={(key, e) => setEdits(m => ({ ...m, [key]: e }))}
-        shared={shared} onShared={setShared}
-        onTemplate={setTemplate}
-        onAdd={(kind, id, index) => addBlock(kind, null, index, id)}
-        onRemove={key => { setSpecs(list => list.filter(b => b.key !== key)); setEdits(m => { const { [key]: _, ...rest } = m; return rest; }); }}
-        onReorder={reorder}
-        onSpeed={(key, speed) => patch(key, { speed })}
-        onTransition={(key, on) => patch(key, { transition: on })}
-        assets={assetRefs}
-        onAsset={(key, asset) => {
-          patch(key, { asset });
-          // an AI-made step shown on the placeholder screen: the asset's own screens take over
-          setEdits(m => m[key]?.screens === PLACEHOLDER_SCREEN ? { ...m, [key]: Object.fromEntries(Object.entries(m[key]).filter(([k]) => k !== 'screens')) } : m);
-        }}
-        onDropAsset={(asset, index) => asset.startsWith(LIB_ID) ? addBlock('step', libraryAsset(asset.slice(LIB_ID.length)), index)
-          : addBlock(assets.find(a => a.id === asset)?.kind === 'clip' ? clipKind : 'step', asset, index)}
-        onLibrary={(url, name) => addBlock('step', libraryAsset(url, name))}
-        audio={audioClips}
-        audioAssets={audios.map(a => ({ id: a.id, label: `${a.name} · ${fmtT(a.dur)}`, kind: 'audio' as const }))}
-        onAudioAdd={(asset, start) => addAudio(asset, start)}
-        onAudioFiles={async files => {
-          for (const f of [...files]) {
-            if (!isAudio(f)) continue;
-            const a = await loadAudio(f).catch(() => null);
-            if (a) { setAssets(x => [...x, a]); addAudio(a.id); }
-          }
-        }}
-        onAudioMove={(key, start) => setTrack(tr => tr.map(x => x.key === key ? { ...x, start } : x))}
-        onAudioVolume={(key, volume) => setTrack(tr => tr.map(x => x.key === key ? { ...x, volume } : x))}
-        onAudioSpeed={(key, speed) => setTrack(tr => tr.map(x => x.key === key ? { ...x, speed } : x))}
-        onAudioRemove={key => setTrack(tr => tr.filter(x => x.key !== key))}
-      />
+      <StyleContext.Provider value={clipStyle}>
+        <ClipBuilder
+          blocks={blocks} edits={edits} fileName={fileName}
+          assetPanel={assetPanel} assetCount={assets.length} onFiles={handleFiles}
+          frame={frame} step={step} needPanel={needPanel} needPreview={needPreview} renderPanel={renderPanel}
+          mascot={<Mascot spot={step === 'need' ? 'form' : step === 'edit' ? 'timeline' : 'render'} text={mascotText} busy={busyAI}
+            anchor={step === 'need' ? `[data-nf="${busyAI ? 'submit' : left.length ? spot : frameErr ? 'frames' : mascotText.startsWith(SAMPLE_TIP) ? 'description' : 'submit'}"]` : undefined}
+            onClose={step === 'edit' ? () => dismiss(mascotText) : undefined} />}
+          onBack={() => setStep('need')} onApply={() => setStep('render')}
+          aiOf={aiOf} isAiBlock={isAiBlock} aiTheme={aiTheme} onSelect={k => { setSelKey(k); if (k) dismiss(hello); }}
+          onEdits={(key, e) => setEdits(m => ({ ...m, [key]: e }))}
+          shared={shared} onShared={setShared}
+          onTemplate={setTemplate}
+          onAdd={(kind, id, index) => addBlock(kind, null, index, id)}
+          onRemove={key => { setSpecs(list => list.filter(b => b.key !== key)); setEdits(m => { const { [key]: _, ...rest } = m; return rest; }); }}
+          onReorder={reorder}
+          onSpeed={(key, speed) => patch(key, { speed })}
+          onTransition={(key, on) => patch(key, { transition: on })}
+          assets={assetRefs}
+          onAsset={(key, asset) => {
+            patch(key, { asset });
+            // an AI-made step shown on the placeholder screen: the asset's own screens take over
+            setEdits(m => m[key]?.screens === PLACEHOLDER_SCREEN ? { ...m, [key]: Object.fromEntries(Object.entries(m[key]).filter(([k]) => k !== 'screens')) } : m);
+          }}
+          onDropAsset={(asset, index) => asset.startsWith(LIB_ID) ? addBlock('step', libraryAsset(asset.slice(LIB_ID.length)), index)
+            : addBlock(assets.find(a => a.id === asset)?.kind === 'clip' ? clipKind : 'step', asset, index)}
+          onLibrary={(url, name) => addBlock('step', libraryAsset(url, name))}
+          audio={audioClips}
+          audioAssets={audios.map(a => ({ id: a.id, label: `${a.name} · ${fmtT(a.dur)}`, kind: 'audio' as const }))}
+          onAudioAdd={(asset, start) => addAudio(asset, start)}
+          onAudioFiles={async files => {
+            for (const f of [...files]) {
+              if (!isAudio(f)) continue;
+              const a = await loadAudio(f).catch(() => null);
+              if (a) { setAssets(x => [...x, a]); addAudio(a.id); }
+            }
+          }}
+          onAudioMove={(key, start) => setTrack(tr => tr.map(x => x.key === key ? { ...x, start } : x))}
+          onAudioVolume={(key, volume) => setTrack(tr => tr.map(x => x.key === key ? { ...x, volume } : x))}
+          onAudioSpeed={(key, speed) => setTrack(tr => tr.map(x => x.key === key ? { ...x, speed } : x))}
+          onAudioRemove={key => setTrack(tr => tr.filter(x => x.key !== key))}
+        />
+      </StyleContext.Provider>
 
       {/* choosing how to cut a recording: a dialog over the studio */}
       {split?.phase === 'review' && (

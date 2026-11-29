@@ -249,6 +249,7 @@ figcaption{font-size:11px;color:var(--mute);text-align:center;margin-top:3px}
 .st-pv-stage{flex:1;min-height:0;display:grid;place-items:center;container-type:size}
 .cb-fit{width:min(100cqw,100cqh * 16 / 9)}
 .cb-fit.doc{width:min(100cqw,100cqh * 9 / 16)}
+.cb-fit.vuong{width:min(100cqw,100cqh)}
 .cb-fit .sc-fit{border-radius:8px;box-shadow:0 4px 18px rgba(165,0,100,.12)}
 .cb-empty{text-align:center}
 .cb-ctl{flex:none;display:flex;align-items:center;gap:12px}

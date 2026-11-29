@@ -34,16 +34,20 @@ export type AudioClip = { key: string; asset: string; label: string; url: string
 export const ASSET_MIME = 'application/x-momo-asset';
 /** a template dragged from the browser: "<scene kind>|<scene id>" */
 export const TEMPLATE_MIME = 'application/x-momo-template';
-/** the frame of the clip: every block's template must have this size */
-export const FRAMES = { ngang: { w: 1920, h: 1080, label: 'Ngang 16:9' }, doc: { w: 1080, h: 1920, label: 'Dọc 9:16' } } as const;
+/** the frame of the clip: every block's template must have this size (every square template is 1200×1200) */
+export const FRAMES = {
+  ngang: { w: 1920, h: 1080, label: 'Ngang 16:9' }, vuong: { w: 1200, h: 1200, label: 'Vuông 1:1' }, doc: { w: 1080, h: 1920, label: 'Dọc 9:16' },
+} as const;
 export type FrameId = keyof typeof FRAMES;
+/** the frames in order: the main one (edited in the studio) is the first chosen, Render shows them in this order */
+export const FRAME_ORDER: FrameId[] = ['ngang', 'vuong', 'doc'];
 /** exactly the frame's size — the only templates LISTED in a frame (Template tab, "+" picker, a new block's default):
-    square ones are not offered in Ngang / Dọc */
+    square ones only in Vuông, Ngang / Dọc ones only in theirs */
 export const sameSize = (sc: { width: number; height: number } | undefined, f: FrameId) => !!sc && sc.width === FRAMES[f].w && sc.height === FRAMES[f].h;
-/** a template that PLAYS in the frame: its size, or square (centred, black bars above / below or left / right — letterbox) —
-    a square block already on the timeline keeps playing and exporting */
+/** a template that PLAYS in the frame: its size, or square (in Ngang / Dọc: centred, black bars left / right or above /
+    below — letterbox) — a square block with no other version there keeps playing and exporting */
 export const fitsFrame = (sc: { width: number; height: number } | undefined, f: FrameId) => !!sc && (sameSize(sc, f) || sc.width === sc.height);
-/** the first template of a kind for a new block in a frame: the frame's size only (never square), the clip's own before banners */
+/** the first template of a kind for a new block in a frame: the frame's size only, the clip's own before banners */
 export const firstFor = <S extends { id: string; width: number; height: number }>(list: S[], f: FrameId) => {
   const ok = list.filter(sc => sameSize(sc, f)), rank = (sc: S) => sc.id.startsWith('banner-') ? 1 : 0;
   return [...ok].sort((a, b) => rank(a) - rank(b))[0]?.id ?? null;
@@ -143,7 +147,7 @@ export function ClipBuilder(p: Props) {
   /** the blocks that play: templates of the clip's frame (others are shown, flagged, and skipped) */
   const segs = playable(all, p.frame);
   const total = segs.reduce((s, g) => s + g.dur, 0);
-  const ofFrame = (k: SceneKind) => scenesOfKind(k).filter(sc => sameSize(sc, p.frame));   // "+" picker: no square template
+  const ofFrame = (k: SceneKind) => scenesOfKind(k).filter(sc => sameSize(sc, p.frame));   // "+" picker: the frame's size only
   const scale = Math.max(total, 1);                 // seconds across the track width
   const { t, setT, playing, setPlaying } = useClock(total || 1, false);
   const [sel, setSel] = useState<string | null>(null), [selAud, setSelAud] = useState<string | null>(null);   // a block · an audio item
@@ -181,6 +185,13 @@ export function ClipBuilder(p: Props) {
     addEventListener('pointermove', move); addEventListener('pointerup', up);
   };
   /** select a block and show its poster frame (the start of a block is often its entrance — an empty card) */
+  /** the selected scene's template was swapped: show its poster frame (the playhead may be in another scene) */
+  const swapped = useRef<{ key: string; id: string } | null>(null);
+  useEffect(() => {
+    const prev = swapped.current, g = curSeg;
+    swapped.current = g ? { key: g.b.key, id: g.b.sceneId } : null;
+    if (g && prev && prev.key === g.b.key && prev.id !== g.b.sceneId) { setPlaying(false); setT(g.start + Math.min(g.dur - 1 / FPS, posterOf(g.scene, g.values) / g.speed)); }
+  }, [curSeg?.b.key, curSeg?.b.sceneId]);   // eslint-disable-line react-hooks/exhaustive-deps
   const pick = (g: Seg) => { if (sel === g.b.key) { setSel(null); return; } setSel(g.b.key); setPlaying(false); setT(g.start + Math.min(g.dur - 1 / FPS, posterOf(g.scene, g.values) / g.speed)); };
 
   /* ---------- timeline: video track drag & drop ---------- */
@@ -302,9 +313,9 @@ export function ClipBuilder(p: Props) {
       {p.step === 'render' ? null : p.step === 'need' ? <main className="st-panel st-pv pg-host">{p.needPreview}</main> : (
       <main className="st-panel st-pv">
         <div className="st-pv-stage">
-          {!segs.length && <div className={'cb-fit' + (p.frame === 'doc' ? ' doc' : '')}><div className="cb-empty" style={{ aspectRatio: `${F.w} / ${F.h}` }}>Clip trống · {F.label}<br /><span className="hint">Kéo template (tab Template) hoặc hình / clip (tab Stock) vào timeline</span></div></div>}
+          {!segs.length && <div className={'cb-fit ' + p.frame}><div className="cb-empty" style={{ aspectRatio: `${F.w} / ${F.h}` }}>Clip trống · {F.label}<br /><span className="hint">Kéo template (tab Template) hoặc hình / clip (tab Stock) vào timeline</span></div></div>}
           {segs.length > 0 && (
-            <div className={'cb-fit' + (p.frame === 'doc' ? ' doc' : '')}>
+            <div className={'cb-fit ' + p.frame}>
               <Fit w={F.w} h={F.h}>
                 {segs.map((g, i) => {
                   const show = still ? g.b.key === curSeg!.b.key : i === at;
