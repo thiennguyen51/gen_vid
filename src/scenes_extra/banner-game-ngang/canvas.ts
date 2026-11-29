@@ -2,13 +2,15 @@
 import type { DrawFn } from '../../scenes/_kit/types';
 import { drawFit, scaleAbout } from '../../scenes/_kit/canvas';
 import { fontOf } from '../../scenes/_momo/layout';
-import type { Values } from './config';
+import { SET, type Values } from './config';
+import { fromSet } from '../../scenes/_banner/config';
 import { BANDS, BG, CARD_FILL, GAME_LOGO, INTRO, KV, LOGO, STRIPE, STRIPES_D, STRIPE_FADE, TEXT, W, H, bandCells, cardD, cardIn, headLines, headSize, lineIn, textColor } from './shared';
 
 const STRIPES = new Path2D(STRIPES_D);
 const rgb = (c: string) => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)).join(',');
 
-export const draw: DrawFn<Values> = (ctx, t, img, v) => {
+export const draw: DrawFn<Values> = (ctx, t, img, values) => {
+  const v = fromSet(values, SET);
   // .root background
   ctx.fillStyle = BG; ctx.fillRect(0, 0, W, H);
 

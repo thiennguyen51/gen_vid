@@ -3,9 +3,10 @@
 import type { DrawFn, SceneImages } from '../../scenes/_kit/types';
 import { bandPattern } from '../../scenes/_momo/motion';
 import { stripes } from '../../scenes/_momo/cover.canvas';
-import { BANDS, BG, CHIP_A, CHIP_B, CHIP_STRIPES, CONFETTI, FOOTER, H, NAMES, PLATE, W, bandTick, cardPts, chipOpen, confetti, fontOf,
-  listFrame, nameDx, roundPath, rowRise, userText, type Chip, type Item, type Pt, type TLine } from './shared';
-import type { Values } from './config';
+import { BANDS, CHIP_STRIPES, FOOTER, H, NAMES, PLATE, W, bandTick, cardPts, chipOpen, confetti, fontOf,
+  listFrame, nameDx, roundPath, rowRise, userText, kudosLook, linesIn, type KudosLook, type Chip, type Item, type Pt, type TLine  } from './shared';
+import { SET, type Values } from './config';
+import { fromSet } from '../../scenes/_banner/config';
 
 type Ctx = CanvasRenderingContext2D;
 const paths = new Map<string, Path2D>();
@@ -20,8 +21,8 @@ const pathOf = (d: string) => {
 };
 
 /** Backdrop: background + plate */
-function drawBackdrop(ctx: Ctx, img: SceneImages) {
-  ctx.fillStyle = BG; ctx.fillRect(0, 0, W, H);                         // .bg
+function drawBackdrop(ctx: Ctx, img: SceneImages, look: KudosLook) {
+  ctx.fillStyle = look.bg; ctx.fillRect(0, 0, W, H);                         // .bg
   ctx.drawImage(img.plate, PLATE.x, PLATE.y, PLATE.w, PLATE.h);          // .plate
 }
 /** .footer: the footer input, object-fit: contain, object-position: left center */
@@ -32,37 +33,37 @@ function drawFooter(ctx: Ctx, img: SceneImages) {
 }
 
 /** Bands: .bands at (BANDS.x, BANDS.y), .cell 27 × 26.875 per cell, .solid / .tex (texture stretched to the cell) */
-function drawBands(ctx: Ctx, t: number, img: SceneImages) {
+function drawBands(ctx: Ctx, t: number, img: SceneImages, look: KudosLook) {
   const on = bandPattern(bandTick(t), 0), B = BANDS;
   for (const gy of B.groups) on.forEach((solid, i) => {
     const x = B.x + (i & 1) * B.cw, y = B.y + gy + (i >> 1) * B.ch;
-    if (solid) { ctx.fillStyle = B.solid; ctx.fillRect(x, y, B.cw, B.ch + .5); }
+    if (solid) { ctx.fillStyle = look.solid; ctx.fillRect(x, y, B.cw, B.ch + .5); }
     else ctx.drawImage(img.bandTex, x, y, B.cw, B.ch + .5);
   });
 }
 
 /** ChipView: .chip (radius 5, overflow hidden) opening from the centre, .stripes anchored to the whole chip, .chipText (#fff)
     at the box's left + padding */
-function drawChip(ctx: Ctx, c: Chip, base: number, dy: number, open: number) {
+function drawChip(ctx: Ctx, c: Chip, base: number, dy: number, open: number, look: KudosLook) {
   if (open <= 0) return;
   const w = c.w * open, left = c.x + (c.w - w) / 2, top = c.top + dy;
   ctx.save();
   ctx.beginPath(); ctx.roundRect(left, top, w, c.h, CHIP_STRIPES.radius); ctx.clip();
-  ctx.fillStyle = CHIP_A; ctx.fillRect(left, top, w, c.h);
-  stripes(ctx, c.x, top, c.w, c.h, { period: CHIP_STRIPES.period, dark: CHIP_STRIPES.dark, phase: c.phase }, CHIP_B);
+  ctx.fillStyle = look.chipA; ctx.fillRect(left, top, w, c.h);
+  stripes(ctx, c.x, top, c.w, c.h, { period: CHIP_STRIPES.period, dark: CHIP_STRIPES.dark, phase: c.phase }, look.chipB);
   ctx.font = fontOf('D', c.size); ctx.fillStyle = '#fff';
   ctx.fillText(c.text, left + c.textX - c.x, base + dy);
   ctx.restore();
 }
 
 /** TextColumn: .text + .display / .sans, size and colour of the row (fillText draws on the baseline: no line box needed) */
-function drawText(ctx: Ctx, lines: TLine[], t: number) {
+function drawText(ctx: Ctx, lines: TLine[], t: number, look: KudosLook) {
   for (const l of lines) {
     const dy = rowRise(t, l.i);
     if (dy === null) continue;
     ctx.font = fontOf(l.fam, l.size); ctx.fillStyle = l.color;
     for (const r of l.runs) ctx.fillText(r.text, r.x, l.base + dy);
-    for (const c of l.chips) drawChip(ctx, c, l.base, dy, chipOpen(t, l.i));
+    for (const c of l.chips) drawChip(ctx, c, l.base, dy, chipOpen(t, l.i), look);
   }
 }
 
@@ -94,8 +95,8 @@ function drawNames(ctx: Ctx, t: number, page: NamePage, color: string, dx0 = 0) 
 }
 
 /** Confetti: .piece (#DA3A9C) rectangles rotated, flipped (scaleY), faded */
-function drawConfetti(ctx: Ctx, t: number, starts: number[]) {
-  ctx.fillStyle = CONFETTI;
+function drawConfetti(ctx: Ctx, t: number, starts: number[], color: string) {
+  ctx.fillStyle = color;
   for (const s of starts) {
     if (t <= s) continue;
     for (const p of confetti(t, s)) {
@@ -107,14 +108,15 @@ function drawConfetti(ctx: Ctx, t: number, starts: number[]) {
   }
 }
 
-export const draw: DrawFn<Values> = (ctx, t, img, v) => {
+export const draw: DrawFn<Values> = (ctx, t, img, values) => {
+  const v = fromSet(values, SET);
   const f = listFrame(v, t);
-  drawBackdrop(ctx, img);
+  drawBackdrop(ctx, img, kudosLook(v.theme));
   drawCard(ctx, cardPts(f.card.D, f.card.dy, f.card.k), v.cardColor, () => {
     for (const pg of f.pages) if (pg.on) drawNames(ctx, t, pg, v.nameColor, f.card.dx0);
   });
-  drawConfetti(ctx, t, f.P.bursts);
-  drawText(ctx, f.lines, t);
-  drawBands(ctx, t, img);
+  drawConfetti(ctx, t, f.P.bursts, kudosLook(v.theme).confetti);
+  drawText(ctx, linesIn(f.lines, kudosLook(v.theme)), t, kudosLook(v.theme));
+  drawBands(ctx, t, img, kudosLook(v.theme));
   drawFooter(ctx, img);
 };

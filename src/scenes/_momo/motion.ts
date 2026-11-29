@@ -23,13 +23,13 @@ export const TEXT_DELAY = .3, STAGGER = .1;            // cover; a step uses .34
 export type Reveal = { delay: number; stagger: number; lift: boolean };
 export const COVER_REVEAL: Reveal = { delay: TEXT_DELAY, stagger: STAGGER, lift: true };
 export const STEP_REVEAL: Reveal = { delay: .34, stagger: .09, lift: false };   // step chips never lift
-export function rowReveal(row: Row, tl: number, rv: Reveal = COVER_REVEAL) {
+export function rowReveal(row: Row, tl: number, rv: Reveal = COVER_REVEAL, flash = FLASH) {
   const tIn = tl - rv.delay, t0 = row.i * rv.stagger, e = eOut(ph(tIn, t0, .55));
   return {
     e,
     dy: (1 - e) * row.size * 1.3,
     clip: e < 1 ? { top: row.base - row.size * 1.12, h: row.size * 1.5 } : null,
-    color: mix(FLASH, INK, eIO(ph(tIn, t0 + .3, .45))),
+    color: mix(flash, INK, eIO(ph(tIn, t0 + .3, .45))),
     wipe: eOut(ph(tIn, t0 + .5, .35)),                   // chip pulled up from the bottom behind the words
   };
 }

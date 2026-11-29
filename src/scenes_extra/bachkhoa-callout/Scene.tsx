@@ -1,7 +1,8 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import type { SceneProps } from '../../scenes/_kit/types';
 import { useFontsVersion } from '../../scenes/_momo/Cover';
-import type { Values } from './config';
+import { SET, type Values } from './config';
+import { fromSet } from '../../scenes/_banner/config';
 import { ASSET, BAND, BOX, ICON, OFFSET, TICK, TICK_LEN, badgeW, bandCells, cardD, calloutFrame, iconOf, illScale, type FOOTER } from './shared';
 import s from './scene.module.css';
 
@@ -78,7 +79,8 @@ function Icon({ kind, y, tick }: { kind: string; y: number; tick: number }) {
   );
 }
 
-export function Scene({ t, values: v }: SceneProps<Values>) {
+export function Scene({ t, values }: SceneProps<Values>) {
+  const v = fromSet(values, SET);
   useFontsVersion();
   const card = cardD(useBadgeW(v.badge));
   const f = calloutFrame(t, v), b = f.box, L = BOX.line, k = illScale(t);

@@ -2,7 +2,7 @@ import { defineScene } from '../../scenes/_kit/types';
 import { Scene } from './Scene';
 import { draw } from './canvas';
 import { config } from './config';
-import { ASSET, DUR, durationOf } from './shared';
+import { ASSET, howtoPictures, DUR, durationOf } from './shared';
 
 export default defineScene({
   title: 'Góp ý · Bìa câu hỏi',
@@ -19,4 +19,5 @@ export default defineScene({
   draw,
   fonts: ['400 99px "Momo Trust Display"', '400 99px "Momo Signature"', '400 95.5px "Momo Trust Display"', '700 70px "Momo Trust Sans"'],
   assets: { bg: ASSET.bg },
+  derived: v => howtoPictures(v.theme),   // recoloured to the colour set (the Lá set: the source pictures)
 });

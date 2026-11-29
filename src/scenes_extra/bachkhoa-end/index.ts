@@ -2,7 +2,7 @@ import { defineScene } from '../../scenes/_kit/types';
 import { Scene } from './Scene';
 import { draw } from './canvas';
 import { config } from './config';
-import { ASSET, durationOf } from './shared';
+import { ASSET, durationOf, endLook } from './shared';
 
 export default defineScene({
   title: 'Bách khoa · Kết (điện thoại)',
@@ -18,4 +18,5 @@ export default defineScene({
   draw,
   fonts: ['400 76px "Momo Trust Display"'],
   assets: { logo: ASSET.logo, bandTex: ASSET.bandTex },
+  derived: v => ({ bandTex: endLook(v.theme).bandTex }),   // the caret texture in the colour set
 });

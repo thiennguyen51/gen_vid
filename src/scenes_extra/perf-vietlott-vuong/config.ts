@@ -1,5 +1,5 @@
 import { color, defineConfig, image, number, text, type ValuesOf } from '../../scenes/_kit/types';
-import { bgField } from '../../scenes/_banner/config';
+import { themeField } from '../../scenes/_banner/config';
 
 /* Ad 24 "Mua Vietlott trên MoMo". Headline: one row per line (max 2), the word(s) in "…" take the accent colour.
    The jackpot number rolls from → to (whole numbers). */
@@ -21,6 +21,6 @@ export const config = defineConfig({
   accent: color('Màu nhấn (từ trong "…", số)', '#CB0013'),
   btn: color('Màu nhãn / nút', '#95005F'),
   sign: color('Màu khung bảng', '#E8268F'),
-  endBg: bgField('Màu nền kết', '#FBCDDD'),
+  theme: themeField('hong'),   // the end's background: the colour set's `wave`; one set for the whole clip
 });
 export type Values = ValuesOf<typeof config>;

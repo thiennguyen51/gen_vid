@@ -1,5 +1,5 @@
 /* Khung MV vuông (18_1x1_O1M.mp4, 1080×1080) — Design version. Numbers measured on the clip (shared.ts holds the TS
-   twins the canvas uses). Nothing in the frame moves; only the MV plays. Inline in Scene.tsx: what layout() fits to the
+   twins the canvas uses). Entrance (opacity / rise / chip width / window scale) inline from inFrame(); then only the MV plays. Inline in Scene.tsx: what layout() fits to the
    text (line boxes, the chip's size and stripes, credit word x), the MV window's outline (WIN_D, generated path data
    like an svg d) and the clip's cover rect.
    Custom properties set on .root (sizes shrink so each line ends before x 1040): --title-size, --chip-size, --credit-size. */

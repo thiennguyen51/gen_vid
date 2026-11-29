@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { leaveBlack, leaveDom, leaveOn, leaveT } from './leave';
 import { accepts, defaultValues, durationOf, imageKey, parseImages, parseShots, type SceneConfig, type SceneDef, type SceneImages, type SceneVideos, type Values } from './types';
 import { easeVars } from './anim';
+import { resolveImageUrl } from './recolor';
 
 /* ---------- what an input set needs loaded ---------- */
 /** text of the inputs (the font glyphs to load) */
@@ -13,6 +14,8 @@ const picsOf = (cfg: SceneConfig, v: Values) => Object.entries(cfg).flatMap(([k,
   : f.type === 'images' ? parseImages(v[k]).map((it, i) => [imageKey(k, i), it.src])
   : f.type === 'shots' ? parseShots(v[k]).flatMap((it, i): [string, string][] => it.kind === 'image' ? [[imageKey(k, i), it.src]] : [])
   : []);
+/** pictures a template derives from its inputs (e.g. recoloured to the colour set, recolor.ts): [name in `images`, url] */
+const derivedOf = (scene: SceneDef, v: Values): [string, string][] => Object.entries(scene.derived?.(v) ?? {});
 /** clips of the inputs: [name in `videos`, url] */
 const clipsOf = (cfg: SceneConfig, v: Values) => Object.entries(cfg).flatMap(([k, f]): [string, string][] =>
   f.type === 'video' ? [[k, v[k] ?? '']]
@@ -77,7 +80,9 @@ const imgCache = new Map<string, Promise<HTMLImageElement>>();
 function loadImg(src: string) {
   let p = imgCache.get(src);
   if (!p) {
-    p = new Promise((res, rej) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => res(im); im.onerror = () => rej(new Error(src)); im.src = src; });
+    p = resolveImageUrl(src).then(url => new Promise<HTMLImageElement>((res, rej) => {   // a recolour: made first
+      const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => res(im); im.onerror = () => rej(new Error(src)); im.src = url;
+    }));
     imgCache.set(src, p); p.catch(() => imgCache.delete(src));
   }
   return p;
@@ -96,7 +101,7 @@ export function useSceneResources(scene: SceneDef, values: Values) {
   const [assets, setAssets] = useState<SceneImages | null>(null);
   const [fieldImgs, setFieldImgs] = useState<SceneImages | null>(null);
   const [error, setError] = useState('');
-  const textKey = textOf(cfg, values), imgKey = JSON.stringify(picsOf(cfg, values)), vidKey = JSON.stringify(clipsOf(cfg, values));
+  const textKey = textOf(cfg, values), imgKey = JSON.stringify([...picsOf(cfg, values), ...derivedOf(scene, values)]), vidKey = JSON.stringify(clipsOf(cfg, values));
   const [videos, setVideos] = useState<SceneVideos | null>(null);
 
   useEffect(() => {
@@ -113,11 +118,12 @@ export function useSceneResources(scene: SceneDef, values: Values) {
   }, []);
   useEffect(() => {
     let live = true;
-    Promise.all(Object.entries(scene.assets ?? {}).map(async ([k, u]) => [k, await loadImg(u)] as const))
+    const own = new Set(Object.keys(scene.derived?.(values) ?? {}));   // a fixed picture the template derives (recolours) instead
+    Promise.all(Object.entries(scene.assets ?? {}).filter(([k]) => !own.has(k)).map(async ([k, u]) => [k, await loadImg(u)] as const))
       .then(e => { if (live) setAssets(Object.fromEntries(e)); })
       .catch(e => { if (live) setError('Không tải được ' + (e as Error).message); });
     return () => { live = false; };
-  }, [scene]);
+  }, [scene]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     let live = true;
     const list = (JSON.parse(imgKey) as [string, string][]).filter(([, u]) => u);
@@ -152,7 +158,8 @@ export async function loadSceneResources(scene: SceneDef, values: Values) {
   const cfg = scene.config ?? {};
   await Promise.all((scene.fonts ?? []).map(f => document.fonts.load(f, VI + textOf(cfg, values)).catch(() => [])));
   const images: SceneImages = {};
-  const pics: [string, string][] = [...Object.entries(scene.assets ?? {}), ...picsOf(cfg, values)];
+  const derived = derivedOf(scene, values), own = new Set(derived.map(([k]) => k));
+  const pics: [string, string][] = [...Object.entries(scene.assets ?? {}).filter(([k]) => !own.has(k)), ...picsOf(cfg, values), ...derived];
   await Promise.all(pics.filter(([, u]) => u).map(async ([k, u]) => { images[k] = await loadImg(u); }));
   const videos: SceneVideos = {}, els: HTMLVideoElement[] = [];
   await Promise.all(clipsOf(cfg, values).filter(([, u]) => u).map(([k, u]) => new Promise<void>((res, rej) => {

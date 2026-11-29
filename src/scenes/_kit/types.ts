@@ -136,6 +136,9 @@ export type SceneDef<V = Values> = {
   draw?: DrawFn<V> | null;  // null / missing = not ported yet
   fonts?: string[];         // CSS font shorthands to load before drawing, e.g. '400 105px "Momo Trust Display"'
   assets?: SceneAssets;
+  /** pictures derived from the inputs, loaded like the fixed assets (draw gets them under these names) — e.g. a fixed
+      picture recoloured to the clip's colour set (recolorUrl, recolor.ts) */
+  derived?: (values: V) => SceneAssets;
 };
 
 export type RegisteredScene = SceneDef & { id: string; /** its folder under src/ */ dir: 'scenes' | 'scenes_extra' };

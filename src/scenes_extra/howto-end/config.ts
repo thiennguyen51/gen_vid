@@ -1,8 +1,10 @@
 import { defineConfig, image, text, type ValuesOf } from '../../scenes/_kit/types';
+import { themeField } from '../../scenes/_banner/config';
 
 /* Closing: paper-plane transition in the full-width panel, a wide picture, then two headline slides
    (*…* = handwritten green words). */
 export const config = defineConfig({
+  theme: themeField('la'),   // the source is green = the Lá set; panel, chip, bands, background in the set (howtoLook)
   envelope: image('Phong bì (bật ra giữa khung, đáp lên máy bay giấy)', '/momo/placeholder/icon_3d.svg'),
   plane: image('Máy bay giấy', '/momo/placeholder/icon_3d.svg'),
   team: image('Minh hoạ toàn khung', '/momo/placeholder/visual_ngang.svg'),

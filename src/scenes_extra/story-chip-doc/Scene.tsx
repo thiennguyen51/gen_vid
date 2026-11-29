@@ -4,7 +4,8 @@ import type { SceneProps } from '../../scenes/_kit/types';
 import { stripesCss, useFontsVersion } from '../../scenes/_momo/Cover';
 import { chipStripes } from '../../scenes/_momo/motion';
 import { chipStripe, headlineFrame, headlineLayout, lineBox, sizeOf, stepOf, type ChipPiece, type Fam, type ScriptPiece } from './shared';
-import type { Values } from './config';
+import { SET, type Values } from './config';
+import { fromSet } from '../../scenes/_banner/config';
 import s from './scene.module.css';
 
 /** text placed by its baseline (.txt + .d / .sig); color / className: its colour, inline or from a class */
@@ -62,4 +63,4 @@ function Story({ t, values: v }: { t: number; values: Values }) {
   );
 }
 
-export const Scene = ({ t, values }: SceneProps<Values>) => <div className={s.root}><Story t={t} values={values} /></div>;
+export const Scene = ({ t, values }: SceneProps<Values>) => <div className={s.root}><Story t={t} values={fromSet(values, SET)} /></div>;

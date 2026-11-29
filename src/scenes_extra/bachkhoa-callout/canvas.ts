@@ -2,7 +2,8 @@
    drawCard / drawBands / drawFooter mirror its Card / Bands / Footer. */
 import type { DrawFn, SceneImages } from '../../scenes/_kit/types';
 import { drawFit, scaleAbout } from '../../scenes/_kit/canvas';
-import type { Values } from './config';
+import { SET, type Values } from './config';
+import { fromSet } from '../../scenes/_banner/config';
 import { BAND, BLACK, BOX, CARD_BG, FOOTER, H, ICON, ILL, OFFSET, PINK, SEAM, TICK, TICK_LEN, W, badgeW, bandCells, calloutFrame, cardD, iconOf, illScale } from './shared';
 
 type Ctx = CanvasRenderingContext2D;
@@ -57,7 +58,8 @@ function drawIcon(ctx: Ctx, kind: string, accent: string, x: number, y: number, 
   ctx.restore();
 }
 
-export const draw: DrawFn<Values> = (ctx, t, img, v) => {
+export const draw: DrawFn<Values> = (ctx, t, img, values) => {
+  const v = fromSet(values, SET);
   const f = calloutFrame(t, v), b = f.box, L = BOX.line;
   drawCard(ctx, cardD(v.badge ? badgeW(img.badge) : null), undefined, () => {
     if (v.illus && img.illus) {                     // .illus: object-fit cover, transform-origin (cx, cy), scale(k)

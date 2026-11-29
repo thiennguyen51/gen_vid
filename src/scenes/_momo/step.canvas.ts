@@ -3,6 +3,7 @@ import type { SceneImages } from '../_kit/types';
 import { layer, scaleAbout } from '../_kit/canvas';
 import { CARD, notchD } from './layout';
 import { FRAME, PHONE, STEP_CARD } from './step.layout';
+import { MOMO, type MomoLook } from './look';
 
 type Ctx = CanvasRenderingContext2D;
 const CARD_PATH = new Path2D(notchD(CARD));
@@ -11,11 +12,11 @@ const FR = {
   island: new Path2D(FRAME.island), buttons: FRAME.buttons.map(d => new Path2D(d)),
 };
 
-export function drawStepCard(ctx: Ctx, img: SceneImages, a = 1, s = 1) {
+export function drawStepCard(ctx: Ctx, img: SceneImages, a = 1, s = 1, look: MomoLook = MOMO) {
   layer(ctx, a, g => {
     scaleAbout(g, (CARD.x0 + CARD.x1) / 2, (CARD.y0 + CARD.y1) / 2, s);
     g.clip(CARD_PATH);
-    g.fillStyle = STEP_CARD.base; g.fillRect(0, 0, g.canvas.width, g.canvas.height);
+    g.fillStyle = look.stepBase; g.fillRect(0, 0, g.canvas.width, g.canvas.height);
     g.globalAlpha = STEP_CARD.alpha; g.drawImage(img.card, 0, 0);
   });
 }

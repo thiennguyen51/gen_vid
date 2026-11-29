@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { SceneProps } from '../_kit/types';
 import { Background, Logos, TextRows, useFontsVersion, useImageSizes } from '../_momo/Cover';
+import { MomoLookContext, momoLook } from '../_momo/look';
 import { STEP_REVEAL } from '../_momo/motion';
 import { StepCard } from '../_momo/Step';
 import { MultiPhone } from '../_momo/Multi';
@@ -22,6 +23,7 @@ export function Scene({ t, values: v }: SceneProps<Values>) {
   const swap = (vp ?? sp)?.swap ?? null, swapped = swap != null && t >= swap;
   const out = t - bodyOf(v), leave = phoneOut(out);   // leaving: back to the first frame
   return (
+    <MomoLookContext.Provider value={momoLook(v.theme)}>
     <div className={s.root}>
       <Background t={t} k={patternBack(out)} />
       <StepCard />
@@ -36,5 +38,6 @@ export function Scene({ t, values: v }: SceneProps<Values>) {
       )}
       <Logos tl={9} />
     </div>
+    </MomoLookContext.Provider>
   );
 }

@@ -1,8 +1,9 @@
-/* Khung MV vuông — measured on 18_1x1_O1M.mp4 (1080×1080, 25 fps): a static 1:1 frame around the 16:9 music video.
-   Nothing in the frame moves (title, chip and credit are there from frame 0, unchanged through the clip); only the MV plays.
-   Shared by Scene.tsx and canvas.ts. */
+/* Khung MV vuông — measured on 18_1x1_O1M.mp4 (1080×1080, 25 fps): a 1:1 frame around the 16:9 music video.
+   The source cuts straight in; here the frame has an entrance (inFrame, 0 – 1.2 s): the MV window scales / fades in,
+   the logo fades in, the title then the chip row rise in (the chip opening from its centre), the credit last; then it
+   holds and only the MV plays. Shared by Scene.tsx and canvas.ts. */
 import { FS } from '../../scenes/_kit/canvas';
-import { mix } from '../../scenes/_kit/anim';
+import { eOut, mix, ph } from '../../scenes/_kit/anim';
 import { roundPoly } from '../../scenes/_banner/layout';
 
 export const W = 1080, H = 1080;
@@ -75,3 +76,21 @@ export function coverRect(w: number, h: number) {
 }
 /** the MV plays from 0 with the scene; a shorter clip holds its last frame */
 export const videoTime = (t: number, dur: number) => isFinite(dur) && dur > 0 ? Math.min(t, dur - .05) : t;
+
+/* ---------- entrance ---------- */
+/** rows (title 0, chip 1, credit 2) rise `rise` px into place, ROW.stagger apart; the chip box opens from its centre with
+    its row; the window scales ×.94 → 1 and fades in first */
+export const IN = { win: { d: .45, scaleD: .6, s0: .94 }, logo: { t0: .1, d: .4 }, row: { t0: .25, stagger: .08, d: .5, fade: .3, rise: 60 },
+  chip: { delay: .1, d: .4 }, credit: { t0: .7, d: .5, rise: 30 } };
+export function inFrame(t: number) {
+  const r = IN.row, row = (i: number) => { const t0 = r.t0 + i * r.stagger; return { a: eOut(ph(t, t0, r.fade)), dy: r.rise * (1 - eOut(ph(t, t0, r.d))) }; };
+  return {
+    win: { a: eOut(ph(t, 0, IN.win.d)), s: IN.win.s0 + (1 - IN.win.s0) * eOut(ph(t, 0, IN.win.scaleD)) },
+    logo: eOut(ph(t, IN.logo.t0, IN.logo.d)),
+    title: row(0), chipRow: row(1),
+    chipOpen: eOut(ph(t, r.t0 + r.stagger + IN.chip.delay, IN.chip.d)),
+    credit: { a: eOut(ph(t, IN.credit.t0, IN.credit.d)), dy: IN.credit.rise * (1 - eOut(ph(t, IN.credit.t0, IN.credit.d))) },
+  };
+}
+/** the window's scale centre */
+export const WIN_C = { x: WIN.x + WIN.w / 2, y: WIN.y + WIN.h / 2 };

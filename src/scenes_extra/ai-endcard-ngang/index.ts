@@ -6,13 +6,13 @@ import { config } from './config';
 
 export default defineScene({
   title: 'End card AI · chữ hồng + nút Ví Trả Sau',
-  description: 'Theo 0331 Demo AI.mp4 (2560×1440 → 1920×1080, 15.5–18 s): tiêu đề hồng đậm 3 dòng bên trái, dòng "đã có trả sau." chữ thường, nút "Ví Trả Sau" + logo MoMo bên dưới, trên footage (người cầm bánh mì). Bản gốc cắt thẳng vào khung này: chữ không có hiệu ứng vào. Footage: ảnh tĩnh (đã xoá chữ) hoặc video.',
+  description: 'Theo 0331 Demo AI.mp4 (2560×1440 → 1920×1080, 15.5–18 s): tiêu đề hồng đậm 3 dòng bên trái, dòng "đã có trả sau." chữ thường, nút "Ví Trả Sau" + logo MoMo bên dưới, trên footage (người cầm bánh mì). Bản gốc cắt thẳng vào khung; thêm hiệu ứng vào: footage đẩy vào ×1.06 → 1, từng dòng tiêu đề trồi lên lần lượt (dòng chữ thường chuyển hồng → đen), nút bật lên cuối (~0.9 s), rồi giữ. Footage: ảnh tĩnh (đã xoá chữ) hoặc video.',
   kind: 'end',
   isNew: true,             // from src/scenes_extra
   width: 1920,
   height: 1080,
   duration: 2.4,
-  poster: () => 1,
+  poster: () => 2,
   config,
   Dom: Scene,
   draw,

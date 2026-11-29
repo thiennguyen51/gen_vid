@@ -1,5 +1,5 @@
 import { defineScene } from '../../scenes/_kit/types';
-import { IN } from './shared';
+import { IN, IN_FILL, introLook } from './shared';
 import { Scene } from './Scene';
 import { draw } from './canvas';
 import { config } from './config';
@@ -16,6 +16,7 @@ export default defineScene({
   fps: 25,
   poster: () => 2,
   config,
+  derived: v => (v.fill === IN_FILL ? { fillSet: introLook(v.theme).fill } : {}) as Record<string, string>,   // the default card gradient in the colour set
   Dom: Scene,
   draw,
   fonts: ['400 74px "Momo Trust Display"', '400 84px "Momo Signature"'],

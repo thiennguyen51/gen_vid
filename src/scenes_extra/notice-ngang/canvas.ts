@@ -2,11 +2,13 @@
    mirror the rules of scene.module.css (named next to each piece). */
 import type { DrawFn, SceneImages, SceneVideos } from '../../scenes/_kit/types';
 import { drawFit, scaleAbout } from '../../scenes/_kit/canvas';
+import { palette } from '../../scenes/_banner/layout';
 import {
   ART, BANDS, CHEVRON, DOT, H, HEAD, LOGO, PANEL_FILL, STRIPES, W, bandFlip, bulletReveal, bulletT0, fontBul, fontHead, headColor,
   headReveal, noticeLayout, panelIn, panelPts, stripeColor, stripesD, type Bullet, type HeadRow,
 } from './shared';
-import type { Values } from './config';
+import { SET, type Values } from './config';
+import { fromSet } from '../../scenes/_banner/config';
 
 let stripesPath: Path2D | null = null;
 const rgba = (hex: string, a: number) => `rgba(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(',')},${a})`;
@@ -92,10 +94,12 @@ function drawBullets(ctx: Ctx, t: number, L: Layout, accent: string, hasKicker: 
   if (br.a > 0) drawBulletText(ctx, L.bullets, br.a, br.dy);
 }
 
-export const draw: DrawFn<Values> = (ctx, t, img, v, videos) => {
+export const draw: DrawFn<Values> = (ctx, t, img, values, videos) => {
+  const v = fromSet(values, SET);
   // .root: background var(--bg)
-  ctx.fillStyle = v.bg; ctx.fillRect(0, 0, W, H);
-  drawStripes(ctx, v.bg);
+  const bg = palette(v.theme).bg;
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  drawStripes(ctx, bg);
   drawPanel(ctx, t, img, v, videos);
   drawBands(ctx, t, img);
   ctx.drawImage(img.logo, LOGO.x, LOGO.y, LOGO.w, LOGO.h);   // .logo

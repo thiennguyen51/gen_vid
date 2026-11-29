@@ -1,6 +1,6 @@
 import { defineScene } from '../../scenes/_kit/types';
 import { clamp } from '../../scenes/_kit/anim';
-import { ASSET } from './shared';
+import { kudosLook } from './shared';
 import { Scene } from './Scene';
 import { draw } from './canvas';
 import { config, type Values } from './config';
@@ -18,5 +18,5 @@ export default defineScene<Values>({
   Dom: Scene,
   draw,
   fonts: ['400 71px "Momo Trust Display"', '400 62.6px "Momo Trust Sans"'],
-  assets: { plate: ASSET.plate, footer: ASSET.footer, bandTex: ASSET.bandTex },
+  derived: v => { const l = kudosLook(v.theme); return { plate: l.plate, bandTex: l.bandTex }; },   // recoloured to the colour set
 });

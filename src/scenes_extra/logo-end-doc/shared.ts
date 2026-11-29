@@ -20,7 +20,7 @@ export const WORDMARK = { w: 274, h: 252 };
    x 549.5, middle at y 796. */
 
 export const END_DURATION = 3;
-export const END_DEF = { color: '#FBC5DC' };
+export const END_DEF = { color: '#FBC5DC' };   // the source's pink = the Hồng set's `wave`
 export const ZOOM_C = { x: 540, y: 960 };
 
 export function endAt(t: number) {

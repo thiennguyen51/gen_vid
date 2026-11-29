@@ -4,11 +4,13 @@ import { useId, type CSSProperties } from 'react';
 import type { SceneProps } from '../../scenes/_kit/types';
 import { lineBox } from '../../scenes/_momo/layout';
 import { useFontsVersion } from '../../scenes/_momo/Cover';
-import type { Values } from './config';
+import { SET, type Values } from './config';
+import { fromSet } from '../../scenes/_banner/config';
 import { STRIPES_D, STRIPE_FADE, TEXT, W, H, bandCells, cardD, cardIn, headLines, headSize, lineIn, textColor } from './shared';
 import s from './scene.module.css';
 
-export function Scene({ t, assets, values: v }: SceneProps<Values>) {
+export function Scene({ t, assets, values }: SceneProps<Values>) {
+  const v = fromSet(values, SET);
   useFontsVersion();
   const id = useId().replace(/:/g, '');
   const c = cardIn(t), lines = headLines(v.headline), size = headSize(lines), lh = TEXT.lh * size / TEXT.size;

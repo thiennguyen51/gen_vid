@@ -1,4 +1,5 @@
 import { choice, color, defineConfig, image, number, text, type ValuesOf } from '../../scenes/_kit/types';
+import { themeField } from '../../scenes/_banner/config';
 
 /* Inputs of the performance ad (perf-vuong / -doc / -ngang / -ngang-628 take the same ones, each with its own
    sample defaults). Headline / subline: one line per row, one "…" per row becomes a chip. Sizes are maxima: a row
@@ -14,9 +15,8 @@ export const config = defineConfig({
   partner: image('Logo đối tác (cạnh logo MoMo)', ''),
   badge: text('Huy hiệu dịch vụ: 2 dòng chữ (trống = chỉ ảnh / không có)', '', true, { maxChars: 18, maxLines: 2 }),
   badgeIcon: image('Icon huy hiệu (hoặc cả huy hiệu khi không có chữ)', ''),
-  theme: color('Màu chip / viền huy hiệu', '#D41F43'),
-  bg: color('Màu nền', '#FDEFEF'),
-  wave: color('Màu sóng nền', '#FAC4DB'),
+  chip: color('Màu chip / viền huy hiệu', '#D41F43'),
+  theme: themeField('hong'),   // background + waves: the colour set's `bg` + `wave`; one set for the whole clip
   ctaColor: color('Màu nút CTA', '#F1409C'),
   style: choice('Kiểu nền', 'waves', [
     { value: 'waves', label: 'Sóng' }, { value: 'dark', label: 'Nền tối' }, { value: 'red', label: 'Card đỏ' }, { value: 'tet', label: 'Tết' }]),

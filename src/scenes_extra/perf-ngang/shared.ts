@@ -10,6 +10,7 @@
    Shared by Design (Scene.tsx) and Render (canvas.ts): the measured spec, layout, motion, the model of a frame
    (layout of the values, state at t) and small paint specs. */
 import { EASE, cubicBezier, eIn, eOut, lerp, mix, ph } from '../../scenes/_kit/anim';
+import { palette } from '../../scenes/_banner/layout';
 import { FD, FS } from '../../scenes/_kit/canvas';
 import { roundPoly } from '../../scenes/_banner/layout';
 import type { Values } from './config';
@@ -375,7 +376,7 @@ export function bandSolid(tick: number, g: number, cell: number) {
 type Size = { w: number; h: number } | null;
 export type Sizes = { logo: Size; partner: Size; badgeIcon: Size };
 /** the values a layout reads */
-export type LayoutValues = Pick<Values, 'headline' | 'sub' | 'cta' | 'badge' | 'theme' | 'bg' | 'wave' | 'ctaColor' | 'style' | 'textX' | 'headSize' | 'subSize' | 'subWeight' | 'cardBox' | 'logoY'> & { accentRows?: string };
+export type LayoutValues = Pick<Values, 'headline' | 'sub' | 'cta' | 'badge' | 'chip' | 'theme' | 'ctaColor' | 'style' | 'textX' | 'headSize' | 'subSize' | 'subWeight' | 'cardBox' | 'logoY'> & { accentRows?: string };
 
 /** the frame's spec with the logo row's y and the card box of the values ("x0,y0,x1,y1"; for a card whose top edge follows the text, y0 is
     ignored). The bands stay on the card's right edge; under-the-text frames (vuong / doc) keep the logo row and the
@@ -400,7 +401,7 @@ function kvBox(card: { x0: number; y0: number; x1: number; y1: number }, edge: S
   return { x: card.x0 - room, y: card.y0, w: card.x1 - card.x0 + room, h: card.y1 - card.y0 };
 }
 export function perfLayout(v: LayoutValues, sz: Sizes) {
-  const style = styleOf(v.style), S = specOf(v.cardBox, v.logoY), th = themeOf(v.theme, v.bg, v.wave, v.ctaColor, style);
+  const style = styleOf(v.style), S = specOf(v.cardBox, v.logoY), th = themeOf(v.chip, palette(v.theme).bg, palette(v.theme).strong, v.ctaColor, style);
   const logos = logoRects(S, sz.logo, sz.partner), badge = badgeLayout(S, v.badge, sz.badgeIcon);
   const tl = textLayout(S, v, logos.bottom != null ? logos.bottom + S.text.base0 : S.text.base0None);
   const card = cardBox(S, tl), C = S.card, framed = style === 'waves' || style === 'red', room = framed ? C.room : 0;
@@ -420,7 +421,7 @@ const fontsKey = () => {
 };
 const cache = new Map<string, PerfLayout>();
 export function perfLayoutCached(v: LayoutValues, sz: Sizes) {
-  const k = JSON.stringify([v.headline, v.sub, v.cta, v.badge, v.theme, v.bg, v.wave, v.ctaColor, v.style, v.textX, v.headSize, v.subSize, v.subWeight, v.cardBox, v.logoY, v.accentRows, sz, fontsKey()]);
+  const k = JSON.stringify([v.headline, v.sub, v.cta, v.badge, v.chip, v.theme, v.ctaColor, v.style, v.textX, v.headSize, v.subSize, v.subWeight, v.cardBox, v.logoY, v.accentRows, sz, fontsKey()]);
   let L = cache.get(k);
   if (!L) {
     L = perfLayout(v, sz);

@@ -3,7 +3,7 @@
 import { imageKey, parseImages, type DrawFn, type SceneImages } from '../../scenes/_kit/types';
 import { drawFit, layer } from '../../scenes/_kit/canvas';
 import {
-  rgba, W, H, WORDMARK, HAND, ORBITS, RING_DY, THIN_W, TINT_STOPS, WIPE_BLUR, WIPE_C, buttonAt, handAt, orbitsAt, palette, pinkAt,
+  rgba, W, H, WORDMARK, HAND, ORBITS, RING_DY, THIN_W, TINT_STOPS, WIPE_BLUR, WIPE_C, buttonAt, handAt, orbitsAt, colorsOf, palette, pinkAt,
   pulsesAt, revealAt, tintColor, wordmarkAt, SLOTS, slotAt, type Button, type Palette,
 } from './shared';
 import type { Values } from './config';
@@ -85,7 +85,7 @@ function drawPink(ctx: Ctx, t: number, pink: Pink, P: Palette, pinkHex: string, 
 /** reveal: .reveal (clip-path circle, --wipe, opacity) + .next (object-fit: cover); .glow circle: white edge blurred 10 px */
 function drawReveal(ctx: Ctx, rv: Reveal, v: Values, img: SceneImages) {
   if (rv.tint > 0) {                                                                  // .tint: linear-gradient in px stops, opacity
-    const g = ctx.createLinearGradient(0, 0, 0, H), c = tintColor(v.pink);
+    const g = ctx.createLinearGradient(0, 0, 0, H), c = tintColor(colorsOf(v.theme).pink);
     TINT_STOPS.forEach(([y, a]) => g.addColorStop(y / H, rgba(c, a))); g.addColorStop(1, rgba(c, 0));
     ctx.save(); ctx.globalAlpha = rv.tint; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore();
   }
@@ -99,7 +99,7 @@ function drawReveal(ctx: Ctx, rv: Reveal, v: Values, img: SceneImages) {
 }
 
 export const draw: DrawFn<Values> = (ctx, t, img, v) => {
-  const P = palette(v.pink, v.stage), b = buttonAt(t), pink = pinkAt(t), orb = orbitsAt(t), rv = revealAt(t, b, !!v.next);
+  const P = palette(colorsOf(v.theme).pink, colorsOf(v.theme).stage), b = buttonAt(t), pink = pinkAt(t), orb = orbitsAt(t), rv = revealAt(t, b, !!v.next);
   // .root: linear-gradient(--stage-top 0, --stage 30 %, --stage-bottom 100 %)
   const bg = ctx.createLinearGradient(0, 0, 0, H);
   bg.addColorStop(0, P.stageTop); bg.addColorStop(.3, P.stage); bg.addColorStop(1, P.stageBottom);
@@ -112,7 +112,7 @@ export const draw: DrawFn<Values> = (ctx, t, img, v) => {
   }
   drawIcons(ctx, t, img, v.icons);
   if (b) drawButton(ctx, b, P, img);
-  if (pink) drawPink(ctx, t, pink, P, v.pink, img);
+  if (pink) drawPink(ctx, t, pink, P, colorsOf(v.theme).pink, img);
 
   // .hand: 667 px wide (= HAND.w)
   const hand = v.hand.trim() === '1' && img.handImg ? handAt(t, b) : null;

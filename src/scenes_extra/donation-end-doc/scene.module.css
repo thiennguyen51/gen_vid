@@ -7,13 +7,13 @@
 .root{position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:hidden}
 
 /* the end card in it (= W, H in shared.ts), pale pink outer (= OUTER) */
-.donation{position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:hidden;background:#FDEBF4}
+.donation{position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:hidden;background:var(--outer,#FDEBF4)}
 /* full-frame layers (SVGs, the people's boxes) */
 .layer{position:absolute;left:0;top:0;width:1080px;height:1920px}
 
 /* outer bands (BANDS_D): #FBE0EC (= BAND), opacity 0 → 1 from x 450 to 1080 (= BAND_FADE, on the gradient) */
-.fade0{stop-color:#FBE0EC;stop-opacity:0}
-.fade1{stop-color:#FBE0EC;stop-opacity:1}
+.fade0{stop-color:var(--band,#FBE0EC);stop-opacity:0}
+.fade1{stop-color:var(--band,#FBE0EC);stop-opacity:1}
 
 /* notched hot-pink card: 40…1041 × 167…1877, notches for the logo, the top-right corner and the badge; everything inside
    is clipped to it */

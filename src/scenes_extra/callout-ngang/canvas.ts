@@ -5,7 +5,8 @@
 import type { DrawFn, SceneImages, SceneVideos } from '../../scenes/_kit/types';
 import { baselineIn, layer } from '../../scenes/_kit/canvas';
 import { BAND_TEX, NGANG, NGANG_BAR, PILL, PILL_FILL, WAVE, WHITE, ZOOM, layoutOf, lineBox, sansFont, tilesFor, wavesD, zoomCopies, type CardGeom, type Frame, type Piece, type pillGeom } from './shared';
-import type { Values } from './config';
+import { SET, type Values } from './config';
+import { fromSet } from '../../scenes/_banner/config';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -90,7 +91,8 @@ const hexA = (hex: string, a: number) => `rgba(${[1, 3, 5].map(i => parseInt(hex
 const { W, H } = NGANG;
 let pic: HTMLCanvasElement | null = null;
 
-export const draw: DrawFn<Values> = (ctx, t, img, v, vids) => {
+export const draw: DrawFn<Values> = (ctx, t, img, values, vids) => {
+  const v = fromSet(values, SET);
   pic ??= document.createElement('canvas');
   if (pic.width !== W || pic.height !== H) { pic.width = W; pic.height = H; }
   const g = pic.getContext('2d')!, L = layoutOf(v);

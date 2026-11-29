@@ -2,15 +2,18 @@ import type { CSSProperties } from 'react';
 import type { SceneProps } from '../_kit/types';
 import { ASSET, LOGOS } from '../_momo/layout';
 import { Background } from '../_momo/Cover';
+import { MomoLookContext, momoLook } from '../_momo/look';
 import { StepCard } from '../_momo/Step';
 import { outroAt } from '../_momo/outro';
+import type { Values } from './config';
 import s from './scene.module.css';
 
 const box = (x: number, y: number, w: number, h: number): CSSProperties => ({ position: 'absolute', left: x, top: y, width: w, height: h });
 
-export function Scene({ t }: SceneProps) {
+export function Scene({ t, values: v }: SceneProps<Values>) {
   const o = outroAt(t), L = o.logo;
   return (
+    <MomoLookContext.Provider value={momoLook(v.theme)}>
     <div className={s.root}>
       <Background t={t} />
       <StepCard a={o.card.a} s={o.card.s} />
@@ -23,5 +26,6 @@ export function Scene({ t }: SceneProps) {
         <img src={ASSET.logo} alt="" style={box(0, -L.h / 2, L.w, L.h)} />
       </div>
     </div>
+    </MomoLookContext.Provider>
   );
 }

@@ -4,7 +4,7 @@ import { useId, type CSSProperties } from 'react';
 import { parseImages, type SceneProps } from '../../scenes/_kit/types';
 import { useImageSize } from '../../scenes/_momo/Cover';
 import {
-  rgba, W, H, WORDMARK, HAND, ORBITS, RING_DY, THIN_W, TINT_STOPS, WIPE_BLUR, WIPE_C, buttonAt, handAt, orbitsAt, palette, pinkAt,
+  rgba, W, H, WORDMARK, HAND, ORBITS, RING_DY, THIN_W, TINT_STOPS, WIPE_BLUR, WIPE_C, buttonAt, handAt, orbitsAt, colorsOf, palette, pinkAt,
   pulsesAt, revealAt, tintColor, wordmarkAt, SLOTS, slotAt,
 } from './shared';
 import type { Values } from './config';
@@ -22,14 +22,14 @@ const wordmark = (x: number, y: number, w: number, dx = 0, dy = 0) => {
 };
 
 export function Scene({ t, assets, values: v }: SceneProps<Values>) {
-  const P = palette(v.pink, v.stage), b = buttonAt(t), pink = pinkAt(t), orb = orbitsAt(t), rv = revealAt(t, b, !!v.next);
+  const P = palette(colorsOf(v.theme).pink, colorsOf(v.theme).stage), b = buttonAt(t), pink = pinkAt(t), orb = orbitsAt(t), rv = revealAt(t, b, !!v.next);
   const icons = parseImages(v.icons), hand = v.hand.trim() === '1' && v.handImg ? handAt(t, b) : null;
   const handSize = useImageSize(v.handImg), id = useId().replace(/:/g, '');
-  const wm = wordmarkAt(t), tint = tintColor(v.pink), blur = b && b.logo.blur > 0 ? `blur(${b.logo.blur}px)` : undefined;
+  const wm = wordmarkAt(t), tint = tintColor(colorsOf(v.theme).pink), blur = b && b.logo.blur > 0 ? `blur(${b.logo.blur}px)` : undefined;
   /* config colours and their shades → custom properties used by scene.module.css */
   const vars = {
     '--stage-top': P.stageTop, '--stage': P.stage, '--stage-bottom': P.stageBottom,
-    '--pink-top': P.pinkTop, '--pink': v.pink, '--pink-bottom': P.pinkBottom,
+    '--pink-top': P.pinkTop, '--pink': colorsOf(v.theme).pink, '--pink-bottom': P.pinkBottom,
     '--shadow': P.shadow, '--side': P.side, '--rim-a': P.rimA, '--rim-b': P.rimB,
     '--face-a': P.faceA, '--face-b': P.faceB, '--face-line': P.faceLine, '--wipe': v.wipe,
     ...Object.fromEntries(TINT_STOPS.map(([, a], i) => [`--tint-${i}`, rgba(tint, a)])),

@@ -17,7 +17,7 @@
    Shared by the Design (Scene.tsx) and Render (canvas.ts) versions. */
 import { FD } from '../../scenes/_kit/canvas';
 import { EASE, cubicBezier, ph } from '../../scenes/_kit/anim';
-import { roundPoly } from '../../scenes/_banner/layout';
+import { palette, roundPoly } from '../../scenes/_banner/layout';
 
 /* ---------- fonts + text measuring (Momo Trust Display headline) ----------
    Positions come from canvas metrics, which are the font's own metrics in CSS too (a line box with line-height =
@@ -60,6 +60,8 @@ export function stitchD(x0: number, y0: number, w: number, h: number, o: Stitch)
 
 export const W = 1080, H = 1920, DURATION = 6.44;
 export const OUTER = '#FDEBF4', BAND = '#FBE0EC', SHADOW = '#D9248A';
+/** the outer ground + its wavy bands in the clip's colour set: the source's pinks for Hồng, else the set's bg / muted */
+export const groundOf = (theme: string) => !theme || theme === 'hong' ? { outer: OUTER, band: BAND } : { outer: palette(theme).bg, band: palette(theme).muted };
 export const POP = cubicBezier(.25, .5, .1, 1);
 
 /* ---------- frame ---------- */

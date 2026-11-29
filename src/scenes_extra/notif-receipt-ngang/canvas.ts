@@ -3,7 +3,8 @@
 import { imageKey, type DrawFn } from '../../scenes/_kit/types';
 import { layer } from '../../scenes/_kit/canvas';
 import { CARD_C, RC, burstFrame, clipTime, cutOf, fontOf, notifBox, notifFrame, phaseB, receiptFrame, shotAt, shotsOf, zoomB, type Fam, type Placed, type Zoom } from './shared';
-import type { Values } from './config';
+import { SET, type Values } from './config';
+import { fromSet } from '../../scenes/_banner/config';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -79,7 +80,8 @@ function drawReceipt(ctx: Ctx, t: number, v: Values) {
   ctx.restore();
 }
 
-export const draw: DrawFn<Values> = (ctx, t, img, v, videos) => {
+export const draw: DrawFn<Values> = (ctx, t, img, values, videos) => {
+  const v = fromSet(values, SET);
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, RC.W, RC.H);                                    // .root
   const shots = shotsOf(v), cur = shotAt(t, shots.length);
   if (cur) {                                                                                  // a notification shot

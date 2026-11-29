@@ -4,7 +4,8 @@ import { useLayoutEffect, useRef, type CSSProperties } from 'react';
 import type { SceneProps } from '../../scenes/_kit/types';
 import { useFontsVersion } from '../../scenes/_momo/Cover';
 import { ST, bgZoom, clipTime, groupZoom, lineBox, stackFrame, type Fam, type Placed, type StackCard, type Zoom } from './shared';
-import type { Values } from './config';
+import { SET, type Values } from './config';
+import { fromSet } from '../../scenes/_banner/config';
 import s from './scene.module.css';
 
 /* Background footage: a still (image field) or, when set, a clip (video field) seeked to the scene time — object-fit:
@@ -65,7 +66,8 @@ function Card({ c, icon, above }: { c: StackCard; icon: string; above?: StackCar
   );
 }
 
-export function Scene({ t, values: v }: SceneProps<Values>) {
+export function Scene({ t, values }: SceneProps<Values>) {
+  const v = fromSet(values, SET);
   useFontsVersion();
   const cards = stackFrame(v.messages, t), g = groupZoom(t);
   return (

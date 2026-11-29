@@ -2,7 +2,8 @@
    Bands / Footer / Pieces; CSS rules of scene.module.css named below). coverFrame = coverParts' title + sub pieces;
    their fonts = .title / .titleScript / .sub / .subBold / .subScript in scene.module.css. */
 import type { DrawFn, SceneImages } from '../../scenes/_kit/types';
-import type { Values } from './config';
+import { SET, type Values } from './config';
+import { fromSet } from '../../scenes/_banner/config';
 import { BAND, BLACK, CARD_BG, FOOTER, H, PINK, SEAM, W, badgeW, bandCells, cardD, coverFrame, type Piece } from './shared';
 
 type Ctx = CanvasRenderingContext2D;
@@ -49,7 +50,8 @@ function drawPieces(ctx: Ctx, pieces: Piece[]) {
   }
 }
 
-export const draw: DrawFn<Values> = (ctx, t, img, v) => {
+export const draw: DrawFn<Values> = (ctx, t, img, values) => {
+  const v = fromSet(values, SET);
   drawCard(ctx, cardD(v.badge ? badgeW(img.badge) : null), undefined, () => drawPieces(ctx, coverFrame(t, v)));
   drawBands(ctx, t, img);
   drawFooter(ctx, img, v.badge ? img.badge : null);

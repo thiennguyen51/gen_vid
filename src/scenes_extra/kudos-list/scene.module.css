@@ -44,4 +44,4 @@
 .user{font:400 40px var(--f);color:var(--name)}
 
 /* ---------- confetti (shared.ts): seeded pieces, position / size / turn / flip / fade of t inline ---------- */
-.piece{position:absolute;background:#DA3A9C}   /* = CONFETTI */
+.piece{position:absolute;background:#DA3A9C}   /* = CONFETTI (Hồng); the look's confetti colour inline */

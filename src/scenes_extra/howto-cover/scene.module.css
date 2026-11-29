@@ -10,16 +10,17 @@
 
 /* ---------- frame ---------- */
 .bg{position:absolute;left:0;top:0;width:1920px;height:1080px}   /* bg.webp: waves, logo baked in */
+.logo{position:absolute}   /* LOGO: the baked logo drawn back over a recoloured background */
 
 /* illustration panel: notched corners as clip-path: path(panelD(g)) inline (shared.ts) */
-.panelFill{position:absolute;left:0;top:55px;width:1920px;height:970px;background:#D4EBB9}   /* PANEL.top → PANEL.bottom, PANEL_FILL */
+.panelFill{position:absolute;left:0;top:55px;width:1920px;height:970px;background:var(--panel,#D4EBB9)}   /* PANEL.top → PANEL.bottom, PANEL_FILL */
 .ill{position:absolute;left:calc(922px + var(--dx, 0px));top:55px;width:890px;height:970px;object-fit:cover}   /* ILL; --dx: shared.ts illDx (follows the panel centre) */
 
 /* "3 Bands" barcode on the panel's right edge (BAND: x 1812, 3 blocks × 8 rows × 2 cells); cells on whole px inline
    (shared.ts bandCellsAt), solid or see-through pink changing every 0.19 s */
 .cell{position:absolute}
-.solid{background:#F78FBE}                 /* BAND.solid */
-.tex{background:rgba(247,143,190,.55)}     /* BAND.tex */
+.solid{background:var(--solid,#F78FBE)}                 /* BAND.solid */
+.tex{background:var(--tex,rgba(247,143,190,.55))}     /* BAND.tex */
 
 /* ---------- text ---------- */
 /* a run at baseline y: top = y − font ascent, inline. Size fitted to the column in shared.ts (headBlock: HEAD.head /
@@ -27,10 +28,10 @@
 .text{position:absolute;white-space:pre}
 .display{font:400 var(--size) var(--fd)}                                 /* fontOf('D') */
 .sans{font:700 var(--size) var(--f)}                                     /* fontOf('S'), HEAD.subWeight / ChipSpec.descWeight */
-.script{font:400 var(--size) 'Momo Signature',cursive;color:#6AB43A}    /* fontOf('G'), SCRIPT: handwritten words */
+.script{font:400 var(--size) 'Momo Signature',cursive;color:var(--script,#6AB43A)}    /* fontOf('G'), SCRIPT: handwritten words */
 
 /* chip: green box under "/" stripes (45°, period 37, CHIP), rounded (.chipShape) and opened from its centre (.chipOpen):
    box, clip paths and stripes inline (shared.ts chipAt: ChipSpec + the measured text width, rising with the rows) */
-.chip{position:absolute;background:#69B437}           /* CHIP.base */
-.stripes{fill:#407818}                                /* CHIP.stripe */
+.chip{position:absolute;background:var(--chip,#69B437)}           /* CHIP.base */
+.stripes{fill:var(--stripe,#407818)}                                /* CHIP.stripe */
 .chipText{font:400 95.5px var(--fd);color:#FFFFFF}    /* CHIP_COVER.size */

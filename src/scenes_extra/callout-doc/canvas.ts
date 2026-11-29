@@ -3,7 +3,8 @@
 import type { DrawFn, SceneImages, SceneVideos } from '../../scenes/_kit/types';
 import { baselineIn, layer } from '../../scenes/_kit/canvas';
 import { BAND_TEX, DOC, WAVE, WHITE, barSolid, calloutFrame, lineBox, planOf, timingOf, sansFont, wavesD, type CardGeom, type Frame, type Piece } from './shared';
-import type { Values } from './config';
+import { SET, type Values } from './config';
+import { fromSet } from '../../scenes/_banner/config';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -65,7 +66,8 @@ function drawCard(ctx: Ctx, f: Frame, solid: boolean[], barColor: string, waves:
 
 const hexA = (hex: string, a: number) => `rgba(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(',')},${a})`;
 
-export const draw: DrawFn<Values> = (ctx, t, img, v, vids) => {
+export const draw: DrawFn<Values> = (ctx, t, img, values, vids) => {
+  const v = fromSet(values, SET);
   const plan = planOf(DOC, v.captions, ...timingOf(v.captions, v.each)), f = calloutFrame(plan, t, v);
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, DOC.W, DOC.H);                 // .root background
   drawFootage(ctx, img, vids, t, DOC.W, DOC.H);

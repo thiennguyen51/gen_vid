@@ -48,11 +48,9 @@ export const CARD_FILL = {
   base: '#FFEFF4',
   dir: DIR, len: 790,
   cssAngle: 180 - Math.atan(450 / 700) * 180 / Math.PI,      // the CSS gradient line starts at the top-left corner → u
-  stops: Array.from({ length: 21 }, (_, i) => {
-    const u = i * 790 / 20, G = 239 - 44 * Math.pow(Math.max(0, 790 - u) / 636, 1.9), B = 233 + .647 * (G - 222);
-    return { u, color: `rgb(255,${Math.round(G)},${Math.round(B)})` };
-  }),
-  glow: { x: 1852, y: 1012, r: 560, color: '255,231,239' },
+  // w: how far toward the look's card.dark (0 = base; the source: G = 239 − 44 w, B linear in G — #FFEFF4 → #FFC3D8 at w 1)
+  stops: Array.from({ length: 21 }, (_, i) => { const u = i * 790 / 20; return { u, w: Math.pow(Math.max(0, 790 - u) / 636, 1.9) }; }),
+  glow: { x: 1852, y: 1012, r: 560, w: .18 },   // the source's 255,231,239
 };
 
 /* ---------- text ---------- */

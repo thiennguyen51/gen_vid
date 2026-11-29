@@ -8,6 +8,8 @@
 import { FD } from '../../scenes/_kit/canvas';
 import { cubicBezier, mix, ph } from '../../scenes/_kit/anim';
 import { notchD, type Notched } from '../../scenes/_momo/layout';
+import { palette } from '../../scenes/_banner/layout';
+import { recolorUrl } from '../../scenes/_kit/recolor';
 import { parseBoxes } from '../../scenes/_kit/types';
 import type { Values } from './config';
 
@@ -119,4 +121,17 @@ export function screenLayout(t: number, v: Values, size: { w: number; h: number 
   });
   return { k, h, dim: bs.length ? HL.dim * ph(t, HL.t0, HL.dimD) : 0, hl };
 }
-export const glowStops = () => GLOW_FILL.stops.map(([u, a]) => [u, `rgba(${GLOW_FILL.rgb},${a})`] as const);
+export const glowStops = (rgb = GLOW_FILL.rgb) => GLOW_FILL.stops.map(([u, a]) => [u, `rgba(${rgb},${a})`] as const);
+/** the glow, the phone's top light and the caret texture in the clip's colour set: the source's pinks for Hồng, else
+    the set's accent (top light: accent toward white) and the texture recoloured to it */
+const TOP_SRC = [[0, '255,235,245', 1], [.35, '255,120,190', .75], [1, '234,60,149', 0]] as const;
+const rgbOf = (c: string) => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+export function endLook(theme: string) {
+  if (!theme || theme === 'hong') return { glow: GLOW_FILL.rgb, top: TOP_SRC.map(([u, c, a]) => [u, `rgba(${c},${a})`] as const), bandTex: ASSET.bandTex };
+  const acc = palette(theme).accent, tint = (k: number) => (mix(acc, '#FFFFFF', k).match(/\d+/g) ?? []).join(',');
+  return {
+    glow: rgbOf(acc).join(','),
+    top: [[0, `rgba(${tint(.9)},1)`], [.35, `rgba(${tint(.45)},.75)`], [1, `rgba(${rgbOf(acc).join(',')},0)`]] as const,
+    bandTex: recolorUrl({ src: ASSET.bandTex, from: ['#EA3C95', '#EA3C95'], to: [acc, acc] }),
+  };
+}

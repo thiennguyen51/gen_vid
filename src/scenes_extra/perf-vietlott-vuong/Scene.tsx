@@ -4,7 +4,7 @@ import type { CSSProperties } from 'react';
 import type { SceneProps } from '../../scenes/_kit/types';
 import { mix } from '../../scenes/_kit/anim';
 import { useFontsVersion } from '../../scenes/_momo/Cover';
-import { measureW, runAt, BTN, BULBS, COINS, F, HEAD, SIGN, VL, blockT, bulbLit, coinDx, coinsVis, confetti, dividerDots, dividerK, headLayout, jackpotNumber, signT, sizeFor, subA, subDy, wordT, btnY } from './shared';
+import { measureW, runAt, BTN, BULBS, COINS, F, HEAD, SIGN, VL, blockT, bulbLit, coinDx, coinsVis, confetti, dividerDots, dividerK, headLayout, jackpotNumber, signT, sizeFor, subA, subDy, wordT, btnY, endBgOf } from './shared';
 import type { Values } from './config';
 import s from './scene.module.css';
 
@@ -40,7 +40,7 @@ function Sign({ t, v }: { t: number; v: Values }) {
 
 export function Scene({ t, values: v }: SceneProps<Values>) {
   useFontsVersion();
-  const vars = { '--endBg': v.endBg, '--ink': v.ink, '--accent': v.accent, '--btn': v.btn,
+  const vars = { '--endBg': endBgOf(v.theme), '--ink': v.ink, '--accent': v.accent, '--btn': v.btn,
     '--signTop': mix(v.sign, '#ffffff', .06), '--signBottom': mix(v.sign, '#000000', .07), '--signRim': mix(v.sign, '#000000', .2) } as CSSProperties;
   if (t >= VL.END) return (
     <div className={s.root} style={vars}>

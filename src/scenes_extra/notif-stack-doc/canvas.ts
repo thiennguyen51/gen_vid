@@ -3,7 +3,8 @@
 import type { DrawFn } from '../../scenes/_kit/types';
 import { layer, outerShadow } from '../../scenes/_kit/canvas';
 import { ST, bgZoom, clipTime, fontOf, groupZoom, stackFrame, type Fam, type Placed, type StackCard, type Zoom } from './shared';
-import type { Values } from './config';
+import { SET, type Values } from './config';
+import { fromSet } from '../../scenes/_banner/config';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -54,7 +55,8 @@ function drawCard(g: Ctx, c: StackCard, icon: HTMLImageElement | undefined, v: V
   g.lineWidth = ST.borderW; g.strokeStyle = ST.border; g.stroke();          // .border (box-sizing: border-box)
 }
 
-export const draw: DrawFn<Values> = (ctx, t, img, v, videos) => {
+export const draw: DrawFn<Values> = (ctx, t, img, values, videos) => {
+  const v = fromSet(values, SET);
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, ST.W, ST.H);                   // .root
   drawFootage(ctx, { img: img.bg, video: v.bgVideo ? videos.bgVideo : undefined, t, W: ST.W, H: ST.H, z: bgZoom(t) });
   const cards = stackFrame(v.messages, t), z = groupZoom(t);

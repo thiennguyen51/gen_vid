@@ -4,7 +4,8 @@ import { useId, useLayoutEffect, useRef, type CSSProperties } from 'react';
 import type { SceneProps } from '../../scenes/_kit/types';
 import { useFontsVersion } from '../../scenes/_momo/Cover';
 import { DOC, WAVE, barSolid, calloutFrame, lineBox, planOf, timingOf, texCss, wavesD, type CardGeom, type Frame, type Piece } from './shared';
-import type { Values } from './config';
+import { SET, type Values } from './config';
+import { fromSet } from '../../scenes/_banner/config';
 import s from './scene.module.css';
 
 const rect = (x: number, y: number, w: number, h: number): CSSProperties => ({ left: x, top: y, width: w, height: h });
@@ -67,7 +68,8 @@ function Card({ f, solid, barColor, waves, W, H }: { f: Frame; solid: boolean[];
   );
 }
 
-export function Scene({ t, values: v }: SceneProps<Values>) {
+export function Scene({ t, values }: SceneProps<Values>) {
+  const v = fromSet(values, SET);
   useFontsVersion();
   const plan = planOf(DOC, v.captions, ...timingOf(v.captions, v.each)), f = calloutFrame(plan, t, v);
   return (

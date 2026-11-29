@@ -161,7 +161,7 @@ function PerfBands({ L, F }: P) {
 function usePerfLayout(v: LayoutValues & { logo: string; partner: string; badgeIcon: string }) {
   const fv = useFontsVersion(), lo = useImageSize(v.logo), pa = useImageSize(v.partner), bi = useImageSize(v.badgeIcon);
   return useMemo(() => perfLayout(v, { logo: lo, partner: pa, badgeIcon: bi }),
-    [fv, lo, pa, bi, v.headline, v.sub, v.cta, v.badge, v.theme, v.bg, v.wave, v.ctaColor, v.style, v.textX, v.headSize, v.subSize, v.subWeight, v.cardBox, v.logoY, v.accentRows]);   // eslint-disable-line react-hooks/exhaustive-deps
+    [fv, lo, pa, bi, v.headline, v.sub, v.cta, v.badge, v.chip, v.theme, v.ctaColor, v.style, v.textX, v.headSize, v.subSize, v.subWeight, v.cardBox, v.logoY, v.accentRows]);   // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 /** the whole 6 s ad */

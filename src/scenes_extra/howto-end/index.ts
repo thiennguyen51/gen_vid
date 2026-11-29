@@ -2,7 +2,7 @@ import { defineScene } from '../../scenes/_kit/types';
 import { Scene } from './Scene';
 import { draw } from './canvas';
 import { config } from './config';
-import { ASSET, END } from './shared';
+import { ASSET, howtoPictures, END } from './shared';
 
 export default defineScene({
   title: 'Góp ý · Kết (máy bay giấy + 2 headline)',
@@ -18,4 +18,5 @@ export default defineScene({
   draw,
   fonts: ['400 99px "Momo Trust Display"', '400 99px "Momo Signature"', '700 66px "Momo Trust Sans"'],
   assets: { bg: ASSET.bg, sunburst: ASSET.sunburst },
+  derived: v => howtoPictures(v.theme),   // recoloured to the colour set (the Lá set: the source pictures)
 });

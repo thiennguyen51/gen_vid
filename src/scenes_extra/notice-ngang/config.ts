@@ -1,5 +1,5 @@
-import { color, defineConfig, image, text, video, type ValuesOf } from '../../scenes/_kit/types';
-import { bgField } from '../../scenes/_banner/config';
+import { defineConfig, image, text, video, type ValuesOf } from '../../scenes/_kit/types';
+import { themeField } from '../../scenes/_banner/config';
 
 /* Notice inputs. Title: one row per line (accent colour). Bullets: one paragraph per line, **…** = bold; paragraphs
    wrap to the text column by themselves. Illustration: cover-fitted in the panel; a video, when given, plays there
@@ -12,8 +12,9 @@ export const config = defineConfig({
     'Ý thứ hai có **chữ đậm** ở giữa câu và chữ thường ở cuối.', true, { maxChars: 120, maxLines: 3 }),
   art: image('Minh hoạ (khung bên phải)', '/momo/placeholder/illustration.svg'),
   artVideo: video('Video minh hoạ (phát trong khung thay ảnh)'),
-  accent: color('Màu nhấn (tiêu đề, chấm đầu dòng)', '#EA3C95'),
-  bg: bgField('Màu nền', '#FEF9D9'),
+  theme: themeField('vang'),   // background = the colour set's (one set for the whole clip)
 });
 
-export type Values = ValuesOf<typeof config>;
+/** colours taken from the clip's colour set (palette roles), not inputs */
+export const SET = { accent: 'accent' } as const;
+export type Values = ValuesOf<typeof config> & Record<keyof typeof SET, string>;

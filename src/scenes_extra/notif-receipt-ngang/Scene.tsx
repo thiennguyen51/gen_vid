@@ -4,7 +4,8 @@ import { useLayoutEffect, useRef, type CSSProperties } from 'react';
 import type { SceneProps } from '../../scenes/_kit/types';
 import { useFontsVersion } from '../../scenes/_momo/Cover';
 import { RC, blobsD, burstFrame, clipTime, cutOf, lineBox, notifBox, notifFrame, phaseB, receiptFrame, shotAt, shotsOf, zoomB, type Fam, type Placed, type Zoom } from './shared';
-import type { Values } from './config';
+import { SET, type Values } from './config';
+import { fromSet } from '../../scenes/_banner/config';
 import s from './scene.module.css';
 
 /* Background footage: a still (image field) or, when set, a clip (video field) seeked to the scene time — object-fit:
@@ -82,7 +83,8 @@ function Receipt({ t, v }: { t: number; v: Values }) {
   );
 }
 
-export function Scene({ t, assets, values: v }: SceneProps<Values>) {
+export function Scene({ t, assets, values }: SceneProps<Values>) {
+  const v = fromSet(values, SET);
   useFontsVersion();
   const shots = shotsOf(v), cur = shotAt(t, shots.length), it = cur && shots[cur.i], tb = phaseB(t, cutOf(v));
   return (

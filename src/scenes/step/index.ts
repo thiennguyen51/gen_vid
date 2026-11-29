@@ -1,5 +1,6 @@
 import { defineScene } from '../_kit/types';
 import { ASSET } from '../_momo/layout';
+import { momoImages } from '../_momo/look';
 import { Scene } from './Scene';
 import { draw } from './canvas';
 import { config } from './config';
@@ -18,4 +19,5 @@ export default defineScene({
   draw,
   fonts: ['400 86px "Momo Trust Display"', '400 58px "Momo Trust Sans"'],
   assets: { pattern: ASSET.pattern, card: ASSET.card, logo: ASSET.logo, badge: ASSET.badge },
+  derived: v => momoImages(v.theme, ['pattern', 'card']),   // recoloured to the colour set (the Hồng set: the source pictures)
 });

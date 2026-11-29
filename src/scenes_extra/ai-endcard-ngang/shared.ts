@@ -4,6 +4,7 @@
    Text syntax (every text field): one row per line; the parts between * are pink, e.g.
      "Xây *\"bức tường xanh\"*"   →  Xây (ink) + "bức tường xanh" (pink). */
 import { FS } from '../../scenes/_kit/canvas';
+import { eBack, eIO, eOut, lerp, mix, ph } from '../../scenes/_kit/anim';
 import type { Values } from './config';
 
 /* ---------- rich text ---------- */
@@ -30,7 +31,7 @@ export function lineBox(size: number, weight: number) {
 export type RunBox = Run & { x: number };
 export type Row = { i: number; base: number; size: number; weight: number; runs: RunBox[]; w: number };
 /** a run of a row, placed (x, baseline) with its font and colour */
-export type Piece = { x: number; base: number; size: number; weight: number; text: string; color: string };
+export type Piece = { x: number; base: number; size: number; weight: number; text: string; color: string; row: number; pink: boolean };
 
 function rowOf(line: string, i: number, x: number, base: number, size: number, weight: number): Row {
   let cx = x;
@@ -77,6 +78,28 @@ export function pillGeom(P: PillSpec, label: string, align: 'left' | 'right' = '
 export const PILL_AT = { x: 118, y: 854, h: 133, ink: '#000000' };
 export function layoutOf(v: Values) {
   const rows = endRows(rowsOf(v.headline), rowsOf(v.sub));
-  const pieces = rows.flatMap(r => r.runs.map(u => ({ x: u.x, base: r.base, size: r.size, weight: r.weight, text: u.text, color: u.pink ? v.pink : v.ink })));
-  return { pieces, pill: pillGeom(PILL_AT, v.label, 'left') };
+  const pieces = rows.flatMap(r => r.runs.map(u => ({ x: u.x, base: r.base, size: r.size, weight: r.weight, text: u.text, color: u.pink ? v.pink : v.ink, row: r.i, pink: u.pink })));
+  return { pieces, rows: rows.length, pill: pillGeom(PILL_AT, v.label, 'left') };
+}
+
+/* ---------- entrance (the source cuts straight in; added in the MoMo motion vocabulary) ----------
+   footage pushes in ×1.06 → ×1 (0 – 0.6 s, ease-out); rows rise 40 px one after another (from 0.12 s, 0.08 s apart,
+   0.45 s ease-out, fading in over the first 40 %), ink runs flash pink → ink as they land (0.15 s after, 0.3 s); the pill
+   pops last (0.1 s after the last row: scale 0.8 → 1 with a slight overshoot, fade over 0.15 s). Done by ~0.9 s, then holds. */
+export const IN = { push: { k0: 1.06, dur: .6 }, row: { t0: .12, stagger: .08, dur: .45, dy: 40, fade: .4 }, flash: { delay: .15, dur: .3 }, pill: { gap: .1, dur: .45, s0: .8, fade: .15 } };
+export const footageK = (t: number) => lerp(IN.push.k0, 1, eOut(ph(t, 0, IN.push.dur)));
+/** a row's rise: opacity, offset (px down), and the colour of an ink run (pink → ink) */
+export function rowIn(t: number, row: number, pink: string, ink: string) {
+  const R = IN.row, t0 = R.t0 + row * R.stagger, u = ph(t, t0, R.dur);
+  return { a: Math.min(1, u / R.fade), dy: (1 - eOut(u)) * R.dy, ink: mix(pink, ink, eIO(ph(t, t0 + IN.flash.delay, IN.flash.dur))) };
+}
+/** the pill's pop: opacity, scale (about its centre) */
+export function pillIn(t: number, rows: number) {
+  const P = IN.pill, t0 = IN.row.t0 + Math.max(0, rows - 1) * IN.row.stagger + IN.row.dur * .5 + P.gap, u = ph(t, t0, P.dur);
+  return { a: ph(t, t0, P.fade), s: lerp(P.s0, 1, eBack(u)) };
+}
+/** a piece as drawn at t: its colour (ink runs flashing) and offset; null before it shows */
+export function pieceAt(p: Piece, t: number, pink: string, ink: string) {
+  const r = rowIn(t, p.row, pink, ink);
+  return r.a <= 0 ? null : { ...p, base: p.base + r.dy, color: p.pink ? p.color : r.ink, a: r.a };
 }

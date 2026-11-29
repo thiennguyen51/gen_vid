@@ -4,7 +4,8 @@ import { drawFit } from '../../scenes/_kit/canvas';
 import { stripes } from '../../scenes/_momo/cover.canvas';
 import { chipStripes } from '../../scenes/_momo/motion';
 import { H, HL, W, chipStripe, fontOf, headlineFrame, headlineLayout, sizeOf, stepOf, type ChipPiece, type ScriptPiece } from './shared';
-import type { Values } from './config';
+import { SET, type Values } from './config';
+import { fromSet } from '../../scenes/_banner/config';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -57,4 +58,4 @@ function drawScripts(ctx: Ctx, scripts: ScriptPiece[], accent: string) {
   }
 }
 
-export const draw: DrawFn<Values> = (ctx, t, img, v, videos) => drawStory(ctx, t, img, v, videos);
+export const draw: DrawFn<Values> = (ctx, t, img, values, videos) => drawStory(ctx, t, img, fromSet(values, SET), videos);

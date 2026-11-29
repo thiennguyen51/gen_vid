@@ -13,6 +13,7 @@
    The Design version's copies of the fixed numbers (ANCHOR, HEAD.div, SIGN, COINS, BTN) are in scene.module.css —
    change both. */
 import type { CSSProperties } from 'react';
+import { palette } from '../../scenes/_banner/layout';
 import { cubicBezier, lerp, ph } from '../../scenes/_kit/anim';
 import { FD, FS } from '../../scenes/_kit/canvas';
 
@@ -217,3 +218,6 @@ export function confetti(t: number): Piece[] {
   }
   return out;
 }
+
+/** the end's background: the colour set's `wave` (Hồng ≈ the source's #FBCDDD) */
+export const endBgOf = (theme: string) => palette(theme).wave;
