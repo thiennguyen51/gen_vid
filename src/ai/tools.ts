@@ -1,6 +1,7 @@
 /* Ask AI over the Messages API (api/agent.ts): the tools the model gets and the system prompt — shared by the server
    (sent with each request) and the page (src/ai/agent.ts runs them on window.studio). The same tools as the MCP server
-   (mcp/server.mjs) minus the ones that write files: here the clip goes onto the page's own timeline (open_in_studio).
+   (mcp/server.mjs) minus the ones that write files: here the clip goes onto the page's own timeline (open_in_studio);
+   plus generate_image (a picture made by AI, api/image.ts, added to the Asset tab).
    Files are refs: "asset:<id>" = an asset of the Asset tab (the popup's attachments are added there; recordings come
    split into clips), "/library/…" = a picture of the Library. */
 import type Anthropic from '@anthropic-ai/sdk';
@@ -10,7 +11,11 @@ export const SYSTEM = `Bạn là trợ lý dựng clip trong MoMo Studio (app d�
   `video quay màn hình đã được tách thành các đoạn clip), hình Library có dạng /library/… — truyền nguyên vào tool. ` +
   `Dựng clip: list_presets nếu yêu cầu hợp một loại nội dung có sẵn (dùng block của preset làm khung), list_templates (+ list_assets / list_library khi cần hình, đoạn video, audio) → describe_template để biết giới hạn chữ → open_in_studio. ` +
   `Sửa clip đang có: get_timeline trước, rồi open_in_studio (mode replace để thay, append để nối thêm). ` +
-  `get_asset_images để xem màn hình của đoạn clip trước khi viết tiêu đề. Trả lời ngắn gọn bằng tiếng Việt.`;
+  `Người dùng muốn xem / tìm hình: show_library mở tab Library lọc sẵn (chủ đề lấy đúng tên từ list_library) để họ tự chọn, kéo vào. ` +
+  `Người dùng hỏi nên làm gì tiếp / clip còn thiếu gì: next_steps (đúng việc trang đang gợi ý), trả lời theo thứ tự đó, bằng tên nút trên màn hình; có thể đề nghị làm giúp. ` +
+  `get_asset_images để xem màn hình của đoạn clip trước khi viết tiêu đề. ` +
+  `Ô hình của template: ưu tiên asset của người dùng, rồi hình Library (list_library); chỉ khi không có hình hợp mới generate_image (tốn phí, chậm) — rồi truyền asset:<id> nó trả về vào input hình. ` +
+  `Trả lời ngắn gọn bằng tiếng Việt.`;
 
 const str = (description: string) => ({ type: 'string', description });
 const frame = { type: 'string', enum: ['ngang', 'doc', 'vuong'], description: 'Khung: ngang 1920×1080 (mặc định), doc 1080×1920 hoặc vuong 1200×1200' };
@@ -57,6 +62,18 @@ export const TOOLS: Anthropic.Tool[] = [
     input_schema: { type: 'object', properties: { assets: { type: 'array', items: str(asset), minItems: 1 }, image_height: { type: 'integer', minimum: 200, maximum: 900 } }, required: ['assets'] } },
   { name: 'get_timeline', description: 'Timeline hiện tại: khung, các block (template, asset, input đã sửa, tốc độ, chuyển cảnh), track audio, input dùng chung cả clip.',
     input_schema: { type: 'object', properties: {} } },
+  { name: 'show_library', description: 'Mở tab Library cho người dùng, lọc sẵn theo chủ đề (dịch vụ MoMo — đúng tên trong list_library) và / hoặc từ khoá; họ tự chọn hình và kéo vào ô hình / timeline. Trả về số hình hiện ra và vài tên ví dụ.',
+    input_schema: { type: 'object', properties: { topic: str('Chủ đề, vd "Bảo hiểm" (list_library → topics)'), query: str('Từ khoá tìm trong tên hình / nhóm, vd "ví", "3D"') } } },
+  { name: 'next_steps', description: 'Việc nên làm tiếp trên clip, theo thứ tự ưu tiên — đúng các gợi ý "Bước tiếp theo" trang đang hiện (timeline trống, block sai khung / thiếu video, đoạn clip chưa dùng, chữ / hình mẫu còn sót, bộ màu, xem lại rồi xuất). Gọi khi người dùng hỏi nên làm gì tiếp, clip còn thiếu gì.',
+    input_schema: { type: 'object', properties: {} } },
+  { name: 'generate_image', description: 'Tạo một hình bằng AI cho ô hình của template (main visual, minh hoạ, icon…) khi asset / Library không có hình hợp — tốn phí, mất vài giây, chỉ gọi khi cần. Hình được thêm vào tab Asset (tên "AI · …") và trả về asset:<id> để truyền vào input hình của open_in_studio. Kích thước: theo ô hình (describe_template ghi trong nhãn / hình mẫu).',
+    input_schema: { type: 'object', properties: {
+      prompt: str('Mô tả hình bằng tiếng Anh: chủ thể, bố cục, phong cách MoMo (3D dễ thương, tông hồng / tím, ánh sáng mềm), nền trơn hoặc trong suốt; không chữ, không logo, không người thật'),
+      name: str('Tên ngắn cho asset, vd "ví tiền 3D"'),
+      width: { type: 'number', description: 'Chiều rộng ô hình (px)' },
+      height: { type: 'number', description: 'Chiều cao ô hình (px)' },
+      transparent: { type: 'boolean', description: 'Nền trong suốt (icon, minh hoạ đặt lên nền template)' },
+    }, required: ['prompt', 'width', 'height'] } },
   { name: 'open_in_studio', description: 'Đặt clip lên timeline của trang để người dùng xem, sửa, tự xuất. mode replace (mặc định): thay timeline; append: nối thêm vào cuối (trước block end nếu có), cùng khung. Mọi block phải hợp khung.',
     input_schema: { type: 'object', properties: { frame, mode: { type: 'string', enum: ['replace', 'append'] }, blocks: { type: 'array', items: block, minItems: 1 }, audio }, required: ['blocks'] },
     cache_control: { type: 'ephemeral' } },   // tools + system: the stable prefix of every request

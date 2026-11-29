@@ -8,7 +8,10 @@
         of content (Kudos, Bách khoa, thông báo, story, quảng cáo, hướng dẫn)
      3. open_in_studio: the preset's blocks, or cover (title, a picture) → one step per clip / picture / line → end;
         assets attached or named in the request (file name), audio assets on the track; "thêm / nối" → append steps
-     4. end_turn: what was put on the timeline (or the error) */
+     4. end_turn: what was put on the timeline (or the error)
+   A question about what to do next ("làm gì tiếp", "còn thiếu gì"…): next_steps, then its steps as the answer.
+   Asking to see / find pictures ("xem hình…", "tìm hình…"): list_library (the topics), then show_library with the topic
+   the request names (else its words after "hình" as the search). */
 import type Anthropic from '@anthropic-ai/sdk';
 
 type Call = { name: string; input: Record<string, unknown>; result?: string; error?: boolean };
@@ -20,6 +23,10 @@ type PresetLite = { id: string; group: string; title: string; frame: string; blo
 /** kind of content named in the request → preset group */
 const KINDS: [RegExp, string][] = [[/kudos|vinh danh/, 'Kudos'], [/bach khoa/, 'Bách khoa'], [/thong bao|an toan|otp|lua dao/, 'Thông báo'],
   [/story|reels|tiktok/, 'Mạng xã hội'], [/quang cao|performance/, 'Quảng cáo'], [/huong dan/, 'Hướng dẫn sử dụng']];
+/** a question about what to do next (folded text) */
+const NEXT = /(lam gi|buoc tiep|tiep theo|con thieu|what next|next step)/;
+/** asking to see / find pictures (folded text) */
+const PICS = /(xem|tim|loc|mo|show)( cac| giup| cho)?( toi| minh)?( cac)? hinh/;
 type Listed = { images: { ref: string; name: string }[]; audio: { ref: string; name: string }[]; recordings: { ref: string; name: string; clips: { ref: string }[] }[] };
 
 let seq = 0;
@@ -79,6 +86,29 @@ function plan(prompt: string, calls: Call[]): { content: Anthropic.ContentBlock[
   const say = (text: string): Anthropic.TextBlock => ({ type: 'text', text, citations: null });
   const use = (name: string, input: Record<string, unknown>) => ({ type: 'tool_use', id: uid('toolu'), name, input, caller: { type: 'direct' } } as Anthropic.ToolUseBlock);
   const attPics = r.att.filter(a => a.kind === 'hình');
+
+  // "show me pictures of …": the Library tab, filtered
+  if (PICS.test(fold(r.body))) {
+    const shown = done('show_library').at(-1);
+    if (shown) return { stop: 'end_turn', content: [say(shown.error ? `Không mở được Library: ${shown.result}`
+      : `Đã mở tab Library lọc sẵn (${json<{ shown: number }>(shown.result)?.shown ?? 0} hình) — kéo hình vào ô hình ở Inspector hoặc xuống timeline.`)] };
+    const lib = done('list_library').at(-1);
+    if (!lib) return { stop: 'tool_use', content: [say('Mình xem các chủ đề trong Library.'), use('list_library', {})] };
+    const topics = json<{ topics: { topic: string }[] }>(lib.result)?.topics.map(t => t.topic) ?? [];
+    const topic = topics.find(t => fold(r.body).includes(fold(t).split(' & ')[0]));
+    const query = topic ? undefined : fold(r.body).split(/hinh( anh)?( ve)?/).pop()?.trim().split(/\s+/).slice(0, 2).join(' ') || undefined;
+    return { stop: 'tool_use', content: [use('show_library', { ...(topic ? { topic } : {}), ...(query ? { query } : {}) })] };
+  }
+
+  // "what next?": the page's own tips
+  if (NEXT.test(fold(r.body))) {
+    const got = done('next_steps').at(-1);
+    if (!got) return { stop: 'tool_use', content: [say('Mình xem clip còn thiếu gì.'), use('next_steps', {})] };
+    const steps = json<{ steps: { order: number; todo: string }[] }>(got.result)?.steps ?? [];
+    return { stop: 'end_turn', content: [say(steps.length
+      ? `Việc nên làm tiếp:\n${steps.slice(0, 4).map(x => `${x.order}. ${x.todo}`).join('\n')}${steps.length > 4 ? `\n… còn ${steps.length - 4} việc nữa.` : ''}\n\nBấm "Chỉ cho tôi" ở ô gợi ý để xem chỗ cần làm.`
+      : 'Clip đã xong hết — không còn việc gì phải làm.')] };
+  }
 
   // 4. the clip is on the timeline (or failed): report
   const opened = done('open_in_studio').at(-1);

@@ -16,6 +16,7 @@ import { sceneById, scenesOfKind } from './scenes/_kit/registry';
 import { IMAGE_MIME } from './scenes/_kit/ConfigPanel';
 import { LIB_ID, libraryName } from './components/LibraryPanel';
 import { onStudioApp, publishAssets, type AssetLite, type StudioApp, type TimelineLoad } from './studioLink';
+import { resetSkips } from './coach';
 
 const fmtT = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 const slug = (s: string) => s.replace(/\.[^.]+$/, '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')
@@ -327,7 +328,7 @@ export default function App() {
       });
       setTrack(tr => [...tr, ...tracks]); setEdits(e => ({ ...e, ...given })); setShared(sh => ({ ...wide, ...sh }));
     } else {
-      setFrame(t.frame); setSpecs(next); setTrack(tracks); setEdits(given); setShared(wide);
+      setFrame(t.frame); setSpecs(next); setTrack(tracks); setEdits(given); setShared(wide); resetSkips();
     }
   }
   /** files added from Ask AI: pictures / audio at once, recordings split with the default cut (no review) */
@@ -378,7 +379,7 @@ export default function App() {
   const assetPanel = (
     <div className="ap">
       <div
-        className={'drop sm' + (over ? ' over' : '')}
+        className={'drop sm' + (over ? ' over' : '')} data-coach="asset-drop"
         onClick={() => fileRef.current?.click()}
         onDragOver={e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(true); } }}
         onDragLeave={() => setOver(false)}
@@ -412,7 +413,7 @@ export default function App() {
               <span className="hint">{src.video.vw}×{src.video.vh} · {fmtT(src.video.dur)} · {cs.length} đoạn</span>
             </div>
             <div className="ap-acts">
-              <button className="lnk" onClick={() => cs.forEach(c => addBlock(clipKind, c.id))}>+ Thêm tất cả</button>
+              <button className="lnk" data-coach="asset-addall" onClick={() => cs.forEach(c => addBlock(clipKind, c.id))}>+ Thêm tất cả</button>
               {src.units.length > 1 && <button className="lnk" onClick={() => reSplit(src)}>Chọn lại cách tách</button>}
               <button className="lnk" disabled={saving} onClick={() => saveShots(src.video, cs.flatMap((c, i) => c.units.map((u, j) => ({ u, name: shotName(base, i, j) }))))}>{saving ? 'Đang chụp…' : '⬇ Ảnh'}</button>
               <button className="lnk" onClick={() => saveJSON(src, cs)}>⬇ JSON</button>
@@ -420,7 +421,7 @@ export default function App() {
             </div>
             {cs.map((c, i) => { const span = clipSpan(c.units), open = opened === c.id; return (
               <div className={'ap-item' + (open ? ' open' : '')} key={c.id}>
-                <div className="ap-row asset-drag" {...dragAsset('clip', c.id)} onClick={() => setOpened(open ? null : c.id)} onDoubleClick={() => addBlock(clipKind, c.id)}
+                <div className="ap-row asset-drag" data-coach={`asset:${c.id}`} {...dragAsset('clip', c.id)} onClick={() => setOpened(open ? null : c.id)} onDoubleClick={() => addBlock(clipKind, c.id)}
                   title="Kéo vào track Video · bấm để xem · bấm đúp để thêm">
                   <div className="ap-thumbs">{c.units.slice(0, 3).map((u, j) => u.thumbURL ? <img key={j} src={u.thumbURL} alt="" /> : <i key={j} />)}</div>
                   <div className="ap-txt"><b>Đoạn {c.n}</b><span>{c.units.length} màn · {fmtT(span.a)}–{fmtT(span.b)}</span></div>
@@ -452,7 +453,7 @@ export default function App() {
           <div className="ap-h"><b>🖼 Hình ảnh</b><span className="hint">{images.length} hình · màn hình cho block bước</span></div>
           <div className="ap-imgs">
             {images.map(im => (
-              <div className="ap-img asset-drag" key={im.id} {...dragAsset('image', im.id, im.url)} onDoubleClick={() => addBlock('step', im.id)} title={`${im.name} · ${im.w}×${im.h} — kéo vào track Video, bấm đúp để thêm`}>
+              <div className="ap-img asset-drag" key={im.id} data-coach={`asset:${im.id}`} {...dragAsset('image', im.id, im.url)} onDoubleClick={() => addBlock('step', im.id)} title={`${im.name} · ${im.w}×${im.h} — kéo vào track Video, bấm đúp để thêm`}>
                 <img src={im.url} alt="" />
                 <span>{im.name}</span>
                 {used.has(im.id) && <span className="sc-tag ok">dùng</span>}
@@ -498,6 +499,8 @@ export default function App() {
         assets={assetRefs}
         onDropAsset={(asset, index) => asset.startsWith(LIB_ID) ? addBlock('step', libraryAsset(asset.slice(LIB_ID.length)), index)
           : addBlock(assets.find(a => a.id === asset)?.kind === 'clip' ? clipKind : 'step', asset, index)}
+        onSetAsset={(key, asset) => patch(key, { asset: asset.startsWith(LIB_ID) ? libraryAsset(asset.slice(LIB_ID.length)) : asset })}
+        working={split?.phase === 'reading' ? split.video.name : null}
         onLibrary={(url, name) => addBlock('step', libraryAsset(url, name))}
         audio={audioClips}
         audioAssets={audios.map(a => ({ id: a.id, label: `${a.name} · ${fmtT(a.dur)}`, kind: 'audio' as const }))}

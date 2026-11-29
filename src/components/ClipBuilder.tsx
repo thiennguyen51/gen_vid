@@ -3,7 +3,7 @@
    in the Template tab, the picked one played whole under the list — PresetList / PresetBox), tab Template (names; click → preview under the list, drag /
    double-click → add), tab Asset (`assetPanel`, from App: drop files, split recordings, the asset list) and tab Library
    (the pictures of public/library: drag onto an image input or the video track) ·
-   centre, Preview: the whole clip played block after block (canvas versions, as exported) with the audio ·
+   centre, Preview: the whole clip played block after block (canvas versions, as exported) with the audio, Ask AI at its bottom right ·
    right, Inspector: the selected block (template, asset, fields) · bottom: the timeline —
      video track: blocks side by side, as long as they last; drag a block to reorder, drop a clip / image asset to add a
                   step block there
@@ -19,12 +19,13 @@ import { AUDIO_SPEED, FPS, VOLUME, canExportVideo, clampAudioSpeed, clampVolume,
 import { saveBlob } from '../lib/screenshots';
 import { TemplateInputs, autoValues, editedFields } from './TemplateInputs';
 import { TemplateSelect } from './TemplatePreview';
-import { LibraryPanel } from './LibraryPanel';
+import { LibraryPanel, setLibraryFilter } from './LibraryPanel';
 import { KIND_VI, PresetList, presetRows, usePresetApply } from './PresetPanel';
 import { PRESETS, type Preset } from '../presets';
 import { AskAI } from './AskAI';
 import { LEAVE_KEY } from '../scenes/_kit/leave';
 import { GroupHead, useCollapsed } from './Collapse';
+import { coachTips, onCoachShow, publishTips } from '../coach';
 import '../scenes/_kit/scenes.css';
 
 /** speed: how fast the block's animation plays (×2 = twice as fast, half as long) · transition: its template's exit at the end (off by default) */
@@ -75,6 +76,10 @@ type Props = {
   assets: AssetRef[];
   /** a clip / image asset dropped on the video track at block position `index` */
   onDropAsset: (asset: string, index: number) => void;
+  /** a clip / image asset dropped onto a step / clip block: it takes that asset */
+  onSetAsset: (key: string, asset: string) => void;
+  /** a recording being read / split in the Asset tab (its name), for the tips */
+  working: string | null;
   audio: AudioClip[];
   /** audio assets ("+" of the audio track) */
   audioAssets: AssetRef[];
@@ -176,7 +181,7 @@ function TemplateBox({ scene, kind, wide, onAdd, onClose }: { scene: RegisteredS
         <b>{scene.title}{tagOf(scene) && <em className={scene.beta ? 'tag-new tag-beta' : 'tag-new'}>{tagOf(scene)}</em>}<button className="lnk asset-x" onClick={onClose} title="Đóng xem trước">✕</button></b>
         <span>{dur.toFixed(1)}s</span>
       </div>
-      <button className="btn pri sm" onClick={onAdd}>+ Thêm vào timeline</button>
+      <button className="btn pri sm" data-coach="tpl-add" onClick={onAdd}>+ Thêm vào timeline</button>
     </div>
   );
 }
@@ -212,7 +217,7 @@ function PresetBox({ preset, shared, frame, count, onClose }: { preset: Preset; 
         <span>{rows.length} block · {total.toFixed(1)}s</span>
       </div>
       <div className="pre-act">
-        <button className="btn pri sm" disabled={!!busy} onClick={() => apply(preset, 'replace')} title={`Sao chép preset thành timeline (thay timeline hiện có)${other ? `, đổi khung clip sang ${F.label}` : ''}`}>{busy ? 'Đang đặt…' : 'Dùng'}</button>
+        <button className="btn pri sm" data-coach="preset-use" disabled={!!busy} onClick={() => apply(preset, 'replace')} title={`Sao chép preset thành timeline (thay timeline hiện có)${other ? `, đổi khung clip sang ${F.label}` : ''}`}>{busy ? 'Đang đặt…' : 'Dùng'}</button>
         <button className="btn sec sm" disabled={!!busy || other} onClick={() => apply(preset, 'append')} title={other ? `Preset khung ${F.label} — chỉ nối thêm vào clip cùng khung` : 'Sao chép các block của preset vào cuối timeline (trước block end)'}>Nối thêm</button>
       </div>
       {msg?.id === preset.id && <div className={'hint pre-msg' + (msg.error ? ' err' : '')}>{msg.text}</div>}
@@ -288,6 +293,10 @@ export function ClipBuilder(p: Props) {
 
   /* ---------- export ---------- */
   const [exporting, setExporting] = useState<number | null>(null), [err, setErr] = useState('');
+  const clipSig = JSON.stringify([p.frame, segs.map(g => [g.b.sceneId, g.values, g.speed]), audio.map(a => [a.asset, a.start, a.volume, a.speed])]);
+  const [exported, setExported] = useState('');   // clipSig of the last export: no "Xuất video" tip until it changes
+  const [previewed, setPreviewed] = useState('');   // clipSig last played in the preview: the tip moves on to "Xuất video"
+  useEffect(() => { if (playing) setPreviewed(clipSig); }, [playing, clipSig]);
   const stop = useRef<AbortController | null>(null);
   async function exportVideo() {
     if (exporting != null || !segs.length) return;
@@ -296,7 +305,7 @@ export function ClipBuilder(p: Props) {
     try {
       const blob = await exportClip(segs.map((g): ClipSegment => ({ sceneId: g.b.sceneId, inputs: g.inputs, speed: g.speed, transition: !!g.b.transition })), x => setExporting(x), ctl.signal,
         audio.filter(a => a.start < total).map(a => ({ url: a.url, start: a.start, volume: a.volume, speed: a.speed })), { w: F.w, h: F.h });
-      saveBlob(blob, `${p.fileName}.mp4`);
+      saveBlob(blob, `${p.fileName}.mp4`); setExported(clipSig);
     } catch (e) {
       if ((e as Error).name !== 'AbortError') setErr('Không xuất được video: ' + ((e as Error).message || e));
     } finally { setExporting(null); stop.current = null; }
@@ -316,6 +325,14 @@ export function ClipBuilder(p: Props) {
   /* ---------- timeline: video track drag & drop ---------- */
   const blocksEl = useRef<HTMLDivElement>(null);
   const [dropAt, setDropAt] = useState<number | null>(null), [dragging, setDragging] = useState<string | null>(null);
+  const [dropOn, setDropOn] = useState<string | null>(null);   // a step / clip block an asset would go into
+  /** an asset over the middle of a step / clip block: into that block (its edges: a new block there) */
+  const blockAt = (e: React.DragEvent) => {
+    const el = (e.target as HTMLElement).closest<HTMLElement>('.cb-blk'), key = el?.dataset.key;
+    if (!el || !key || !e.dataTransfer.types.includes(ASSET_MIME)) return null;
+    const b = blocks.find(x => x.key === key), r = el.getBoundingClientRect();
+    return b && (b.kind === 'step' || b.kind === 'clip') && Math.abs(e.clientX - (r.left + r.width / 2)) < r.width * .3 ? key : null;
+  };
   /** insertion index from the pointer: before the first block whose middle is right of it */
   const indexAt = (clientX: number) => {
     const els = [...blocksEl.current!.querySelectorAll<HTMLElement>('.cb-blk')];
@@ -332,11 +349,12 @@ export function ClipBuilder(p: Props) {
     const types = e.dataTransfer.types;
     if (!types.includes(BLOCK_MIME) && !types.includes(ASSET_MIME) && !types.includes(TEMPLATE_MIME)) return;
     e.preventDefault(); e.dataTransfer.dropEffect = types.includes(BLOCK_MIME) ? 'move' : 'copy';
-    setDropAt(indexAt(e.clientX));
+    const on = blockAt(e);
+    setDropOn(on); setDropAt(on ? null : indexAt(e.clientX));
   };
   const onTrackDrop = (e: React.DragEvent) => {
     e.preventDefault();
-    const i = indexAt(e.clientX); setDropAt(null);
+    const i = indexAt(e.clientX), on = blockAt(e); setDropAt(null); setDropOn(null);
     const key = e.dataTransfer.getData(BLOCK_MIME);
     if (key) {
       const from = blocks.findIndex(b => b.key === key);
@@ -345,8 +363,9 @@ export function ClipBuilder(p: Props) {
     }
     const tpl = e.dataTransfer.getData(TEMPLATE_MIME);
     if (tpl) { const [k, id] = tpl.split('|'); p.onAdd(k as SceneKind, id, i); return; }
-    const a = parseDrag(e.dataTransfer);
-    if (a && a.kind !== 'audio') p.onDropAsset(a.id, i);
+    const a = parseDrag(e.dataTransfer), into = on ? blocks.find(b => b.key === on) : null;
+    if (a && into && (a.kind === 'clip' || into.kind === 'step')) p.onSetAsset(into.key, a.id);   // a picture fits a step block only
+    else if (a && a.kind !== 'audio') p.onDropAsset(a.id, i);
     else if (a?.kind === 'audio') p.onAudioAdd(a.id, Math.min(timeAt(e.clientX), Math.max(0, total - .1)));
   };
 
@@ -394,8 +413,24 @@ export function ClipBuilder(p: Props) {
   const assetLabel = (id?: string | null) => assets.find(a => a.id === id)?.label ?? '';
 
   const [tab, setTab] = useState<'preset' | 'template' | 'asset' | 'library'>('asset');
+  const [framePicked, setFramePicked] = useState(false);   // the user chose the frame (first tip until then)
   const groupOpen = useCollapsed();
   const sharedL = cur ? sharedLabels(cur.b.sceneId) : [];
+
+  /* ---------- "Bước tiếp theo" (coach.ts): the tips from the clip as it is ---------- */
+  const tips = coachTips({
+    frameLabel: F.label, total, working: p.working, shared: p.shared, exported: exported === clipSig, previewed: previewed === clipSig,
+    tab, preset: presetDef?.title ?? null, template: tplScene?.title ?? null, selected: sel, framePicked: framePicked || all.length > 0,
+    blocks: all.map(g => ({ key: g.b.key, label: g.b.label, kind: g.b.kind, scene: g.scene, values: g.values, asset: g.b.asset ?? null, fits: segs.some(x => x.b.key === g.b.key) })),
+    clips: assets.filter(a => a.kind === 'clip'), images: assets.filter(a => a.kind === 'image').length,
+  });
+  const tipsKey = JSON.stringify(tips);
+  useEffect(() => publishTips(tips), [tipsKey]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => onCoachShow(s => {
+    if (s.library) { setLibraryFilter({ q: s.library.q ?? '', topic: s.library.topic ?? '' }); setTab('library'); }
+    if (s.tab) setTab(s.tab);
+    if (s.select) { setSel(s.select); setSelAud(null); }
+  }), []);
 
   return (
     <div className="studio">
@@ -403,10 +438,9 @@ export function ClipBuilder(p: Props) {
       <header className="st-bar">
         <img src="/logo.png" alt="" />
         <h1>MoMo Studio<span>Dựng clip siêu nhanh</span></h1>
-        <div className="seg cb-frame" title="Khung của clip">
-          {(Object.keys(FRAMES) as FrameId[]).map(f => <button key={f} className={f === p.frame ? 'on' : ''} onClick={() => p.onFrame(f)}>{FRAMES[f].label}</button>)}
+        <div className="seg cb-frame" title="Khung của clip" data-coach="frame">
+          {(Object.keys(FRAMES) as FrameId[]).map(f => <button key={f} className={f === p.frame ? 'on' : ''} onClick={() => { p.onFrame(f); setFramePicked(true); }}>{FRAMES[f].label}</button>)}
         </div>
-        <AskAI frame={p.frame} />
         <a className="st-lic" href="/THIRD_PARTY_NOTICES.txt" target="_blank" rel="noreferrer" title="Thư viện mã nguồn mở dùng trong app và giấy phép của chúng">Giấy phép</a>
         <div className="cb-exp">
           {exporting != null
@@ -415,7 +449,7 @@ export function ClipBuilder(p: Props) {
                 <span className="hint">{Math.round(exporting * 100)}%</span>
                 <button className="btn sec sm" onClick={() => stop.current?.abort()}>Dừng</button>
               </>
-            : <button className="btn pri sm" disabled={!canExportVideo() || !segs.length} onClick={exportVideo}
+            : <button className="btn pri sm" data-coach="export" disabled={!canExportVideo() || !segs.length} onClick={exportVideo}
                 title={canExportVideo() ? 'MP4 H.264 30fps + audio, dựng từng khung — giữ tab mở' : 'Cần Chrome / Edge (WebCodecs)'}>🎬 Xuất video</button>}
         </div>
       </header>
@@ -423,10 +457,10 @@ export function ClipBuilder(p: Props) {
       {/* resources: templates · assets */}
       <aside className="st-panel st-res">
         <div className="st-tabs">
-          <button className={tab === 'preset' ? 'on' : ''} onClick={() => setTab('preset')} title="Bộ timeline dựng sẵn theo loại nội dung">Preset</button>
-          <button className={tab === 'template' ? 'on' : ''} onClick={() => setTab('template')}>Template</button>
-          <button className={tab === 'asset' ? 'on' : ''} onClick={() => setTab('asset')}>Asset{p.assetCount ? <em>{p.assetCount}</em> : null}</button>
-          <button className={tab === 'library' ? 'on' : ''} onClick={() => setTab('library')}>Library</button>
+          <button data-coach="tab-preset" className={tab === 'preset' ? 'on' : ''} onClick={() => setTab('preset')} title="Bộ timeline dựng sẵn theo loại nội dung">Preset</button>
+          <button data-coach="tab-template" className={tab === 'template' ? 'on' : ''} onClick={() => setTab('template')}>Template</button>
+          <button data-coach="tab-asset" className={tab === 'asset' ? 'on' : ''} onClick={() => setTab('asset')}>Asset{p.assetCount ? <em>{p.assetCount}</em> : null}</button>
+          <button data-coach="tab-library" className={tab === 'library' ? 'on' : ''} onClick={() => setTab('library')}>Library</button>
         </div>
         {tab === 'template' && (
           <div className="st-panel-b cb-browser">
@@ -453,7 +487,7 @@ export function ClipBuilder(p: Props) {
           : <div className="cb-tbox empty"><span className="hint">Bấm tên một template để xem trước ở đây.</span></div>)}
         {tab === 'asset' && <div className="st-panel-b">{p.assetPanel}</div>}
         {tab === 'library' && <div className="st-panel-b"><LibraryPanel onAdd={p.onLibrary} /></div>}
-        {tab === 'preset' && <div className="st-panel-b cb-browser"><PresetList frame={p.frame} selected={preset} onPick={setPreset} /></div>}
+        {tab === 'preset' && <div className="st-panel-b cb-browser" data-coach="preset-list"><PresetList frame={p.frame} selected={preset} onPick={setPreset} /></div>}
         {tab === 'preset' && (presetDef
           ? <PresetBox key={presetDef.id} preset={presetDef} shared={p.shared} frame={p.frame} count={p.blocks.length} onClose={() => setPreset(null)} />
           : <div className="cb-tbox empty"><span className="hint">Bấm tên một preset để xem thử cả timeline ở đây.</span></div>)}
@@ -479,7 +513,7 @@ export function ClipBuilder(p: Props) {
         {err && <div className="notice">{err}</div>}
         {!canExportVideo() && <div className="hint">Trình duyệt này chưa xuất được video (cần WebCodecs) — dùng Chrome hoặc Edge bản mới.</div>}
         <div className="cb-ctl">
-          <button className="play" onClick={() => { if (!playing && t >= total - 1e-3) setT(0); setPlaying(!playing); }} title="Phát / dừng cả clip">
+          <button className="play" data-coach="play" onClick={() => { if (!playing && t >= total - 1e-3) setT(0); setPlaying(!playing); }} title="Phát / dừng cả clip">
             {playing ? <svg viewBox="0 0 24 24" fill="#fff"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
               : <svg viewBox="0 0 24 24" fill="#fff"><path d="M7 4.5v15l13-7.5z" /></svg>}
           </button>
@@ -487,6 +521,9 @@ export function ClipBuilder(p: Props) {
             <b>{(still ? curSeg?.b.label : segs[at]?.b.label) ?? '—'}</b>
             <span>{fmt(t)} / {fmt(total)}</span>
           </div>
+          {/* Ask AI (+ the "Bước tiếp theo" bubble above it): bottom right of the preview */}
+          <span className="sp" />
+          <AskAI frame={p.frame} />
         </div>
       </main>
 
@@ -538,7 +575,7 @@ export function ClipBuilder(p: Props) {
               </span>
             </div>
             <div className="st-panel-b">
-              <label className="cb-asset">
+              <label className="cb-asset" data-coach="insp-template">
                 <span>Template</span>
                 <TemplateSelect kind={cur.b.kind} value={cur.b.sceneId} size={F} onChange={id => p.onTemplate(cur.b.key, id)} />
               </label>
@@ -561,7 +598,7 @@ export function ClipBuilder(p: Props) {
                 {(() => { const n = editedFields(cur.b.sceneId, cur.b.auto, edits[cur.b.key] ?? {}).size; return n ? ` · ${n} input đã sửa` : ''; })()}
               </div>
               {sharedL.length > 0 && <div className="hint" style={{ margin: '0 0 8px' }}>{sharedL.join(', ')}: dùng chung cả clip — đổi ở đây thì mọi block đổi theo.</div>}
-              <TemplateInputs sceneId={cur.b.sceneId} auto={cur.b.auto} edits={{ ...edits[cur.b.key], ...sharedOf(cur.b.sceneId, wide) }} onChange={e => setInputs(cur.b, e)} />
+              <div data-coach="insp-inputs"><TemplateInputs sceneId={cur.b.sceneId} auto={cur.b.auto} edits={{ ...edits[cur.b.key], ...sharedOf(cur.b.sceneId, wide) }} onChange={e => setInputs(cur.b, e)} /></div>
             </div>
           </>
         )}
@@ -578,14 +615,14 @@ export function ClipBuilder(p: Props) {
           <div className="cb-ruler" onPointerDown={scrub}>
             {ticks.map(s => <span key={s} style={{ left: pct(s) }}>{fmt(s).replace(/\.0$/, '')}</span>)}
           </div>
-          <div className="cb-blocks" ref={blocksEl} onDragOver={onTrackOver} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropAt(null); }} onDrop={onTrackDrop}
+          <div className="cb-blocks" ref={blocksEl} onDragOver={onTrackOver} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) { setDropAt(null); setDropOn(null); } }} onDrop={onTrackDrop} data-coach="timeline"
             style={{ width: segs.length ? pct(total) : "100%" }}>
             {!all.length && <div className="cb-slot">Timeline trống — thêm block, hoặc kéo đoạn clip / hình từ Asset vào đây</div>}
             {all.map(g0 => { const i = segs.findIndex(x => x.b.key === g0.b.key), g = i < 0 ? g0 : segs[i], bad = i < 0; return (
-              <button key={g.b.key} draggable
-                className={`cb-blk k-${g.b.kind}` + (g.b.key === sel ? ' sel' : '') + (playing && i === at ? ' now' : '') + (dragging === g.b.key ? ' drag' : '') + (bad ? ' bad' : '')}
+              <button key={g.b.key} draggable data-key={g.b.key} data-coach={`block:${g.b.key}`}
+                className={`cb-blk k-${g.b.kind}` + (g.b.key === sel ? ' sel' : '') + (playing && i === at ? ' now' : '') + (dragging === g.b.key ? ' drag' : '') + (bad ? ' bad' : '') + (dropOn === g.b.key ? ' into' : '')}
                 style={bad ? { flex: '0 0 96px' } : { flexGrow: g.dur }} onClick={() => bad ? setSel(g.b.key) : pick(g)}
-                title={bad ? `${g.b.label} · ${g.scene.title}: không hợp khung ${F.label} — bỏ qua` : `${g.b.label} · ${g.scene.title} · ${g.dur.toFixed(1)}s${g.speed !== 1 ? ` (×${g.speed})` : ''} — kéo để đổi thứ tự, kéo mép phải để co giãn`}
+                title={bad ? `${g.b.label} · ${g.scene.title}: không hợp khung ${F.label} — bỏ qua` : `${g.b.label} · ${g.scene.title} · ${g.dur.toFixed(1)}s${g.speed !== 1 ? ` (×${g.speed})` : ''} — kéo để đổi thứ tự, kéo mép phải để co giãn${g.b.kind === 'step' || g.b.kind === 'clip' ? ' · thả đoạn clip / hình lên giữa block để gắn vào' : ''}`}
                 onDragStart={e => { e.dataTransfer.setData(BLOCK_MIME, g.b.key); e.dataTransfer.effectAllowed = 'move'; setDragging(g.b.key); }}
                 onDragEnd={() => { setDragging(null); setDropAt(null); }}>
                 <b>{g.b.label}</b>

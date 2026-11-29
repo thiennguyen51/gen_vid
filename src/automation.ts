@@ -10,7 +10,7 @@ import { loadSceneResources } from './scenes/_kit/stage';
 import { accepts, defaultValues, durationOf, overLimit, parseImages, parseShots, posterOf, type SceneKind, type Values } from './scenes/_kit/types';
 import { AUDIO_SPEED, clipDuration, canExportVideo, exportClip, FPS, VOLUME, type AudioItem, type ClipSegment } from './lib/exportVideo';
 import library, { topics as libraryTopics } from 'virtual:library';
-import { libraryName } from './components/LibraryPanel';
+import { libraryMatches, libraryName } from './components/LibraryPanel';
 import { FRAMES, SPEED, clipWideValues, firstFor, fitsFrame, sameSize, sharedOf, type FrameId } from './components/ClipBuilder';
 import { detectScenes, wholeVideoUnit } from './lib/detectScenes';
 import { refineTaps } from './lib/refineTaps';
@@ -19,6 +19,7 @@ import { clipStep, dropLeadingAuto } from './lib/stepClips';
 import { freezeTime, snapThumbs } from './lib/screenshots';
 import { probeVideo } from './lib/video';
 import { idOf, refOf, studioApp, type AssetLite, type TimelineLoad } from './studioLink';
+import { currentTips, openPlace } from './coach';
 import { COVER_INPUTS, TEMP_TITLE, stepInputs } from './components/TemplatePreview';
 import type { Unit, VideoInfo } from './types';
 import { PRESETS } from './presets';
@@ -91,6 +92,14 @@ function listLibrary(topic?: string, query?: string, group?: string) {
     total: items.length,
     items: items.map(it => ({ path: decodeURI(it.url), name: libraryName(it.file), group: it.group, topics: it.tags, svg: /\.svg$/i.test(it.file) })),
   };
+}
+
+/** the Library tab opened for the user, filtered by topic and / or search text (they pick and drag from there) */
+function showLibrary(topic?: string, query?: string) {
+  if (topic && !libraryTopics.includes(topic)) throw new Error(`Chủ đề "${topic}" không có — dùng: ${libraryTopics.join(', ')}`);
+  const f = { topic: topic ?? '', q: query ?? '' }, found = libraryMatches(f);
+  openPlace({ library: f });
+  return { shown: found.length, ...(topic ? { topic } : {}), ...(query ? { query } : {}), examples: found.slice(0, 6).map(it => libraryName(it.file)) };
 }
 
 const DATA_MAX = 400;
@@ -237,6 +246,11 @@ async function assetImages(refs: string[], h: number) {
     else for (const [j, u] of a.units.entries()) if (u.thumbURL) out.push({ ref, screen: j + 1, dataURL: await scaleJPEG(u.thumbURL, h) });
   }
   return out;
+}
+/** what to do next on the clip, by priority — the tips of "Bước tiếp theo" (coach.ts), as plain text */
+function nextSteps() {
+  const tips = currentTips().map((t, i) => ({ order: i + 1, todo: t.text.replace(/\*\*/g, ''), ...(t.wait ? { waiting: true } : {}) }));
+  return { steps: tips, note: tips.length ? 'Việc đầu tiên là việc nên làm ngay; người dùng có thể đã bỏ qua vài việc (không còn trong danh sách).' : 'Không còn việc nào — clip đã xuất xong.' };
 }
 /** the timeline: frame, blocks (template, asset, edited inputs), audio, clip-wide inputs */
 function getTimeline() {
@@ -477,7 +491,7 @@ function tutorial(id: string, steps: StepIn[], cover: Block | null, end: Block |
 const studio = {
   ready: true,
   listTemplates, describeTemplate, renderFrames, renderVideo, textBoxes, listLibrary, listPresets,
-  analyze, relevel, stepImages, buildClip, tutorial, loadTimeline, listAssets, assetImages, getTimeline,
+  analyze, relevel, stepImages, buildClip, tutorial, loadTimeline, listAssets, assetImages, getTimeline, nextSteps, showLibrary,
   pull, drop: (key: string) => results.delete(key),
 };
 (window as unknown as { studio: typeof studio }).studio = studio;

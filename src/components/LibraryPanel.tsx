@@ -1,8 +1,9 @@
 /* Tab "Library" of the Resources panel: the pictures of public/library (virtual:library, one folder = one group), ready
    to use — drag one onto an image input of the Inspector (main visual, icon, logo…) or onto the video track (a step
    block, as an image asset), double-click to add a step block. Groups collapse / expand (all open while searching or
-   filtering). The topic dropdown filters by MoMo service (public/library/tags.json). */
-import { useState } from 'react';
+   filtering). The topic dropdown filters by MoMo service (public/library/tags.json). The tab's search / topic live outside
+   it (`setLibraryFilter`), so Ask AI (show_library) and the tips can open it filtered; the picker of an input keeps its own. */
+import { useState, useSyncExternalStore } from 'react';
 import items, { topics } from 'virtual:library';
 import { IMAGE_MIME } from '../scenes/_kit/ConfigPanel';
 import { ASSET_MIME } from './ClipBuilder';
@@ -14,10 +15,26 @@ export const LIB_ID = 'lib:';
 export const libraryName = (file: string) => (file.replace(/\.[^.]+$/, '').split('_').pop() ?? file).replace(/-/g, ' ');
 const ext = (file: string) => file.split('.').pop()?.toLowerCase() ?? '';
 
+/* ---------- the Library tab's filter (search text, topic) ---------- */
+export type LibraryFilter = { q: string; topic: string };
+let filter: LibraryFilter = { q: '', topic: '' };
+const subs = new Set<() => void>();
+export function setLibraryFilter(f: Partial<LibraryFilter>) { filter = { ...filter, ...f }; subs.forEach(fn => fn()); }
+/** the pictures a filter shows */
+export const libraryMatches = (f: LibraryFilter) => {
+  const key = f.q.trim().toLowerCase();
+  return items.filter(it => (!f.topic || it.tags.includes(f.topic)) && (!key || `${it.group} ${it.file} ${libraryName(it.file)} ${it.tags.join(' ')}`.toLowerCase().includes(key)));
+};
+const useTabFilter = () => useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f); }; }, () => filter);
+
 /** onAdd: the Library tab (drag / double-click adds) · onPick: choosing a picture for an input (click picks; groups open,
     `selected` marked) */
 export function LibraryPanel({ onAdd, onPick, selected }: { onAdd?: (url: string, name: string) => void; onPick?: (url: string) => void; selected?: string }) {
-  const [q, setQ] = useState(''), [topic, setTopic] = useState(''), groupOpen = useCollapsed(!!onPick);
+  // the tab: the shared filter · an input's picker: its own
+  const tab = useTabFilter(), [own, setOwn] = useState<LibraryFilter>({ q: '', topic: '' }), groupOpen = useCollapsed(!!onPick);
+  const { q, topic } = onPick ? own : tab;
+  const set = (f: Partial<LibraryFilter>) => onPick ? setOwn(o => ({ ...o, ...f })) : setLibraryFilter(f);
+  const setQ = (q: string) => set({ q }), setTopic = (topic: string) => set({ topic });
   const key = q.trim().toLowerCase(), groups = new Map<string, typeof items>(), count = new Map<string, number>();
   const found = key ? items.filter(it => `${it.group} ${it.file} ${libraryName(it.file)} ${it.tags.join(' ')}`.toLowerCase().includes(key)) : items;
   for (const it of found) for (const t of it.tags) count.set(t, (count.get(t) ?? 0) + 1);

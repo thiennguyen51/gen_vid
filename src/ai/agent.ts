@@ -5,6 +5,7 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import type { Studio } from '../automation';
 import type { FrameId } from '../components/ClipBuilder';
+import { refOf, studioApp } from '../studioLink';
 
 export type AgentEvent =
   | { t: 'text'; text: string }
@@ -17,8 +18,8 @@ const studio = () => (window as unknown as { studio: Studio }).studio;
 type In = Record<string, unknown>;
 
 const text = (v: unknown) => JSON.stringify(v);
-/** one tool on window.studio → the tool_result content (compact JSON, or text + pictures) */
-async function runTool(name: string, i: In): Promise<Anthropic.ToolResultBlockParam['content']> {
+/** one tool on window.studio → the tool_result content (compact JSON, or text + pictures); headers: the user's key (generate_image) */
+async function runTool(name: string, i: In, headers: Record<string, string>): Promise<Anthropic.ToolResultBlockParam['content']> {
   const s = studio();
   switch (name) {
     case 'list_templates': {
@@ -30,12 +31,26 @@ async function runTool(name: string, i: In): Promise<Anthropic.ToolResultBlockPa
     case 'list_library': return text(s.listLibrary(i.topic as string | undefined, i.query as string | undefined, i.group as string | undefined));
     case 'list_assets': return text(s.listAssets());
     case 'get_timeline': return text(s.getTimeline());
+    case 'next_steps': return text(s.nextSteps());
+    case 'show_library': return text(s.showLibrary(i.topic as string | undefined, i.query as string | undefined));
     case 'get_asset_images': {
       const imgs = await s.assetImages((i.assets as string[] | undefined) ?? [], Number(i.image_height ?? 600));
       return imgs.flatMap(im => [
         { type: 'text' as const, text: `${im.ref} · màn ${im.screen}` },
         { type: 'image' as const, source: { type: 'base64' as const, media_type: 'image/jpeg' as const, data: im.dataURL.slice(im.dataURL.indexOf(',') + 1) } },
       ]);
+    }
+    case 'generate_image': {   // /api/image (same provider / key as the chat) → a picture of the Asset tab
+      const prompt = String(i.prompt ?? '').trim(), name = String(i.name ?? '').trim() || prompt.slice(0, 32);
+      const r = await fetch('/api/image', { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers },
+        body: JSON.stringify({ prompt, width: Number(i.width), height: Number(i.height), transparent: !!i.transparent }) });
+      const j = await r.json().catch(() => null) as { url?: string; model?: string; error?: string } | null;
+      if (!r.ok || !j?.url) throw new Error(j?.error ?? `Lỗi ${r.status}`);
+      const blob = await (await fetch(j.url)).blob();
+      const ext = blob.type.includes('svg') ? 'svg' : blob.type.includes('jpeg') ? 'jpg' : 'png';
+      const [id] = await studioApp().addFiles([new File([blob], `AI · ${name}.${ext}`, { type: blob.type || 'image/png' })]);
+      if (!id) throw new Error('Không thêm được hình vào tab Asset');
+      return `Đã tạo hình ${refOf(id)} (${j.model}), thêm vào tab Asset với tên "AI · ${name}" — truyền ${refOf(id)} vào input hình.`;
     }
     case 'open_in_studio': {
       const audio = ((i.audio as In[] | undefined) ?? []).map(a => ({ url: String(a.file), start: a.start as number | undefined, volume: a.volume as number | undefined, speed: a.speed as number | undefined }));
@@ -71,7 +86,7 @@ export async function runAgent(history: Anthropic.MessageParam[], on: (e: AgentE
     for (const b of uses) {
       signal.throwIfAborted();
       try {
-        const content = await runTool(b.name, b.input as In);
+        const content = await runTool(b.name, b.input as In, headers);
         on({ t: 'result', id: b.id, error: false, text: shown(content) });
         results.push({ type: 'tool_result', tool_use_id: b.id, content });
       } catch (e) {

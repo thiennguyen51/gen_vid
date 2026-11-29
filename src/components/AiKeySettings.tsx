@@ -7,13 +7,13 @@ export function AiKeySettings({ value, onChange, onClose }: { value: AiSettings 
   const [s, setS] = useState<AiSettings>(value ?? EMPTY), [show, setShow] = useState(false);
   const p = PROVIDERS[s.provider], set = (x: Partial<AiSettings>) => setS(o => ({ ...o, ...x }));
   const missing = !s.key.trim() ? 'Nhập API key' : p.via === 'openai' && !s.model.trim() ? 'Nhập tên model' : s.provider === 'custom' && !/^https?:\/\//.test(s.base.trim()) ? 'Nhập base URL' : '';
-  const save = () => { const v = { ...s, key: s.key.trim(), model: s.model.trim(), base: s.base.trim() }; saveSettings(v); onChange(v); onClose(); };
+  const save = () => { const v = { ...s, key: s.key.trim(), model: s.model.trim(), base: s.base.trim(), imageModel: s.imageModel.trim() }; saveSettings(v); onChange(v); onClose(); };
   const clear = () => { saveSettings(null); onChange(null); setS(EMPTY); };
   return (
     <div className="ai-key">
       <div className="ai-key-row">
         <label>Nhà cung cấp
-          <select value={s.provider} onChange={e => set({ provider: e.target.value as ProviderId, model: '', base: '' })}>
+          <select value={s.provider} onChange={e => set({ provider: e.target.value as ProviderId, model: '', base: '', imageModel: '' })}>
             {(Object.keys(PROVIDERS) as ProviderId[]).map(k => <option key={k} value={k}>{PROVIDERS[k].label}</option>)}
           </select>
         </label>
@@ -27,6 +27,11 @@ export function AiKeySettings({ value, onChange, onClose }: { value: AiSettings 
           <button className="lnk" onClick={() => setShow(x => !x)}>{show ? 'Ẩn' : 'Hiện'}</button>
         </span>
       </label>
+      {p.via === 'openai' && (
+        <label>Model tạo hình <em className="hint" style={{ margin: 0 }}>(AI tạo hình cho template khi Library không có hình hợp)</em>
+          <input value={s.imageModel} onChange={e => set({ imageModel: e.target.value })} placeholder={p.imageModel || 'tên model tạo hình (bỏ trống: không tạo hình)'} spellCheck={false} />
+        </label>
+      )}
       {s.provider === 'custom'
         ? <label>Base URL<input value={s.base} onChange={e => set({ base: e.target.value })} placeholder="https://…/v1" spellCheck={false} /></label>
         : p.base && <div className="hint" style={{ margin: 0 }}>Endpoint: <code>{p.base}</code></div>}

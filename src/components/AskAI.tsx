@@ -7,7 +7,10 @@
      with the momo-studio MCP server bridged to this tab; a follow-up resumes the CLI session; rendered .mp4 are played inline.
    Attachments are assets of the Asset tab (studioLink.ts): a file attached here is added there (a recording split with
    the default cut, no review), a Library picture too, an existing asset is picked or dragged in from the tab; a chip
-   goes when its asset is removed there. They are listed under the prompt ("---") as "asset:<id>", with the frame. */
+   goes when its asset is removed there. They are listed under the prompt ("---") as "asset:<id>", with the frame.
+   The chat also says what to do next on the clip (coach.ts — worked out by the page, no AI): the active tip at the
+   bottom with "Chỉ cho tôi" / "Bỏ qua", the done ones as "✓" lines in their place; while the popup is closed, the tip
+   shows in a bubble under the button (✕: just a dot on the button). The tips can be switched off. */
 import { useEffect, useRef, useState } from 'react';
 import type Anthropic from '@anthropic-ai/sdk';
 import { IMAGE_MIME, LibraryPick } from '../scenes/_kit/ConfigPanel';
@@ -18,13 +21,14 @@ import { refOf, studioApp, useStudioAssets, type AssetLite } from '../studioLink
 import { ASSET_MIME } from './ClipBuilder';
 import { AiKeySettings } from './AiKeySettings';
 import { headersOf, labelOf, loadSettings, type AiSettings } from '../ai/settings';
+import { setCoachOff, showTip, skipTip, useCoach, type CoachEntry } from '../coach';
 
 type Kind = 'video' | 'image' | 'audio';
 /** a file being added to the Asset tab (a recording: until it is split) */
 type Adding = { key: number; name: string; kind: Kind };
 /** a turn: its text and tool calls in order */
 type Item = { k: 'text'; text: string } | { k: 'tool'; id: string; name: string; input: unknown; state: 'run' | 'ok' | 'err'; out?: string };
-type Turn = { prompt: string; names: string[]; items: Item[]; end?: { ms?: number; cost?: number; note?: string }; error?: string };
+type Turn = { prompt: string; names: string[]; items: Item[]; end?: { ms?: number; cost?: number; note?: string }; error?: string; at: number };
 type Engine = 'api' | 'cli';
 
 const EXAMPLES = [
@@ -38,6 +42,23 @@ const kindOf = (f: File): Kind | null =>
   /^video\//.test(f.type) || /\.(mp4|mov|webm|m4v)$/i.test(f.name) ? 'video'
   : /^image\//.test(f.type) || /\.(png|jpe?g|webp|gif|avif|svg)$/i.test(f.name) ? 'image'
   : /^audio\//.test(f.type) || /\.(mp3|m4a|aac|wav|ogg|flac)$/i.test(f.name) ? 'audio' : null;
+/** **…** in a tip: names as written on screen, in bold */
+const bold = (s: string) => s.split(/\*\*(.+?)\*\*/).map((x, i) => i % 2 ? <b key={i}>{x}</b> : x);
+/** the active tip: what to do, "Chỉ cho tôi" (opens the place, outlines what to use), "Bỏ qua" (not for this clip) */
+function CoachMsg({ e, onShow, onClose }: { e: CoachEntry; onShow: () => void; onClose?: () => void }) {
+  return (
+    <div className={'ai-coach' + (e.tip.wait ? ' wait' : '')}>
+      <small>💡 {e.tip.title ?? 'Bước tiếp theo'}{onClose && <button className="lnk asset-x" onClick={onClose} title="Thu gọn (còn chấm trên nút Ask AI)">✕</button>}</small>
+      <div>{bold(e.tip.text)}</div>
+      {!e.tip.wait && (
+        <div className="ai-coach-acts">
+          <button className="btn pri sm" onClick={onShow}>Chỉ cho tôi</button>
+          <button className="lnk" onClick={() => skipTip(e.tip.id)} title="Không nhắc việc này nữa (cho clip này)">Bỏ qua</button>
+        </div>
+      )}
+    </div>
+  );
+}
 const fmtDur = (s?: number) => s == null || !isFinite(s) ? '' : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 
 export function AskAI({ frame }: { frame: FrameId }) {
@@ -54,6 +75,8 @@ export function AskAI({ frame }: { frame: FrameId }) {
   const [mine, setMine] = useState<AiSettings | null>(() => { const s = loadSettings(); return s.key ? s : null; }), [keyOpen, setKeyOpen] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null), fileEl = useRef<HTMLInputElement>(null), seq = useRef(0);
   const stop = useRef<AbortController | null>(null), chat = useRef<HTMLDivElement>(null);
+  const coach = useCoach(), tipOn = !coach.off && !!coach.active;
+  const [folded, setFolded] = useState(0);   // the tip (entry key) folded into the dot: the bubble shows again for a new one
   useEffect(() => {
     if (!open) return;
     box.current?.focus();
@@ -67,7 +90,7 @@ export function AskAI({ frame }: { frame: FrameId }) {
     fetch('/api/ask/status').then(r => r.ok ? r.json() : null).then(s => setCli(!!s?.ok)).catch(() => setCli(false));
   }, [open, api]);
   useEffect(() => { if (api === false && cli) setEngine('cli'); }, [api, cli]);
-  useEffect(() => { chat.current?.scrollTo({ top: chat.current.scrollHeight }); }, [turns]);
+  useEffect(() => { chat.current?.scrollTo({ top: chat.current.scrollHeight }); }, [turns, coach.log, open]);
 
   /** the attached assets that still exist (one removed from the Asset tab leaves the popup too) */
   const att = sel.flatMap(id => assets.filter(a => a.id === id));
@@ -110,7 +133,7 @@ export function AskAI({ frame }: { frame: FrameId }) {
   const begin = () => {
     const ctrl = new AbortController(); stop.current = ctrl;
     const sent = att, text = prompt.trim();
-    setTurns(ts => [...ts, { prompt: text, names: sent.map(a => a.name), items: [] }]);
+    setTurns(ts => [...ts, { prompt: text, names: sent.map(a => a.name), items: [], at: Date.now() }]);
     setPrompt(''); setSel([]);
     return { ctrl, sent, text };
   };
@@ -171,11 +194,46 @@ export function AskAI({ frame }: { frame: FrameId }) {
       else { const url = e.dataTransfer.getData(IMAGE_MIME); if (url) addPicture(url); }
     },
   };
+  /** "Chỉ cho tôi" from the popup: closed first, so the place shows */
+  const showFromChat = (e: CoachEntry) => { setOpen(false); showTip(e.tip); };
+  const done = coach.off ? [] : coach.log.filter(e => e.state === 'done');
+  /** the chat in order: turns and done tips by time */
+  const feed = [...turns.map((turn, i) => ({ at: turn.at, turn, i })), ...done.map(e => ({ at: e.at, key: 'c' + e.key, done: e }))].sort((a, b) => a.at - b.at);
+  /** a turn: the prompt, its text and tool calls in order, the videos made, how it ended */
+  const turnView = (t: Turn, i: number) => (
+    <div key={i} className="ai-turn">
+      <div className="ai-q">{t.prompt || <i>(chỉ tệp đính kèm)</i>}{t.names.length > 0 && <small>📎 {t.names.join(', ')}</small>}</div>
+      {t.items.map((x, j) => x.k === 'text' ? <div key={j} className="ai-a">{x.text}</div> : (
+        <details key={j} className={`ai-tool s-${x.state}`}>
+          <summary><b>{x.state === 'run' ? '⏳' : x.state === 'ok' ? '✓' : '✗'} {x.name}</b> <code>{brief(x.input)}</code></summary>
+          <pre>{JSON.stringify(x.input, null, 2)}{x.out != null ? `\n\n→ ${x.out}` : ''}</pre>
+        </details>))}
+      {videos(t).map(v => <video key={v} className="ai-vid" src={`/api/ask/file?path=${encodeURIComponent(v)}`} controls preload="metadata" title={v} />)}
+      {i === turns.length - 1 && busy && !t.error && !t.end && <div className="ai-wait">Đang nghĩ…</div>}
+      {t.error ? <div className="ai-err">{t.error}</div>
+        : t.end && <div className="ai-meta">{t.end.ms != null && `${(t.end.ms / 1000).toFixed(1)}s`}{t.end.cost != null && ` · $${t.end.cost.toFixed(3)}`}{t.end.note && ` · ${t.end.note}`}</div>}
+    </div>
+  );
   const videos = (t: Turn) => [...new Set(t.items.flatMap(x => x.k === 'tool' && x.out ? [...x.out.matchAll(MADE)].map(m => m[1]) : []))];
 
   return (
     <>
-      <button className="btn sec sm ai-btn" onClick={() => setOpen(true)} title="Nhờ AI dựng clip">✨ Ask AI</button>
+      <span className="ai-btn-w">
+        <button className="ai-btn" onClick={() => setOpen(true)} title="Ask AI — nhờ AI dựng clip · xem bước tiếp theo" aria-label="Ask AI">
+          {/* sparkles: the big one breathes, the small one twinkles; the gradient behind them drifts (styles.css) */}
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path className="s1" d="M11 5c.7 5 2.3 6.6 7.3 7.3-5 .7-6.6 2.3-7.3 7.3-.7-5-2.3-6.6-7.3-7.3 5-.7 6.6-2.3 7.3-7.3z" />
+            <path className="s2" d="M18.5 2.5c.3 1.9.9 2.6 2.9 2.9-2 .3-2.6.9-2.9 2.9-.3-2-.9-2.6-2.9-2.9 2-.3 2.6-1 2.9-2.9z" />
+          </svg>
+          {tipOn && <i className="ai-dot" title={`Còn ${coach.left} việc nên làm`} />}
+        </button>
+        {tipOn && !open && folded !== coach.active!.key && (
+          <div className="ai-bubble">
+            <CoachMsg e={coach.active!} onShow={() => showTip(coach.active!.tip)} onClose={() => setFolded(coach.active!.key)} />
+            <button className="lnk ai-bubble-off" onClick={() => setCoachOff(true)} title="Bật lại trong Ask AI">Tắt nhắc</button>
+          </div>
+        )}
+      </span>
       {open && (
         <div className="modal on" onClick={e => { if (e.target === e.currentTarget) setOpen(false); }}>
           <div className="mbox wide ai-box">
@@ -194,6 +252,7 @@ export function AskAI({ frame }: { frame: FrameId }) {
                 : cli && <span className="tag-demo live" title="Prompt gửi tới Claude CLI trên máy này (chỉ dùng tool momo-studio)">Claude CLI · local</span>}
               {engine === 'api' && api && <button className={'btn sec sm' + (keyOpen ? ' on' : '')} onClick={() => setKeyOpen(x => !x)} title="Dùng API key của bạn (Gemini, OpenAI, OpenRouter, Claude…)">⚙ Key</button>}
               <span className="sp" />
+              <button className={'btn sec sm' + (coach.off ? '' : ' on')} onClick={() => setCoachOff(!coach.off)} title="Gợi ý bước tiếp theo khi dựng clip (trang tự kiểm tra, không dùng AI)">💡 Gợi ý: {coach.off ? 'tắt' : 'bật'}</button>
               {turns.length > 0 && <button className="btn sec sm" onClick={fresh} title="Bỏ lịch sử, hỏi lại từ đầu">Cuộc mới</button>}
               <button className="btn sec sm" onClick={() => setOpen(false)}>Đóng</button>
             </div>
@@ -250,24 +309,12 @@ export function AskAI({ frame }: { frame: FrameId }) {
                 {json && view === 'mcp' && <button className="lnk" onClick={() => { navigator.clipboard?.writeText(json); setCopied(true); }}>{copied ? 'Đã copy' : 'Copy JSON'}</button>}
               </div>
               {view === 'mcp' ? (json ? <pre className="ai-json">{json}</pre> : <div className="ai-empty">{busy ? 'Đang nghĩ…' : 'Chưa có lệnh tool nào.'}</div>)
-                : (!turns.length ? <div className="ai-empty">{engine === 'api'
+                : (!turns.length && !done.length && !tipOn ? <div className="ai-empty">{engine === 'api'
                     ? <>Prompt (kèm khung đang chọn và tệp đính kèm) gửi tới <code>/api/agent</code>{mine ? ` — dùng key ${labelOf(mine)} của bạn` : api && api.mode === 'mock' ? ' — chưa có API key nên đang là bản giả lập (nhập key của bạn ở ⚙ Key)' : ''}. Các tool (<code>list_presets</code>, <code>list_assets</code>, <code>list_templates</code>, <code>open_in_studio</code>…) chạy ngay trong tab này: clip dựng xong nằm trên timeline để xem, sửa, tự xuất. Từng lệnh và kết quả hiện ở đây.</>
                     : <>Prompt gửi thẳng tới Claude CLI trên máy này, kèm khung đang chọn và đường dẫn tệp đính kèm. Các tool momo-studio chạy ngay trong tab này: clip dựng xong nằm trên timeline (muốn file MP4 thì nói rõ). Từng lệnh và kết quả hiện ở đây.</>}</div>
                   : <div className="ai-chat" ref={chat}>
-                    {turns.map((t, i) => (
-                      <div key={i} className="ai-turn">
-                        <div className="ai-q">{t.prompt || <i>(chỉ tệp đính kèm)</i>}{t.names.length > 0 && <small>📎 {t.names.join(', ')}</small>}</div>
-                        {t.items.map((x, j) => x.k === 'text' ? <div key={j} className="ai-a">{x.text}</div> : (
-                          <details key={j} className={`ai-tool s-${x.state}`}>
-                            <summary><b>{x.state === 'run' ? '⏳' : x.state === 'ok' ? '✓' : '✗'} {x.name}</b> <code>{brief(x.input)}</code></summary>
-                            <pre>{JSON.stringify(x.input, null, 2)}{x.out != null ? `\n\n→ ${x.out}` : ''}</pre>
-                          </details>))}
-                        {videos(t).map(v => <video key={v} className="ai-vid" src={`/api/ask/file?path=${encodeURIComponent(v)}`} controls preload="metadata" title={v} />)}
-                        {i === turns.length - 1 && busy && !t.error && !t.end && <div className="ai-wait">Đang nghĩ…</div>}
-                        {t.error ? <div className="ai-err">{t.error}</div>
-                          : t.end && <div className="ai-meta">{t.end.ms != null && `${(t.end.ms / 1000).toFixed(1)}s`}{t.end.cost != null && ` · $${t.end.cost.toFixed(3)}`}{t.end.note && ` · ${t.end.note}`}</div>}
-                      </div>
-                    ))}
+                    {feed.map(x => 'done' in x ? <div key={x.key} className="ai-coach-done">✓ {x.done.tip.done}</div> : turnView(x.turn, x.i))}
+                    {tipOn && <CoachMsg e={coach.active!} onShow={() => showFromChat(coach.active!)} />}
                   </div>)}
             </div>
           </div>

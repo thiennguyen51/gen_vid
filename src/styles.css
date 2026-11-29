@@ -70,7 +70,7 @@ figcaption{font-size:11px;color:var(--mute);text-align:center;margin-top:3px}
 .mbox.wide{width:min(980px,100%);display:flex;flex-direction:column;gap:10px}
 .mbox h3{font:400 19px var(--fd);margin:0 0 8px}
 .zed-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.zed-bar .sp{flex:1}
+.zed-bar .sp,.cb-ctl .sp{flex:1}
 .zed-wrap{height:min(72vh,900px);overflow:auto;background:#2a2a2e;border-radius:12px;position:relative;overscroll-behavior:contain}
 .zed-stage{position:relative;margin:0 auto;cursor:crosshair;touch-action:none;user-select:none}
 .zed-stage img{display:block;width:100%;height:100%;pointer-events:none}
@@ -144,6 +144,7 @@ figcaption{font-size:11px;color:var(--mute);text-align:center;margin-top:3px}
 .cb-blk.k-content{background:#FFF3D6;color:#7A4B00}
 .cb-blk:hover{filter:brightness(.97)}
 .cb-blk.sel{border-color:var(--mm);box-shadow:0 0 0 2px rgba(165,0,100,.2)}
+.cb-blk.into{border-style:dashed;border-color:var(--mm);background:var(--pink2)}
 .cb-blk.now:not(.sel){border-color:var(--mm2)}
 .cb-head{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--mm);cursor:ew-resize;touch-action:none}
 .cb-head::before{content:'';position:absolute;top:-2px;left:-5px;width:12px;height:12px;border-radius:3px 3px 6px 6px;background:var(--mm)}
@@ -235,7 +236,35 @@ figcaption{font-size:11px;color:var(--mute);text-align:center;margin-top:3px}
 .st-bar .cb-exp{margin-left:0}
 .st-lic{margin-left:auto;font-size:11.5px;color:var(--mute);text-decoration:none}
 .st-lic:hover{color:var(--mm);text-decoration:underline}
-.ai-btn{flex:none}
+/* Ask AI (bottom right of the preview): a square button (rounded corners), sparkles on a drifting MoMo gradient */
+.ai-btn{flex:none;position:relative;width:44px;height:44px;padding:0;border:0;border-radius:12px;cursor:pointer;display:grid;place-items:center;background:linear-gradient(135deg,#A50064,#F95396,#8B5CF6,#F95396,#A50064);background-size:300% 300%;animation:ai-grad 6s ease-in-out infinite;box-shadow:0 4px 14px rgba(165,0,100,.35);transition:transform .15s,box-shadow .15s}
+.ai-btn:hover{transform:scale(1.08);box-shadow:0 6px 20px rgba(165,0,100,.45)}
+.ai-btn svg{width:34px;height:34px;fill:#fff;overflow:visible}
+.ai-btn .s1{transform-origin:11px 12.3px;animation:ai-breathe 2.4s ease-in-out infinite}
+.ai-btn .s2{transform-origin:18.5px 5.4px;animation:ai-twinkle 2.4s ease-in-out infinite}
+@keyframes ai-grad{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+@keyframes ai-breathe{50%{transform:scale(.88)}}
+@keyframes ai-twinkle{0%,100%{transform:scale(1) rotate(0);opacity:1}50%{transform:scale(.45) rotate(45deg);opacity:.6}}
+@media (prefers-reduced-motion:reduce){.ai-btn,.ai-btn .s1,.ai-btn .s2{animation:none}}
+/* "Bước tiếp theo" (coach.ts): the dot on the Ask AI button, the bubble under it, the tip in the chat, "Chỉ cho tôi" outline */
+.ai-btn-w{position:relative;flex:none}
+.ai-dot{position:absolute;top:-3px;right:-3px;width:9px;height:9px;border-radius:50%;background:var(--mm);border:2px solid #fff}
+.ai-bubble{position:absolute;bottom:calc(100% + 10px);right:0;z-index:8;width:340px;display:flex;flex-direction:column;gap:4px;padding:2px;border-radius:12px;background:#fff;box-shadow:0 8px 28px rgba(165,0,100,.22);animation:coach-in .25s ease-out}
+.ai-bubble::before{content:"";position:absolute;bottom:-6px;right:28px;width:12px;height:12px;background:#fff;transform:rotate(45deg)}
+.ai-bubble .ai-coach{border:0;margin:0}
+.ai-bubble-off{align-self:flex-end;margin:0 10px 6px;font-size:11.5px}
+.ai-coach{position:relative;display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:1px solid var(--mm2);border-radius:10px;background:var(--pink2);font-size:13.5px;line-height:1.45}
+.ai-coach small{display:flex;align-items:center;font-size:11.5px;font-weight:600;color:var(--mm)}
+.ai-coach small .asset-x{margin-left:auto}
+.ai-coach b{color:var(--mm)}
+.ai-coach.wait{background:#fff8e6;border-color:#f1d48a}
+.ai-coach-acts{display:flex;align-items:center;gap:12px}
+.ai-coach-done{align-self:flex-start;font-size:12px;color:#2e8b57;padding:2px 4px}
+.coach-hl.coach-hl{outline:2px solid var(--mm2);outline-offset:-2px;animation:coach-pulse .7s ease-in-out 6}
+@keyframes coach-pulse{50%{outline-color:transparent}}
+.coach-ring{position:fixed;z-index:20;border:1.5px solid var(--mm);border-radius:50%;pointer-events:none;opacity:0;animation:coach-ring 1.1s ease-in 3 both}
+@keyframes coach-ring{0%{transform:scale(1.6);opacity:0}35%{opacity:.85}100%{transform:scale(1);opacity:0}}
+@keyframes coach-in{from{opacity:0;transform:translateY(4px)}}
 .ai-box{height:min(86vh,820px)}
 .tag-demo{font-size:11px;font-weight:600;color:var(--mute);border:1px dashed var(--line);border-radius:99px;padding:1px 8px}
 .ai-in{display:flex;flex-direction:column;gap:8px}

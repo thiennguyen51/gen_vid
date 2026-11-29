@@ -158,7 +158,7 @@ const server = new McpServer({ name: 'momo-studio', version: '0.2.0' }, {
     'Clip từ video quay màn hình: analyze_recording (tách thành các đoạn, chỉ JSON) → get_segment_images nếu cần đọc màn hình → ' +
     'build_clip (lắp block tuỳ ý: template, đoạn clip, hình + track audio) hoặc make_tutorial (cover → mọi đoạn → end). ' +
     'Ảnh / video / audio là đường dẫn tuyệt đối trên máy; hình có sẵn của app: list_library (lọc theo chủ đề dịch vụ MoMo) → dùng path của nó. Audio chỉnh được âm lượng (volume 0–2) và tốc độ (speed 0.5–2, giữ cao độ). ' +
-    'Gọi từ Ask AI trong trang: list_assets / get_asset_images (asset của trang, dạng asset:<id>), get_timeline, open_in_studio đặt clip lên timeline của người dùng (replace / append, không render).',
+    'Gọi từ Ask AI trong trang: list_assets / get_asset_images (asset của trang, dạng asset:<id>), get_timeline, next_steps (người dùng hỏi nên làm gì tiếp), show_library (mở tab Library lọc sẵn cho người dùng), open_in_studio đặt clip lên timeline của người dùng (replace / append, không render).',
 });
 
 const Inputs = z.record(z.string(), z.any()).optional().describe('Input theo tên field (xem describe_template). Thiếu field nào thì dùng mặc định (placeholder) của template.');
@@ -378,6 +378,22 @@ server.registerTool('get_timeline', {
   inputSchema: {},
   annotations: { readOnlyHint: true },
 }, tool(async () => { pageOnly(); return { content: [text(await call('getTimeline'))] }; }));
+
+server.registerTool('show_library', {
+  title: 'Mở Library lọc sẵn cho người dùng',
+  description: 'Mở tab Library của tab đang mở, lọc sẵn theo chủ đề (dịch vụ MoMo — đúng tên trong list_library) và / hoặc từ khoá; người dùng tự chọn hình và kéo vào. Trả về số hình hiện ra và vài tên ví dụ.',
+  inputSchema: {
+    topic: z.string().optional().describe('Chủ đề, vd "Bảo hiểm" (list_library → topics)'),
+    query: z.string().optional().describe('Từ khoá tìm trong tên hình / nhóm'),
+  },
+}, tool(async ({ topic, query }) => { pageOnly(); return { content: [text(await call('showLibrary', topic, query))] }; }));
+
+server.registerTool('next_steps', {
+  title: 'Việc nên làm tiếp',
+  description: 'Việc nên làm tiếp trên clip của tab đang mở, theo thứ tự ưu tiên — đúng các gợi ý "Bước tiếp theo" trang đang hiện (timeline trống, block thiếu video, chữ / hình mẫu còn sót, bộ màu, xem lại rồi xuất). Gọi khi người dùng hỏi nên làm gì tiếp.',
+  inputSchema: {},
+  annotations: { readOnlyHint: true },
+}, tool(async () => { pageOnly(); return { content: [text(await call('nextSteps'))] }; }));
 
 server.registerTool('open_in_studio', {
   title: 'Mở clip trên timeline của Studio',
