@@ -89,6 +89,8 @@ type Props = {
   onAudioSpeed: (key: string, speed: number) => void;
   fileName: string;
   /** uploads of the Stock tab (drop zone, splitting, asset list) and the number of assets */
+  /** files picked in the Stock tab (screen recordings / screenshots): into the assets, recordings cut first */
+  onFiles: (files: File[]) => void;
   assetPanel: ReactNode;
   assetCount: number;
   /** a Library picture double-clicked: a step block with it */
@@ -105,6 +107,7 @@ type Props = {
   mascot: ReactNode;
   /** detail panel: back to the need form · on to Render */
   onBack: () => void;
+  /** the top bar's "Xuất video": on to Render */
   onApply: () => void;
   /** the colour set the AI chose (null: none) */
   aiTheme: string | null;
@@ -271,6 +274,9 @@ export function ClipBuilder(p: Props) {
         <img src="/logo.png" alt="" />
         <h1>MoMo Studio<span>Dựng clip siêu nhanh</span></h1>
         <a className="st-lic" href="/THIRD_PARTY_NOTICES.txt" target="_blank" rel="noreferrer" title="Thư viện mã nguồn mở dùng trong app và giấy phép của chúng">Giấy phép</a>
+        {/* edit → Render (every chosen frame side by side, export) */}
+        {p.step === 'edit' && <button className="btn pri sm st-export" disabled={!segs.length} onClick={p.onApply}
+          title="Xem lại các khung đã chọn rồi xuất MP4">🎬 Xuất video</button>}
       </header>
 
       {/* left: the need form · the detail panel · Render: its own left panel (export) + centre (every frame) */}
@@ -281,12 +287,12 @@ export function ClipBuilder(p: Props) {
               <DetailPanel frame={p.frame} cur={cur} edits={edits} wide={wide} setInputs={setInputs}
                 onTemplate={p.onTemplate} onAdd={p.onAdd} onRemove={p.onRemove} onDeselect={() => setSel(null)}
                 onSpeed={p.onSpeed} onTransition={p.onTransition}
-                assets={assets} onAsset={p.onAsset} assetPanel={p.assetPanel} onLibrary={p.onLibrary}
+                assets={assets} onAsset={p.onAsset} assetPanel={p.assetPanel} onFiles={p.onFiles} onLibrary={p.onLibrary}
                 audio={audio} audioAssets={p.audioAssets} curAud={curAud} selectAudio={setSelAud}
                 onAudioAdd={p.onAudioAdd} onAudioFiles={p.onAudioFiles} onAudioRemove={p.onAudioRemove}
                 onAudioVolume={p.onAudioVolume} onAudioSpeed={p.onAudioSpeed} total={total}
                 aiOf={p.aiOf} aiTheme={p.aiTheme} theme={theme} onTheme={id => p.onShared({ ...p.shared, theme: id })}
-                tab={tab} onTab={setTab} onBack={p.onBack} onApply={p.onApply} />
+                tab={tab} onTab={setTab} onBack={p.onBack} />
             )}
           </div>
         </aside>

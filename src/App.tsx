@@ -113,10 +113,8 @@ export default function App() {
   const [editing, setEditing] = useState<number | null>(null);
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
-  const [over, setOver] = useState(false);
   /** clip asset opened in the Asset tab (player + screenshots) */
   const [opened, setOpened] = useState<string | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
   // the clip: blocks the user puts together (a step block may take one clip / image asset) + the audio track
   const [specs, setSpecs] = useState<BlockSpec[]>([]);     // starts empty: cover / end / steps are all optional
   const [track, setTrack] = useState<AudioSpec[]>([]);
@@ -440,20 +438,9 @@ export default function App() {
   const used = new Set<string | null>([...blocks.map(b => b.asset ?? null), ...track.map(x => x.asset)]);
   const editU = split && editing != null ? split.units[editing] : null;
 
-  /* ---------- Asset tab (Resources panel of the studio) ---------- */
+  /* ---------- the files the user brought (Stock tab → "File đã tải · Library"; uploads come from the slots / mock-up / form) ---------- */
   const assetPanel = (
     <div className="ap">
-      <div
-        className={'drop sm' + (over ? ' over' : '')}
-        onClick={() => fileRef.current?.click()}
-        onDragOver={e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(true); } }}
-        onDragLeave={() => setOver(false)}
-        onDrop={e => { e.preventDefault(); setOver(false); handleFiles(e.dataTransfer.files); }}
-      >
-        <b>Kéo thả file</b> hoặc bấm để chọn
-        <span className="hint">video quay màn hình (→ đoạn clip) · hình · audio</span>
-      </div>
-      <input ref={fileRef} type="file" accept="video/*,image/*,audio/*" multiple hidden onChange={e => { handleFiles(e.target.files); e.target.value = ''; }} />
       {notice && <div className="notice">{notice}<button className="lnk asset-x" onClick={() => setNotice('')} title="Đóng">✕</button></div>}
 
       {split?.phase === 'reading' && (
@@ -464,8 +451,6 @@ export default function App() {
         </div>
       )}
       {split?.phase === 'review' && <div className="hint">Đang chờ chọn cách tách {split.video.name}…</div>}
-
-      {!assets.length && !split && <div className="hint">Chưa có asset nào.</div>}
 
       {/* clips, per recording */}
       {sources.map(src => {
@@ -603,7 +588,7 @@ export default function App() {
     <>
       <ClipBuilder
         blocks={blocks} edits={edits} fileName={fileName}
-        assetPanel={assetPanel} assetCount={assets.length}
+        assetPanel={assetPanel} assetCount={assets.length} onFiles={handleFiles}
         frame={frame} step={step} needPanel={needPanel} needPreview={needPreview} renderPanel={renderPanel}
         mascot={<Mascot spot={step === 'need' ? 'form' : step === 'edit' ? 'timeline' : 'render'} text={mascotText} busy={busyAI}
           anchor={step === 'need' ? `[data-nf="${busyAI ? 'submit' : left.length ? spot : mascotText.startsWith(SAMPLE_TIP) ? 'description' : 'submit'}"]` : undefined}

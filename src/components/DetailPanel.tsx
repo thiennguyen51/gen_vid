@@ -14,9 +14,9 @@ import { type Field, type RegisteredScene, type SceneGroup, type SceneKind, type
 import { THEMES } from '../scenes/_banner/layout';
 import { AUDIO_SPEED, VOLUME, clampAudioSpeed, clampVolume } from '../lib/exportVideo';
 import { TemplateInputs, editedFields, type AiInputs } from './TemplateInputs';
-import { LibraryPanel } from './LibraryPanel';
 import { GroupHead } from './Collapse';
 import { TemplateThumb } from './TemplateThumb';
+import { StockStore, StockTab } from './StockTab';
 import { FRAMES, SPEED, clampSpeed, sameSize, sharedOf, type AssetRef, type AudioClip, type ClipBlock, type FrameId } from './ClipBuilder';
 import type { Seg } from './clipStage';
 import './flow.css';
@@ -40,13 +40,15 @@ function sectionsIn(frame: FrameId, usingId: string | null) {
 }
 
 /** a click on a tile waits this long before swapping the selected scene's template: a double-click (add) cancels it */
-const SWAP_DELAY = 280;
 
 const fmt = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 const AiTag = () => <span className="sc-ai"><b>AI</b></span>;
 /** the tabs' fields: Text = words / options of the scene, Stock = its pictures and clips (+ their tap boxes); `data` in neither */
-const TEXT_TYPES: Field['type'][] = ['text', 'choice', 'shots', 'number', 'color'];
-const STOCK_TYPES: Field['type'][] = ['image', 'images', 'video', 'box', 'boxes'];
+/** Text tab: the words and the non-colour options. Colours (text, fills, backgrounds) follow the clip's colour set
+    (Template tab), so a free colour field or a colour choice (options with swatches) is not offered here. */
+const TEXT_TYPES: Field['type'][] = ['text', 'choice', 'shots', 'number'];
+const isColour = (f: Field) => f.type === 'color' || (f.type === 'choice' && f.options.some(o => !!o.swatch));
+const textField = (f: Field) => !f.shared && TEXT_TYPES.includes(f.type) && !isColour(f);
 
 type Props = {
   frame: FrameId;
@@ -65,6 +67,8 @@ type Props = {
   assets: AssetRef[];
   onAsset: (key: string, asset: string | null) => void;
   assetPanel: ReactNode;
+  /** files from the Stock tab (screen recordings / screenshots of a mock-up): into the assets */
+  onFiles: (files: File[]) => void;
   onLibrary: (url: string, name: string) => void;
   audio: AudioClip[];
   audioAssets: AssetRef[];
@@ -85,7 +89,6 @@ type Props = {
   tab: DetailTab;
   onTab: (t: DetailTab) => void;
   onBack: () => void;
-  onApply: () => void;
 };
 
 export function DetailPanel(p: Props) {
@@ -116,25 +119,24 @@ export function DetailPanel(p: Props) {
     else if (r.bottom > v.bottom - pad) body.scrollTop += Math.min(r.bottom - v.bottom + pad, top - v.top - pad);
   }, [curKey, p.tab]);
 
-  /** click on a thumbnail: same section as the selected scene (Cover / In Flow / Ending — the kind may differ: App makes
-      the block that kind) → plays, and its template becomes this one (by mouse: after SWAP_DELAY, unless a double-click —
-      add — follows); else play / stop it (clicking the playing one stops it) */
-  const swapTimer = useRef(0);
-  useEffect(() => () => window.clearTimeout(swapTimer.current), []);
-  const pickTemplate = (kind: SceneKind, id: string, pointer: boolean) => {
+  /** the template picked for the selected scene, not applied yet: "Áp dụng" at the bottom swaps it in (cleared when another
+      scene is selected or the tab changes) */
+  const [picked, setPicked] = useState<string | null>(null);
+  useEffect(() => setPicked(null), [curKey, p.tab]);
+  /** click on a thumbnail: plays it (clicking the playing one stops it); one of the selected scene's section (Cover /
+      In Flow / Ending — the kind may differ: App makes the block that kind) other than its own also becomes the pick */
+  const pickTemplate = (kind: SceneKind, id: string) => {
     const key = kind + '|' + id;
-    window.clearTimeout(swapTimer.current);
     if (cur && curSection && sectionOf(sceneById(id)) === curSection && cur.b.sceneId !== id) {
-      const bk = cur.b.key;
-      setPlaying(key);
-      if (pointer) swapTimer.current = window.setTimeout(() => live.current.p.onTemplate(bk, id), SWAP_DELAY);
-      else p.onTemplate(bk, id);
+      setPicked(id);
+      setPlaying(k => picked === id && k === key ? null : key);
     } else setPlaying(k => k === key ? null : key);
   };
-  const addTemplate = (kind: SceneKind, id: string) => { window.clearTimeout(swapTimer.current); p.onAdd(kind, id); setPlaying(kind + '|' + id); };
+  const applyPick = () => { if (cur && picked) { p.onTemplate(cur.b.key, picked); setPicked(null); } };
+  const addTemplate = (kind: SceneKind, id: string) => { p.onAdd(kind, id); setPlaying(kind + '|' + id); };
   // the tiles are memoized: stable callbacks that call the latest handlers, a clip-wide value set that changes only with its content
   const live = useRef({ p, pickTemplate, addTemplate }); live.current = { p, pickTemplate, addTemplate };
-  const onPick = useCallback((k: SceneKind, id: string, pointer: boolean) => live.current.pickTemplate(k, id, pointer), []);
+  const onPick = useCallback((k: SceneKind, id: string) => live.current.pickTemplate(k, id), []);
   const onAddTpl = useCallback((k: SceneKind, id: string) => live.current.addTemplate(k, id), []);
   const onStop = useCallback((k: SceneKind, id: string) => setPlaying(x => x === k + '|' + id ? null : x), []);
   const wideKey = JSON.stringify(wide);
@@ -203,7 +205,7 @@ export function DetailPanel(p: Props) {
             </div>
           )}
           <div className="hint" style={{ margin: 0 }}>
-            Bấm hình: xem hiệu ứng{cur && curSection ? ` + đổi template của "${cur.b.label}" (cùng phần ${sectionLabel(curSection)})` : ''} · nút + / kéo vào timeline / bấm đúp: thêm scene · khung {F.label}
+            Bấm hình: xem hiệu ứng{cur && curSection ? ` + chọn template cho "${cur.b.label}" (cùng phần ${sectionLabel(curSection)}), rồi bấm Áp dụng` : ''} · nút + / kéo vào timeline / bấm đúp: thêm scene · khung {F.label}
           </div>
           {sections.map(sec => {
             const isOpen = open.has(sec.id), swap = !!cur && curSection === sec.id;
@@ -217,7 +219,7 @@ export function DetailPanel(p: Props) {
                       const k = sc.kind!, using = cur?.b.sceneId === sc.id, key = k + '|' + sc.id;
                       return (
                         <TemplateThumb key={key} scene={sc} kind={k} wide={wideM} playing={playing === key}
-                          using={using} ai={using && ai?.sceneId === sc.id} swap={swap} other={!!cur && !swap}
+                          using={using} picked={picked === sc.id} ai={using && ai?.sceneId === sc.id} swap={swap} other={!!cur && !swap}
                           onPick={onPick} onAdd={onAddTpl} onStop={onStop} />
                       );
                     })}</div>
@@ -233,7 +235,7 @@ export function DetailPanel(p: Props) {
         <div className="st-panel-b dp-body">
           {cur
             ? <TemplateInputs sceneId={cur.b.sceneId} auto={cur.b.auto} edits={inputs} onChange={e => p.setInputs(cur.b, e)}
-                ai={ai} only={f => !f.shared && TEXT_TYPES.includes(f.type)} title="Chữ" />
+                ai={ai} only={textField} title="Chữ" />
             : noScene('sửa chữ')}
         </div>
       )}
@@ -241,33 +243,9 @@ export function DetailPanel(p: Props) {
       {p.tab === 'stock' && (
         <div className="st-panel-b dp-body">
           {cur
-            ? <div className="dp-sec">
-                {(cur.b.kind === 'step' || cur.b.kind === 'clip') && (
-                  <label className="cb-asset">
-                    <span>Asset</span>
-                    <select className="sel tpl" value={cur.b.asset ?? ''} onChange={e => p.onAsset(cur.b.key, e.target.value || null)}>
-                      <option value="">{cur.b.kind === 'clip' ? 'Không dùng asset (placeholder)' : 'Không dùng asset (chỉ chữ)'}</option>
-                      {(cur.b.kind === 'clip' ? ['clip'] as const : ['clip', 'image'] as const).map(k => {
-                        const list = p.assets.filter(a => a.kind === k);
-                        return list.length ? <optgroup key={k} label={k === 'clip' ? 'Đoạn clip' : 'Hình ảnh'}>{list.map(a => <option key={a.id} value={a.id}>{a.label}</option>)}</optgroup> : null;
-                      })}
-                    </select>
-                  </label>
-                )}
-                <TemplateInputs sceneId={cur.b.sceneId} auto={cur.b.auto} edits={inputs} onChange={e => p.setInputs(cur.b, e)}
-                  ai={ai} only={f => STOCK_TYPES.includes(f.type)} title="Hình / clip" />
-                {Object.values(cur.scene.config ?? {}).some(f => f.type === 'image' && f.shared) &&
-                  <div className="hint" style={{ margin: 0 }}>Logo dùng chung cả clip — đổi ở đây thì mọi scene đổi theo.</div>}
-              </div>
-            : noScene('đổi hình / clip')}
-          <div className="dp-sec">
-            <div className="dp-lab">Tải lên</div>
-            {p.assetPanel}
-          </div>
-          <div className="dp-sec">
-            <div className="dp-lab">Library</div>
-            <LibraryPanel onAdd={p.onLibrary} />
-          </div>
+            ? <StockTab cur={cur} edits={p.edits} wide={wide} setInputs={p.setInputs} ai={ai} assets={p.assets} onAsset={p.onAsset} onFiles={p.onFiles} />
+            : noScene('đổi hình / video')}
+          <StockStore assetPanel={p.assetPanel} onLibrary={p.onLibrary} />
         </div>
       )}
 
@@ -327,9 +305,13 @@ export function DetailPanel(p: Props) {
         </div>
       )}
 
-      <div className="dp-foot">
-        <button className="btn pri" onClick={p.onApply}>Áp dụng →</button>
-      </div>
+      {p.tab === 'template' && cur && picked && picked !== cur.b.sceneId && <div className="dp-foot dp-apply">
+        <span className="hint">{cur.b.label}: {cur.scene.title} → <b>{sceneById(picked)?.title}</b></span>
+        <div className="dp-apply-row">
+          <button className="btn sec" onClick={() => setPicked(null)}>Huỷ</button>
+          <button className="btn pri" onClick={applyPick}>Áp dụng cho {cur.b.label}</button>
+        </div>
+      </div>}
     </div>
   );
 }

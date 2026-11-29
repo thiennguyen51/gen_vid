@@ -46,7 +46,7 @@ Không còn nút ✨ Ask AI hay popup 5 giai đoạn: người dùng điền nhu
 - **Nhãn AI** trên ô chữ / hình / màu và trên block timeline do AI đặt. Sửa một ô → ô đó và block chứa nó mất nhãn; đổi template hay thay hình cũng là sửa. Kéo đổi thứ tự, co giãn độ dài không tính là sửa; scene tự thêm không có nhãn.
 - **← Sửa nhu cầu** trượt về form, giá trị cũ còn nguyên. Chỉ đổi Duration (không qua lại giữa 6 s và mức khác) hoặc kích thước → code co giãn lại timeline / đổi khung chính, **không gọi AI**. Đổi Product / Mục đích / Mô tả / Cách dựng / preset / 6 s ↔ mức khác → dựng lại (AI, hoặc tại chỗ khi preset không có mô tả), thay cả timeline (có sửa tay thì form cảnh báo trước).
 - HDSD chưa có video: scene bước hiện điện thoại với màn hình giữ chỗ, mascot nhắc thả video ở tab Stock. Chữ vẫn vượt giới hạn sau một lần AI rút gọn: vẫn dựng, mascot nhắc "scene X chữ hơi dài — sửa ở tab Text".
-- Cuối panel **Áp dụng** → bước 3.
+- Tab Template: bấm hình = xem hiệu ứng + **chọn** template cho scene đang chọn (cùng phần); chỉ khi bấm **Áp dụng cho <scene>** ở cuối panel mới đổi (Huỷ để bỏ). Nút **🎬 Xuất video** ở góc phải thanh trên → bước 3.
 
 **Bước 3 · Render** ([RenderStep.tsx](src/components/RenderStep.tsx)) — preview mỗi khung đã chọn, đặt cạnh nhau. Ở khung phụ mỗi scene tự đổi sang template cùng loại của khung đó (như đổi khung); scene không có template hợp khung ghi rõ "Bỏ ở khung …". **🎬 Xuất** → mỗi khung một MP4 (`<tên>-ngang.mp4`, `<tên>-doc.mp4`). **← Quay lại chỉnh** → về bước 2.
 

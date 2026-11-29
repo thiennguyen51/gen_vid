@@ -59,12 +59,14 @@ type Props = {
   using: boolean;
   /** …and the AI chose it */
   ai: boolean;
-  /** a click swaps the selected scene's template to this one */
+  /** picked for the selected scene, waiting for "Áp dụng" */
+  picked: boolean;
+  /** a click picks it for the selected scene (same section) */
   swap: boolean;
   /** in another section than the selected scene's (a click only plays it) */
   other: boolean;
-  /** click / Enter / Space (`pointer`: by mouse — a double-click may follow); stable callbacks, keyed by kind + id */
-  onPick: (kind: SceneKind, id: string, pointer: boolean) => void;
+  /** click / Enter / Space; stable callbacks, keyed by kind + id */
+  onPick: (kind: SceneKind, id: string) => void;
   onAdd: (kind: SceneKind, id: string) => void;
   /** the playing tile scrolled far away */
   onStop: (kind: SceneKind, id: string) => void;
@@ -78,18 +80,18 @@ export const TemplateThumb = memo(function TemplateThumb(p: Props) {
   useEffect(() => { if (!near && p.playing) p.onStop(kind, scene.id); }, [near, p.playing]);   // eslint-disable-line react-hooks/exhaustive-deps
   const desc = scene.description?.split('. ')[0];
   const title = scene.title + (desc ? ` — ${desc}` : '') + '\n'
-    + (p.playing ? 'Bấm để dừng' : 'Bấm để xem hiệu ứng') + (p.swap && !p.using ? ' + đổi template của scene đang chọn' : '')
+    + (p.playing ? 'Bấm để dừng' : 'Bấm để xem hiệu ứng') + (p.swap && !p.using ? ' + chọn cho scene đang chọn (rồi bấm Áp dụng)' : '')
     + '\nNút + / bấm đúp / kéo vào timeline: thêm scene mới';
   const add = () => p.onAdd(kind, scene.id);
   return (
     <div ref={ref} draggable title={title}
-      className={'tt' + (p.playing ? ' tt-on' : '') + (p.using ? ' tt-use' : '') + (p.other ? ' tt-other' : '')}
+      className={'tt' + (p.playing ? ' tt-on' : '') + (p.using ? ' tt-use' : '') + (p.picked ? ' tt-pick' : '') + (p.other ? ' tt-other' : '')}
       onDoubleClick={add}
       onDragStart={e => { e.dataTransfer.setData(TEMPLATE_MIME, `${kind}|${scene.id}`); e.dataTransfer.effectAllowed = 'copy'; }}>
       <div className="tt-b" role="button" tabIndex={0} aria-pressed={p.playing}
         aria-label={scene.title + (p.playing ? ' — đang chạy hiệu ứng' : '')}
-        onClick={e => { if (e.detail < 2) p.onPick(kind, scene.id, e.detail > 0); }}   // the 2nd click of a double-click: the dblclick handles it
-        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) p.onPick(kind, scene.id, false); } }}>
+        onClick={e => { if (e.detail < 2) p.onPick(kind, scene.id); }}   // the 2nd click of a double-click: the dblclick handles it
+        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) p.onPick(kind, scene.id); } }}>
         <div className="tt-pv" style={{ width: `min(100%, ${Math.round(MAX_H * scene.width / scene.height)}px)` }}>
           {near
             ? <ThumbStage scene={scene} values={values} play={p.playing} />
@@ -101,6 +103,7 @@ export const TemplateThumb = memo(function TemplateThumb(p: Props) {
           {scene.isNew && <em className="tag-new">New</em>}
           {p.ai && <span className="sc-ai"><b>AI</b></span>}
           {p.using && <em className="tt-using">đang dùng</em>}
+          {p.picked && <em className="tt-picked">đã chọn</em>}
         </div>
       </div>
       <button type="button" className="tt-add" title="Thêm vào timeline (scene mới)" aria-label={`Thêm ${scene.title} vào timeline`}
