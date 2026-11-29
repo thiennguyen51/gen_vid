@@ -17,7 +17,7 @@ export function Scene({ t, values: v }: SceneProps<Values>) {
     <div className={s.root}>
       <Background t={t} />
       <StepCard a={o.card.a} s={o.card.s} />
-      {o.badge > 0 && <img src={ASSET.badge} alt="" style={{ ...box(LOGOS.badgeX, LOGOS.y, LOGOS.badgeW, LOGOS.badgeH), opacity: o.badge }} />}
+      {o.badge > 0 && v.badge && <img src={v.badge} alt="" style={{ ...box(LOGOS.badgeX, LOGOS.y, LOGOS.badgeW, LOGOS.badgeH), objectFit: 'contain', objectPosition: 'left center', opacity: o.badge }} />}
       {/* the logo as two halves ("mo" / "mo") that move apart and bounce */}
       <div style={{ ...box(L.x, L.y + L.top, L.w, L.h / 2), overflow: 'hidden', opacity: L.a }}>
         <img src={ASSET.logo} alt="" style={box(0, 0, L.w, L.h)} />

@@ -122,12 +122,13 @@ export function Icon3D({ url, tl }: { url: string; tl: number }) {
   );
 }
 
-export function Logos({ tl }: { tl: number }) {
+/** the logo row: the service badge (its URL; '' = none) beside the momo logo */
+export function Logos({ tl, badge }: { tl: number; badge: string }) {
   const { a, dy } = logosIn(tl);
   if (a <= 0) return null;
   return (
     <div style={{ ...full, opacity: a }}>
-      <img src={ASSET.badge} alt="" style={box(LOGOS.badgeX, LOGOS.y + dy, LOGOS.badgeW, LOGOS.badgeH)} />
+      {badge && <img src={badge} alt="" style={{ ...box(LOGOS.badgeX, LOGOS.y + dy, LOGOS.badgeW, LOGOS.badgeH), objectFit: 'contain', objectPosition: 'left center' }} />}
       <img src={ASSET.logo} alt="" style={box(LOGOS.x, LOGOS.y + 3 + dy, LOGOS.logoW, LOGOS.logoH)} />
     </div>
   );

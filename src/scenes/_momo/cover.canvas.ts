@@ -76,11 +76,16 @@ export function drawIcon3D(ctx: Ctx, tl: number, im: HTMLImageElement | undefine
   ctx.restore();
 }
 
+/** the service badge in its box beside the logo: as large as fits, left-aligned (any picture's shape) */
+export function drawBadge(ctx: Ctx, im: HTMLImageElement, y: number) {
+  const k = Math.min(LOGOS.badgeW / im.naturalWidth, LOGOS.badgeH / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k;
+  ctx.drawImage(im, LOGOS.badgeX, y + (LOGOS.badgeH - h) / 2, w, h);
+}
 export function drawLogos(ctx: Ctx, tl: number, img: SceneImages) {
   const { a, dy } = logosIn(tl);
   if (a <= 0) return;
   ctx.save(); ctx.globalAlpha = a;
-  ctx.drawImage(img.badge, LOGOS.badgeX, LOGOS.y + dy, LOGOS.badgeW, LOGOS.badgeH);
+  if (img.badge) drawBadge(ctx, img.badge, LOGOS.y + dy);   // the badge field (none when empty)
   ctx.drawImage(img.logo, LOGOS.x, LOGOS.y + 3 + dy, LOGOS.logoW, LOGOS.logoH);
   ctx.restore();
 }

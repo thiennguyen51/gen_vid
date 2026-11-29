@@ -7,6 +7,8 @@ import { THEMES, palette, type Role, type ThemeId } from './layout';
    Sizes shrink so the longest row fits the text column; each banner sets how long its rows / how many may be (limits). */
 /** logo / service badge and colour set: one value for the whole clip (the end of a portrait clip takes them too) */
 export const logoField = (url = '/momo/logo.png') => clipWide(image('Logo / huy hiệu dịch vụ', url));
+/** the MoMo kit's service badge beside the momo logo (cover, step, end): one for the whole clip, empty = none */
+export const badgeField = (url = '/momo/placeholder/badge.svg') => clipWide(image('Huy hiệu dịch vụ (cạnh logo momo, dùng chung cả clip; trống = không có)', url));
 export const themeField = (id: ThemeId) =>
   clipWide(choice('Bộ màu (chip + nền)', id, (Object.keys(THEMES) as ThemeId[]).map(value => { const p = palette(value); return { value, label: THEMES[value].label, swatch: [p.chip, p.band, p.bg] }; })));
 

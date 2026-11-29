@@ -7,7 +7,7 @@
    superseded). "Chỉ cho tôi" opens the place (ClipBuilder's handler: tab, block) and outlines the one place to act (an
    element marked data-coach="…": the timeline for a drag, a button with a ring closing in on it); "Bỏ qua" hides that tip for this clip; the user can switch the tips off (kept in this browser). */
 import { useSyncExternalStore } from 'react';
-import type { RegisteredScene, SceneKind, Values } from './scenes/_kit/types';
+import type { Field, RegisteredScene, SceneKind, Values } from './scenes/_kit/types';
 import { TEMP_TITLE } from './components/TemplatePreview';
 import { topics as libraryTopics } from 'virtual:library';
 
@@ -15,7 +15,7 @@ export type CoachTab = 'preset' | 'template' | 'asset' | 'library';
 export type Tip = {
   /** the same while the same thing is missing (per block: "<rule>:<block key>") */
   id: string;
-  /** **…** marks names as written on screen */
+  /** **…** marks names as written on screen; {play}: the play button's icon (as drawn on it) */
   text: string;
   /** said once it is done (none: the message just goes) */
   done?: string;
@@ -72,18 +72,19 @@ function topicOf(blocks: CoachBlock[]) {
   return libraryTopics.find(t => said.includes(fold(t).split(' & ')[0]));
 }
 /** fields of a block still showing the template's sample text / placeholder pictures (their labels; pictures marked) */
-export function sampleFields(b: CoachBlock): { label: string; image: boolean }[] {
-  const cfg = b.scene.config ?? {}, out: { label: string; image: boolean }[] = [];
+export type SampleField = { key: string; label: string; image: boolean; f: Field };
+export function sampleFields(b: CoachBlock): SampleField[] {
+  const cfg = b.scene.config ?? {}, out: SampleField[] = [];
   const hasVideo = Object.entries(cfg).some(([k, f]) => f.type === 'video' && b.values[k]);
   for (const [k, f] of Object.entries(cfg)) {
     if (f.shared) continue;
     const v = b.values[k] ?? '';
     if (f.type === 'text') {
       if (!v || /^\d+(\.\d+)?$/.test(v) || /^Bước \d+$/.test(v)) continue;
-      if (v === f.default || v === TEMP_TITLE) out.push({ label: short(f.label), image: false });
+      if (v === f.default || v === TEMP_TITLE) out.push({ key: k, label: short(f.label), image: false, f });
     } else if (f.type === 'image' || f.type === 'images' || f.type === 'shots') {
       if (hasVideo && VIDEO_FALLBACK.has(k)) continue;
-      if (v.includes('/placeholder/')) out.push({ label: short(f.label), image: true });
+      if (v.includes('/placeholder/')) out.push({ key: k, label: short(f.label), image: true, f });
     }
   }
   return out;
@@ -129,27 +130,42 @@ export function coachTips(s: CoachState): Tip[] {
   }
   if (free.length) tips.push({ id: 'unused', text: `Còn ${free.length} đoạn clip chưa dùng (${list(free.map(c => c.label.split(' · ')[0]))}). Kéo từng đoạn xuống **timeline**, hoặc bấm **+ Thêm tất cả** trong tab **Asset**.`,
     done: 'Đã dùng hết các đoạn clip', show: { tab: 'asset' }, target: 'timeline' });
+  // the Inspector, one field at a time: sample text / pictures (block after block), the colour set, the service badge
   const topic = topicOf(ok);
   for (const b of ok) {
-    const f = sampleFields(b), names = list(f.map(x => x.label));
-    // sample pictures: "Chỉ cho tôi" also opens the Library, filtered by the topic the clip's text names
-    const lib = f.some(x => x.image) ? { show: { library: { topic: topic ?? '' } } } : {};
-    const where = f.some(x => x.image) ? ` — kéo hình từ tab **Library**${topic ? ` (lọc sẵn chủ đề **${topic}**)` : ''} hoặc Asset vào ô hình` : '';
-    if (f.length) tips.push({ id: `sample:${b.key}`, done: `Đã sửa nội dung ${b.label}`, ...open(b,
-      { text: `Sửa ${names} của **${b.label}** ở **Inspector**${where}.`, target: 'insp-inputs', ...lib },
-      `**${b.label}** còn chữ / hình mẫu: ${names}.`) });
+    const fs = sampleFields(b), names = list(fs.map(x => x.label));
+    for (const x of fs) {
+      const lim = x.f.type === 'text' && (x.f.maxChars || x.f.maxLines)
+        ? ` (tối đa ${[x.f.maxChars && `${x.f.maxChars} ký tự mỗi dòng`, x.f.maxLines && `${x.f.maxLines} dòng`].filter(Boolean).join(', ')})` : '';
+      const was = x.f.type === 'text' ? (b.values[x.key] ?? '').split('\n')[0] : '';
+      tips.push({ id: `sample:${b.key}:${x.key}`, done: `Đã sửa ${x.label} của ${b.label}`, ...open(b, x.image
+        // a sample picture: "Chỉ cho tôi" also opens the Library, filtered by the topic the clip's text names
+        ? { text: `Đổi hình ô **${x.label}** của **${b.label}**: kéo một hình từ tab **Library**${topic ? ` (lọc sẵn chủ đề **${topic}**)` : ''} hoặc từ Asset thả vào ô này.`,
+            target: `field:${x.key}`, show: { library: { topic: topic ?? '' } } }
+        : { text: `Sửa ô **${x.label}** của **${b.label}** trong Inspector: thay chữ mẫu "${was.length > 30 ? was.slice(0, 30) + '…' : was}" bằng nội dung thật${lim}.`, target: `field:${x.key}` },
+        `**${b.label}** còn ${fs.length} ô mẫu: ${names}.`) });
+    }
   }
   const themedAll = ok.filter(b => b.scene.config?.theme?.shared);
   const themed = themedAll.find(b => b.key === s.selected) ?? themedAll[0];   // the selected block if it has the colour set
   if (themed && !('theme' in s.shared))
     tips.push({ id: 'theme', done: 'Đã chọn bộ màu', ...open(themed,
-      { text: `Chọn ở mục **Bộ màu** trong Inspector — mọi block của clip đổi theo. Giữ màu mặc định thì bấm Bỏ qua.`, target: 'insp-inputs' },
+      { text: `Chọn **bộ màu** ở mục **Bộ màu (chip + nền)** trong Inspector: bấm thử từng bộ, preview đổi ngay, mọi block của clip đổi theo. Giữ màu mặc định thì bấm Bỏ qua.`, target: 'field:theme' },
       `Chọn **bộ màu** cho cả clip.`) });
+  // the service badge / logo beside the momo logo (clip-wide), still the sample picture
+  const badgeOf = (b: CoachBlock) => Object.entries(b.scene.config ?? {}).find(([k, f]) => f.shared && f.type === 'image' && (k === 'badge' || k === 'logo') && (b.values[k] ?? '').includes('/placeholder/'))?.[0];
+  const badged = ok.filter(b => badgeOf(b)), withBadge = badged.find(b => b.key === s.selected) ?? badged[0];
+  if (withBadge) {
+    const k = badgeOf(withBadge)!, label = short(withBadge.scene.config![k].label);
+    tips.push({ id: 'badge', done: 'Đã sửa huy hiệu', ...open(withBadge,
+      { text: `Thả huy hiệu dịch vụ của bạn vào ô **${label}** (cạnh logo momo, dùng chung cả clip) — kéo từ Asset hoặc Library. Không cần huy hiệu thì xoá trống ô.`, target: `field:${k}` },
+      `Thay **huy hiệu dịch vụ** cạnh logo momo (đang là hình mẫu).`) });
+  }
   // last, and said only when nothing else is left (the store drops it otherwise — skipped tips count as done)
   if (!s.working && !s.exported && ok.length)
     tips.push({ id: 'export', done: 'Đã xuất video', press: true, ...(s.previewed
       ? { text: `Ưng rồi thì bấm **🎬 Xuất video** để tải file MP4 (giữ tab mở trong lúc xuất).`, target: 'export' }
-      : { text: `Clip đã đủ nội dung (${ok.length} block · ${s.total.toFixed(1)}s). Bấm **▶** xem lại cả clip một lượt trước khi xuất.`, target: 'play' }) });
+      : { text: `Clip đã đủ nội dung (${ok.length} block · ${s.total.toFixed(1)}s). Bấm nút phát {play} dưới preview để xem lại cả clip một lượt trước khi xuất.`, target: 'play' }) });
   return tips;
 }
 
@@ -206,7 +222,7 @@ export function showTip(tip: Tip) {
     for (const el of document.querySelectorAll('.coach-hl')) el.classList.remove('coach-hl');
     const el = tip.target ? document.querySelector<HTMLElement>(`[data-coach="${CSS.escape(tip.target)}"]`) : null;
     if (!el) return;
-    el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    el.scrollIntoView({ block: 'center', inline: 'nearest' });   // centred: clear of a panel's sticky header
     void el.offsetWidth; el.classList.add('coach-hl');
     setTimeout(() => el.classList.remove('coach-hl'), 4200);
     if (tip.press) ring(el);

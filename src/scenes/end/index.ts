@@ -15,6 +15,6 @@ export default defineScene({
   config,
   Dom: Scene,
   draw,
-  assets: { pattern: ASSET.pattern, card: ASSET.card, logo: ASSET.logo, badge: ASSET.badge },
+  assets: { pattern: ASSET.pattern, card: ASSET.card, logo: ASSET.logo },
   derived: v => momoImages(v.theme, ['pattern', 'card']),   // recoloured to the colour set (the Hồng set: the source pictures)
 });

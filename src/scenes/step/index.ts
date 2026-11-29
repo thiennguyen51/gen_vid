@@ -18,6 +18,6 @@ export default defineScene({
   Dom: Scene,
   draw,
   fonts: ['400 86px "Momo Trust Display"', '400 58px "Momo Trust Sans"'],
-  assets: { pattern: ASSET.pattern, card: ASSET.card, logo: ASSET.logo, badge: ASSET.badge },
+  assets: { pattern: ASSET.pattern, card: ASSET.card, logo: ASSET.logo },
   derived: v => momoImages(v.theme, ['pattern', 'card']),   // recoloured to the colour set (the Hồng set: the source pictures)
 });

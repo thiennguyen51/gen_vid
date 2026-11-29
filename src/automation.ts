@@ -115,7 +115,7 @@ function describeTemplate(id: string) {
   return {
     ...listTemplates().find(x => x.id === id),
     fields: Object.entries(s.config ?? {}).map(([name, f]) => ({
-      name, type: f.type, label: f.label,
+      name, type: f.type, label: f.label, ...(f.shared ? { shared: true } : {}),   // shared: one value for the whole clip (logo, badge, colour set)
       default: (f.default ?? '').length > DATA_MAX ? (f.default ?? '').slice(0, DATA_MAX) + '…' : (f.default ?? ''),
       ...(f.type === 'text' ? { multiline: !!f.multiline, ...(f.maxChars ? { maxChars: f.maxChars } : {}), ...(f.maxLines ? { maxLines: f.maxLines } : {}) } : {}),
       ...(f.type === 'shots' && (f.maxChars || f.maxLines) ? { textLimit: { maxChars: f.maxChars, maxLines: f.maxLines } } : {}),
@@ -223,12 +223,15 @@ function assetRef<K extends AssetLite['kind']>(ref: string | undefined, at: stri
 const assetUrl = (v: string, at: string) => assetRef(v, at, 'image', 'clip', 'recording')?.url ?? v;
 const r2 = (v: number) => +v.toFixed(2);
 /** the Asset tab: pictures, audio, recordings with their clips (each "asset:<id>"), and whether the timeline uses them */
+/** a picture's shape, as a hint of what it is for (the AI looks at it to be sure) */
+const shapeOf = (w: number, h: number) => w / h >= 2 ? 'ngang dài — có thể là huy hiệu / logo dịch vụ'
+  : h / w >= 1.6 ? 'dọc — có thể là ảnh chụp màn hình app' : 'vuông / ngang — hợp làm main visual, icon, minh hoạ';
 function listAssets() {
   const app = studioApp(), all = app.assets(), tl = app.timeline();
   const used = new Set([...tl.blocks.map(b => b.asset), ...tl.audio.map(a => a.asset)]);
   const ref = (a: AssetLite) => ({ ref: refOf(a.id), name: a.name, ...(used.has(a.id) ? { on_timeline: true } : {}) });
   return {
-    images: all.flatMap(a => a.kind === 'image' ? [{ ...ref(a), size: a.w ? `${a.w}×${a.h}` : undefined, library: a.library || undefined }] : []),
+    images: all.flatMap(a => a.kind === 'image' ? [{ ...ref(a), size: a.w ? `${a.w}×${a.h}` : undefined, ...(a.w ? { shape: shapeOf(a.w, a.h) } : {}), library: a.library || undefined }] : []),
     audio: all.flatMap(a => a.kind === 'audio' ? [{ ...ref(a), duration: r2(a.dur) }] : []),
     recordings: all.flatMap(a => a.kind !== 'recording' ? [] : [{
       ref: refOf(a.id), name: a.name, duration: r2(a.dur),
@@ -249,7 +252,7 @@ async function assetImages(refs: string[], h: number) {
 }
 /** what to do next on the clip, by priority — the tips of "Bước tiếp theo" (coach.ts), as plain text */
 function nextSteps() {
-  const tips = currentTips().map((t, i) => ({ order: i + 1, todo: t.text.replace(/\*\*/g, ''), ...(t.wait ? { waiting: true } : {}) }));
+  const tips = currentTips().map((t, i) => ({ order: i + 1, todo: t.text.replace(/\*\*/g, '').replace(/ ?\{play\}/g, ''), ...(t.wait ? { waiting: true } : {}) }));
   return { steps: tips, note: tips.length ? 'Việc đầu tiên là việc nên làm ngay; người dùng có thể đã bỏ qua vài việc (không còn trong danh sách).' : 'Không còn việc nào — clip đã xuất xong.' };
 }
 /** the timeline: frame, blocks (template, asset, edited inputs), audio, clip-wide inputs */

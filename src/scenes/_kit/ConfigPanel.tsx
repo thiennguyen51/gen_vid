@@ -22,7 +22,7 @@ export function ConfigPanel({ config, values, onChange, onReset, title = 'Config
       {Object.entries(config).map(([k, f0]) => {
         const f = defaults && k in defaults ? { ...f0, default: defaults[k] } as Field : f0;
         return (
-          <div key={k} className={'sc-field' + (f.type === 'images' || f.type === 'boxes' || f.type === 'shots' || f.type === 'data' ? ' wide' : '')}>
+          <div key={k} data-coach={`field:${k}`} className={'sc-field' + (f.type === 'images' || f.type === 'boxes' || f.type === 'shots' || f.type === 'data' ? ' wide' : '')}>
             <label className="sc-field-l">{f.label} <code>{k}</code>{edited?.has(k) && <span className="sc-edited">đã sửa</span>}</label>
             <FieldInput f={f} value={values[k] ?? ''} values={values} onChange={v => onChange(k, v)} />
           </div>

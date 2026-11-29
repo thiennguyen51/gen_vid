@@ -27,7 +27,10 @@ export async function POST(req: Request) {
   try { user = userConfig(req); } catch (e) { return Response.json({ error: (e as Error).message }, { status: 400 }); }
   const m: Mode = user?.provider ?? mode();
   try {
-    if (m === 'mock') return Response.json(mockReply(messages));
+    if (m === 'mock') {   // a moment to "think", as a real model takes: the page shows the turn coming
+      await new Promise(r => setTimeout(r, 600 + Math.random() * 600));
+      return Response.json(mockReply(messages));
+    }
     return Response.json(m === 'anthropic' ? await anthropicReply(SYSTEM, TOOLS, messages, user ?? {}) : await openaiReply(SYSTEM, TOOLS, messages, user ?? {}));
   } catch (e) {
     const status = (e as { status?: number })?.status;

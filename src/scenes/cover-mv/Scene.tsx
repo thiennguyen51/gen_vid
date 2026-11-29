@@ -15,7 +15,7 @@ export function Scene({ t, values: v }: SceneProps<Values>) {
       <Khung tl={t} />
       <MainVisual url={v.mv} tl={t} />
       <TextRows rows={rows} tl={t} />
-      <Logos tl={t} />
+      <Logos tl={t} badge={v.badge} />
       <Bands tl={t} mv />
     </div>
     </MomoLookContext.Provider>

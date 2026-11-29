@@ -258,6 +258,8 @@ figcaption{font-size:11px;color:var(--mute);text-align:center;margin-top:3px}
 .ai-coach small .asset-x{margin-left:auto}
 .ai-coach b{color:var(--mm)}
 .ai-coach.wait{background:#fff8e6;border-color:#f1d48a}
+.ai-ico-play{display:inline-grid;place-items:center;width:18px;height:18px;margin:0 2px;border-radius:50%;background:var(--mm);vertical-align:-3px}   /* = .play (scenes/_kit/scenes.css), small */
+.ai-ico-play svg{width:9px;height:9px}
 .ai-coach-acts{display:flex;align-items:center;gap:12px}
 .ai-coach-done{align-self:flex-start;font-size:12px;color:#2e8b57;padding:2px 4px}
 .coach-hl.coach-hl{outline:2px solid var(--mm2);outline-offset:-2px;animation:coach-pulse .7s ease-in-out 6}
@@ -268,7 +270,7 @@ figcaption{font-size:11px;color:var(--mute);text-align:center;margin-top:3px}
 .ai-box{height:min(86vh,820px)}
 .tag-demo{font-size:11px;font-weight:600;color:var(--mute);border:1px dashed var(--line);border-radius:99px;padding:1px 8px}
 .ai-in{display:flex;flex-direction:column;gap:8px}
-.ai-in textarea{width:100%;resize:vertical;min-height:110px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;font:13.5px/1.5 var(--f)}
+.ai-in textarea{width:100%;resize:vertical;min-height:64px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;font:13.5px/1.5 var(--f)}
 .ai-in textarea:focus{outline:none;border-color:var(--mm2)}
 .ai-in{border-radius:14px;transition:background .15s}
 .ai-in.over{background:var(--pink2);outline:2px dashed var(--mm2);outline-offset:4px}
@@ -281,12 +283,11 @@ figcaption{font-size:11px;color:var(--mute);text-align:center;margin-top:3px}
 .ai-chip em{flex:none;font-style:normal;color:var(--mute);font-variant-numeric:tabular-nums}
 .ai-chip button{flex:none;border:0;background:none;color:var(--mute);cursor:pointer;font-size:11px;padding:2px 4px}
 .ai-chip button:hover{color:var(--mm)}
-.ai-out{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:10px}
+.ai-out{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}   /* the conversation, the prompt box under it */
 .ai-view{width:auto;flex:none}
 .ai-view button{flex:none;padding:5px 12px;font-size:12px}
 .ai-out pre,.ai-empty{flex:1;min-height:0;overflow:auto;margin:0;padding:12px 14px;border-radius:12px;white-space:pre-wrap;word-break:break-word}
 .ai-text{background:var(--pink2);font:13.5px/1.6 var(--f)}
-.ai-json{background:#1f1d22;color:#f3e9ef;font:12px/1.55 ui-monospace,Menlo,monospace}
 .ai-empty{background:var(--pink2);color:var(--mute);font-size:13px}
 .btn.sm{padding:7px 12px;border-radius:9px;font-size:13px}
 .st-panel{min-height:0;display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
@@ -398,12 +399,27 @@ figcaption{font-size:11px;color:var(--mute);text-align:center;margin-top:3px}
 .ai-q{align-self:flex-end;max-width:85%;padding:8px 12px;border-radius:12px 12px 2px 12px;background:var(--mm);color:#fff;font-size:13.5px;line-height:1.5;white-space:pre-wrap}
 .ai-q small{display:block;opacity:.8;font-size:11.5px;margin-top:2px}
 .ai-a{padding:8px 12px;border-radius:12px;background:var(--pink2);font-size:13.5px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
-.ai-tool{border:1px solid var(--line);border-radius:10px;font-size:12px;background:#fff}
-.ai-tool summary{cursor:pointer;padding:6px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ai-tool summary code{color:var(--mute);font-size:11.5px}
-.ai-tool.s-err b{color:#c0392b}
+/* the answer being typed out: a blinking caret at its end */
+.ai-caret{display:inline-block;width:2px;height:1em;margin-left:1px;vertical-align:-2px;background:var(--mm);animation:ai-caret .8s steps(1) infinite}
+@keyframes ai-caret{50%{opacity:0}}
+/* a tool call: one line of what is being done (the error under it) */
+.ai-tool{display:flex;flex-direction:column;gap:2px;padding:2px 4px;font-size:12px;color:var(--mute)}
+.ai-tool b{font-weight:500}
+.ai-tool.s-err b,.ai-tool span{color:#c0392b}
 .ai-tool.s-ok b{color:#1e7a46}
-.ai-tool pre{margin:0;padding:8px 10px;max-height:260px;overflow:auto;background:#1f1d22;color:#f3e9ef;border-radius:0 0 10px 10px;font:11.5px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-word}
+/* the switches of the Ask AI bar (Gợi ý, Debug) */
+.ai-toggle{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute);cursor:pointer;user-select:none}
+.ai-toggle input{position:absolute;opacity:0;pointer-events:none}
+.ai-toggle i{position:relative;width:30px;height:17px;border-radius:9px;background:#d9d4dc;transition:background .15s}
+.ai-toggle i::after{content:"";position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:transform .15s}
+.ai-toggle input:checked + i{background:var(--mm)}
+.ai-toggle input:checked + i::after{transform:translateX(13px)}
+.ai-toggle input:focus-visible + i{outline:2px solid var(--mm2);outline-offset:2px}
+/* Debug on: the call opens on its input / result */
+.ai-tool.dbg{padding:0;border:1px solid var(--line);border-radius:10px;background:#fff}
+.ai-tool.dbg summary{cursor:pointer;padding:6px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ai-tool.dbg code{color:var(--mute);font-size:11px}
+.ai-tool.dbg pre{margin:0;padding:8px 10px;max-height:260px;overflow:auto;background:#1f1d22;color:#f3e9ef;border-radius:0 0 10px 10px;font:11.5px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-word}
 .ai-vid{width:100%;max-height:340px;border-radius:10px;background:#000}
 .ai-wait,.ai-meta{color:var(--mute);font-size:12px}
 .ai-err{color:#c0392b;font-size:12.5px;white-space:pre-wrap}

@@ -15,7 +15,7 @@ export function Scene({ t, values: v }: SceneProps<Values>) {
       <Card tl={t} />
       <Icon3D url={v.icon} tl={t} />
       <TextRows rows={rows} tl={t} />
-      <Logos tl={t} />
+      <Logos tl={t} badge={v.badge} />
       <Bands tl={t} mv={false} />
     </div>
     </MomoLookContext.Provider>

@@ -36,7 +36,7 @@ export function Scene({ t, values: v }: SceneProps<Values>) {
           <TextRows rows={T.second!} tl={t - swap! - HEAD_SWAP} reveal={SWAP_IN} out={out} />
         </>
       )}
-      <Logos tl={9} />
+      <Logos tl={9} badge={v.badge} />
     </div>
     </MomoLookContext.Provider>
   );
