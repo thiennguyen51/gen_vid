@@ -10,6 +10,7 @@ export default defineScene({
     + 'vòng sóng khi hiện / khi bấm (2 lần), icon dịch vụ hiện theo 3 đợt và trôi (quỹ đạo đo từng khung), cuối cùng '
     + 'vòng tròn mở ra cảnh tiếp theo. Tuỳ chọn bàn tay chạm như Post 1. 1080×1920, 7 s.',
   kind: 'cover',
+  group: 'cover-text',
   isNew: true,             // from src/scenes_extra
   width: 1080,
   height: 1920,

@@ -1,32 +1,84 @@
-/* Step 1 "Nhu cầu": what the clip is about (product, purpose, description), how long, which frames — the AI builds the
-   timeline from it. All fields at once; the submit button waits for the required ones (`missing`). HDSD can take the
-   screen recordings / screenshots here (optional — they go into the assets, recordings are cut first). */
+/* Step 1 "Nhu cầu": what the clip is about (product, purpose), how it is built (AI picks the chain of scenes, or the user
+   picks a preset in the gallery — PresetGallery, centre), the description, how long, which frames — the AI builds the
+   timeline from it. The submit button waits for the required ones (`missing`). A preset that no longer fits the purpose /
+   duration / frame is dropped (`keepPreset`). HDSD can take the screen recordings / screenshots here (optional — they go
+   into the assets, recordings are cut first). */
 import { useRef, useState } from 'react';
 import { topics } from 'virtual:library';
-import { PURPOSES, type Purpose } from '../lib/scenarios';
-import { AI_DURATION } from '../lib/aiPlan';
+import { BUMPER_MAX, PURPOSES, presetOfPurpose, scenarioById, type Purpose, type Scenario } from '../lib/scenarios';
+import { AI_DURATION, scenarioFits } from '../lib/aiPlan';
 import type { Asset } from '../types';
 import type { FrameId } from './ClipBuilder';
 import './flow.css';
 
-export type Need = { product: string; purpose: Purpose | ''; description: string; duration: number; frames: FrameId[] };
-export const EMPTY_NEED: Need = { product: '', purpose: '', description: '', duration: 0, frames: [] };
+/** ai: the model picks the chain of scenes among the purpose's · preset: the user picked one (`preset`, a scenario id) */
+export type BuildMode = 'ai' | 'preset';
+export type Need = { product: string; purpose: Purpose | ''; mode: BuildMode | ''; preset: string; description: string; duration: number; frames: FrameId[] };
+export const EMPTY_NEED: Need = { product: '', purpose: '', mode: '', preset: '', description: '', duration: 0, frames: [] };
 /** the frame edited in the studio: Ngang before Dọc (Vuông: later) */
 export const primaryFrame = (frames: FrameId[]): FrameId => frames.includes('ngang') ? 'ngang' : 'doc';
-/** the field the guide stands next to: the first one still empty, else the submit button (data-nf of the form) */
-export type NeedSpot = 'product' | 'purpose' | 'description' | 'duration' | 'frames' | 'files' | 'submit';
-export const nextSpot = (n: Need): NeedSpot => !n.product ? 'product' : !n.purpose ? 'purpose' : !n.description.trim() ? 'description'
+/** the frame the presets are shown / checked in: the primary one, Ngang before any is chosen */
+export const galleryFrame = (frames: FrameId[]): FrameId => frames.length ? primaryFrame(frames) : 'ngang';
+/** the field the guide stands next to: the first one still empty, else the submit button (data-nf of the form / gallery).
+    The description is required for the AI mode only: a preset without one is built from its templates' sample texts. */
+export type NeedSpot = 'product' | 'purpose' | 'mode' | 'preset' | 'description' | 'duration' | 'frames' | 'files' | 'submit';
+export const nextSpot = (n: Need): NeedSpot => !n.product ? 'product' : !n.purpose ? 'purpose' : !n.mode ? 'mode'
+  : n.mode === 'preset' && !n.preset ? 'preset' : n.mode === 'ai' && !n.description.trim() ? 'description'
   : !n.duration ? 'duration' : !n.frames.length ? 'frames' : 'submit';
-export const missing = (n: Need) => [!n.product && 'Product', !n.purpose && 'Mục đích', !n.description.trim() && 'Mô tả', !n.duration && 'Duration', !n.frames.length && 'Kích thước'].filter(Boolean) as string[];
+export const missing = (n: Need) => [!n.product && 'Product', !n.purpose && 'Mục đích', !n.mode && 'Cách dựng',
+  n.mode === 'preset' && !n.preset && 'Preset', n.mode === 'ai' && !n.description.trim() && 'Mô tả', !n.duration && 'Duration', !n.frames.length && 'Kích thước'].filter(Boolean) as string[];
+/** built without the AI: a preset with no description (its templates' own sample texts) */
+export const sampleOnly = (n: Need) => n.mode === 'preset' && !!n.preset && !n.description.trim();
 
-const EXAMPLES = [
-  'Hướng dẫn thanh toán hoá đơn điện trên MoMo: mở app, chọn Hoá đơn, chọn Điện, nhập mã khách hàng, bấm Thanh toán. Nhấn mạnh tính năng nhắc hạn hằng tháng.',
-  'Hướng dẫn bật thanh toán ưu tiên bằng Ví Trả Sau trên MoMo.',
-];
 /** the shortest clip a how-to fits in */
-const GUIDE_MIN = 15;
+export const GUIDE_MIN = 15;
+const FRAME_SHORT: Record<FrameId, string> = { ngang: 'Ngang', doc: 'Dọc' };
+/** why a preset cannot be used now ('' = it can): no template of the frame, a bumper only at 6 s, the others not at 6 s */
+export function presetIssue(sc: Scenario, frame: FrameId, duration: number): string {
+  if (!scenarioFits(sc, frame)) return `chưa có template khung ${FRAME_SHORT[frame]}`;
+  if (sc.id === 'bumper') return duration > BUMPER_MAX ? 'chỉ dùng cho 6s' : '';
+  if (duration && duration <= BUMPER_MAX) return sc.purposes.includes('guide') ? `HDSD cần ít nhất ${GUIDE_MIN}s` : 'chỉ dùng cho clip ≥ 15s';
+  return '';
+}
+/** the need with its preset dropped when it no longer fits the purpose / duration / frame */
+export function keepPreset(n: Need): Need {
+  const sc = n.preset ? scenarioById(n.preset) : undefined;
+  return n.preset && (!sc || !presetOfPurpose(n.preset, n.purpose) || presetIssue(sc, galleryFrame(n.frames), n.duration)) ? { ...n, preset: '' } : n;
+}
+/** a preset card clicked: preset mode with it; the purpose follows its group, a bumper sets 6 s */
+export function pickPreset(n: Need, id: string): Need {
+  const sc = scenarioById(id);
+  if (!sc) return n;
+  return { ...n, mode: 'preset', preset: id,
+    purpose: presetOfPurpose(id, n.purpose) ? n.purpose : sc.purposes[0],
+    duration: id === 'bumper' && !n.duration ? BUMPER_MAX : n.duration };
+}
+
+/** sample descriptions, per purpose */
+const EXAMPLES: Record<Purpose, string[]> = {
+  guide: [
+    'Hướng dẫn thanh toán hoá đơn điện trên MoMo: mở app, chọn Hoá đơn, chọn Điện, nhập mã khách hàng, bấm Thanh toán. Nhấn mạnh tính năng nhắc hạn hằng tháng.',
+    'Hướng dẫn bật thanh toán ưu tiên bằng Ví Trả Sau trên MoMo.',
+  ],
+  ads: [
+    'Giảm 50% khi thanh toán hoá đơn điện qua MoMo trong tháng 12, tối đa 30.000đ. Áp dụng cho khách hàng thanh toán lần đầu.',
+    'Nạp điện thoại qua MoMo hoàn tiền 10%, từ 1/12 đến 31/12.',
+  ],
+  product: [
+    'Ví Trả Sau của MoMo: mua trước trả sau, miễn lãi tới 45 ngày, hạn mức tới 5 triệu, đăng ký trong 1 phút.',
+    'Cuối tháng hay quên đóng tiền điện? Bật nhắc hạn hoá đơn trên MoMo, tới hạn là có thông báo, thanh toán 1 chạm.',
+  ],
+  internal: [
+    'Vinh danh team Payment: tính năng chuyển tiền nhanh đạt 10 triệu lượt dùng trong tháng 11. Cảm ơn cả team đã nỗ lực!',
+    'Thông báo: Year End Party 2026 tổ chức tối 20/12 tại GEM Center. Đăng ký trước 10/12 qua form nội bộ, dress code trắng – hồng.',
+  ],
+};
 const SIZES: { id: FrameId | 'vuong'; label: string; soon?: boolean }[] = [
   { id: 'ngang', label: 'Ngang 16:9' }, { id: 'doc', label: 'Dọc 9:16' }, { id: 'vuong', label: 'Vuông 1:1', soon: true },
+];
+const MODES: { id: BuildMode; label: string; sub: string }[] = [
+  { id: 'ai', label: '✨ AI Suggest Flow', sub: 'AI chọn đường dây hợp mô tả' },
+  { id: 'preset', label: '📋 Chọn Preset có sẵn', sub: 'Bạn chọn một đường dây' },
 ];
 const ICON: Record<Asset['kind'], string> = { clip: '🎬', image: '🖼', audio: '♪' };
 
@@ -39,9 +91,11 @@ type Props = { need: Need; onNeed: (n: Need) => void; busy: boolean; err: string
 
 export function NeedForm({ need, onNeed, busy, err, onFiles, uploads, splitting, notice, onNoticeClose, reading, warn, onSubmit, onCancel, submitLabel }: Props) {
   const [over, setOver] = useState(false), fileEl = useRef<HTMLInputElement>(null);
-  const set = (x: Partial<Need>) => onNeed({ ...need, ...x });
-  const guide = need.purpose === 'guide';
+  const set = (x: Partial<Need>) => onNeed(keepPreset({ ...need, ...x }));
+  const guide = need.purpose === 'guide', chosen = need.preset ? scenarioById(need.preset) : undefined;
   const pickPurpose = (p: Purpose) => set({ purpose: p, ...(p === 'guide' && need.duration && need.duration < GUIDE_MIN ? { duration: 0 } : {}) });
+  const pickMode = (m: BuildMode) => set({ mode: m, ...(m === 'ai' ? { preset: '' } : {}) });
+  const examples = EXAMPLES[need.purpose || 'guide'];
   const toggleFrame = (f: FrameId) => set({ frames: need.frames.includes(f) ? need.frames.filter(x => x !== f) : [...need.frames, f] });
   const ready = !missing(need).length && !busy && !splitting;
 
@@ -57,19 +111,37 @@ export function NeedForm({ need, onNeed, busy, err, onFiles, uploads, splitting,
 
       <div className="nf-card" data-nf="purpose">
         <span className="nf-lab" id="nf-purpose">Mục đích</span>
-        <div className="seg" role="group" aria-labelledby="nf-purpose">
+        <div className="seg nf-grid2" role="group" aria-labelledby="nf-purpose">
           {PURPOSES.map(p => <button key={p.id} className={need.purpose === p.id ? 'on' : ''} aria-pressed={need.purpose === p.id} disabled={busy} onClick={() => pickPurpose(p.id)}>{p.label}</button>)}
         </div>
       </div>
 
-      <div className="nf-card" data-nf="description">
-        <label className="nf-lab" htmlFor="nf-desc">Mô tả</label>
-        <textarea id="nf-desc" className="nf-txt" rows={5} value={need.description} disabled={busy} placeholder={'vd: ' + EXAMPLES[0]}
-          onChange={e => set({ description: e.target.value })}
-          onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && ready) onSubmit(); }} />
-        <div className="nf-row">
-          {EXAMPLES.map((x, i) => <button key={i} className="lnk" disabled={busy} onClick={() => set({ description: x })}>Ví dụ {i + 1}</button>)}
+      <div className="nf-card">
+        <div className="nf-sub" data-nf="mode">
+          <span className="nf-lab" id="nf-mode">Cách dựng</span>
+          <div className="nf-modes" role="group" aria-labelledby="nf-mode">
+            {MODES.map(m => (
+              <button key={m.id} className={'nf-mode' + (need.mode === m.id ? ' on' : '')} aria-pressed={need.mode === m.id} disabled={busy} onClick={() => pickMode(m.id)}>
+                <b>{m.label}</b><span>{m.sub}</span>
+              </button>
+            ))}
+          </div>
+          {need.mode === 'preset' && (chosen
+            ? <div className="nf-pick on">Đã chọn: <b>{chosen.name}</b><span>đổi ở khung bên phải</span></div>
+            : <div className="nf-pick">Chọn một đường dây ở khung bên phải →</div>)}
         </div>
+        {need.mode && (
+          <div className="nf-sub nf-desc" data-nf="description">
+            <label className="nf-lab" htmlFor="nf-desc">{need.mode === 'preset' ? 'Mô tả (không bắt buộc)' : 'Mô tả'}</label>
+            <textarea id="nf-desc" className="nf-txt" rows={5} value={need.description} disabled={busy}
+              placeholder="AI sẽ propose nội dung từ mô tả của bạn"
+              onChange={e => set({ description: e.target.value })}
+              onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && ready) onSubmit(); }} />
+            <div className="nf-row">
+              {examples.map((x, i) => <button key={i} className="lnk" disabled={busy} onClick={() => set({ description: x })}>Ví dụ {i + 1}</button>)}
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="nf-card" data-nf="duration">

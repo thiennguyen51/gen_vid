@@ -9,6 +9,7 @@ export default defineScene({
     + '1–2 dòng chữ giữa khung trên ảnh minh hoạ. Mỗi phần chữ hiện hồng rồi về đen, nhích lên 48 px; chip mở từ giữa, chữ trắng '
     + 'trồi lên trong chip; chữ viết tay hiện trái → phải (lớp mờ 45 % rồi đậm). Rời đi: cắt. 4 s.',
   kind: 'content',
+  group: 'flow-default',
   ai: 'Một câu ngắn 1–2 dòng (có chip hoặc chữ viết tay) trên ảnh nền phủ kín khung. Dùng liền nhau 2–5 cảnh để kể chuyện / nêu từng ý.',
   isNew: true,             // from src/scenes_extra
   leave: 'fade',         // exit: dip to black (leave.ts) — chip / bullet boxes would stay behind leaving text

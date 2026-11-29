@@ -117,10 +117,17 @@ export type DrawFn<V = Values> = (ctx: CanvasRenderingContext2D, t: number, imag
 /** Where a scene can be used when building a clip: opening cover, full-frame clip, one step, a scene of its own
     (content: callout, notification…, takes no automatic inputs), closing end. */
 export type SceneKind = 'cover' | 'clip' | 'step' | 'content' | 'end';
+/** where the template is listed in the studio's Template tab (section · sub-group — labels and order in groups.ts):
+    Cover: cover-text "Only Text" · cover-default "Default" · cover-other "Other" ·
+    In Flow: flow-raw "Raw Source" · flow-default "Default" · flow-mockup "Mock Up" ·
+    Ending: end-animation "Animation" · end-cta "CTA" · end-mockup "Mock up UI" */
+export type SceneGroup = 'cover-text' | 'cover-default' | 'cover-other' | 'flow-raw' | 'flow-default' | 'flow-mockup' | 'end-animation' | 'end-cta' | 'end-mockup';
 
 export type SceneDef<V = Values> = {
   title: string;
   kind?: SceneKind;         // listed as a template of that kind (no kind = only in the scene gallery)
+  /** its sub-group in the Template tab (missing = the default of its kind, see groups.ts) — must sit in the section of its kind */
+  group?: SceneGroup;
   /** for "Ask AI": what the scene is for and when to use it, in a sentence or two (Vietnamese — it is sent to the model
       with the scene's kind, length and input fields). No `ai` = the AI is not offered this template. A scene that only
       suits one campaign says so ("CHỈ cho …"). */

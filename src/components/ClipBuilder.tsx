@@ -1,5 +1,6 @@
 /* The studio (the whole page): the final clip as blocks of templates the user puts together, plus an audio track.
-   Three steps (`step`, owned by App): need — left panel = the need form (`needPanel`) · edit — left panel = DetailPanel
+   Three steps (`step`, owned by App): need — left panel = the need form (`needPanel`), centre = `needPreview` (the preset
+   gallery) in place of the preview · edit — left panel = DetailPanel
    (tabs Template / Text / Stock / Music of the selected block, back to the form, on to Render) · render — no left
    panel, `renderPanel` in place of the preview (every frame, export).
    Centre, Preview: the whole clip played block after block (canvas versions, as exported) with the audio ·
@@ -35,13 +36,15 @@ export const TEMPLATE_MIME = 'application/x-momo-template';
 /** the frame of the clip: every block's template must have this size */
 export const FRAMES = { ngang: { w: 1920, h: 1080, label: 'Ngang 16:9' }, doc: { w: 1080, h: 1920, label: 'Dọc 9:16' } } as const;
 export type FrameId = keyof typeof FRAMES;
-/** exactly the frame's size */
+/** exactly the frame's size — the only templates LISTED in a frame (Template tab, "+" picker, a new block's default):
+    square ones are not offered in Ngang / Dọc */
 export const sameSize = (sc: { width: number; height: number } | undefined, f: FrameId) => !!sc && sc.width === FRAMES[f].w && sc.height === FRAMES[f].h;
-/** a template usable in the frame: its size, or square (centred, black bars above / below or left / right — letterbox) */
+/** a template that PLAYS in the frame: its size, or square (centred, black bars above / below or left / right — letterbox) —
+    a square block already on the timeline keeps playing and exporting */
 export const fitsFrame = (sc: { width: number; height: number } | undefined, f: FrameId) => !!sc && (sameSize(sc, f) || sc.width === sc.height);
-/** the first template of a kind for a frame: same size before square, the clip's own before banners */
+/** the first template of a kind for a new block in a frame: the frame's size only (never square), the clip's own before banners */
 export const firstFor = <S extends { id: string; width: number; height: number }>(list: S[], f: FrameId) => {
-  const ok = list.filter(sc => fitsFrame(sc, f)), rank = (sc: S) => (sameSize(sc, f) ? 0 : 2) + (sc.id.startsWith('banner-') ? 1 : 0);
+  const ok = list.filter(sc => sameSize(sc, f)), rank = (sc: S) => sc.id.startsWith('banner-') ? 1 : 0;
   return [...ok].sort((a, b) => rank(a) - rank(b))[0]?.id ?? null;
 };
 const KINDS: [SceneKind, string][] = [['cover', 'Cover · mở đầu'], ['clip', 'Clip · video toàn khung'], ['step', 'Bước'], ['content', 'Nội dung · cảnh riêng'], ['end', 'End · kết']];
@@ -54,6 +57,7 @@ type Props = {
   /** clip-wide fields the user chose (logo, colour set…) */
   shared: Values;
   onShared: (v: Values) => void;
+  /** another template for a block (same section of the Template tab): the block takes its kind too */
   onTemplate: (key: string, sceneId: string) => void;
   /** add a block with this template (cover → first, end → last, step → before a trailing end) */
   onAdd: (kind: SceneKind, sceneId: string, index?: number) => void;
@@ -91,8 +95,10 @@ type Props = {
   /** the main frame: every edit is made in it */
   frame: FrameId;
   step: 'need' | 'edit' | 'render';
-  /** left panel of step need (the need form) · centre of step render (every frame, export) */
+  /** left panel of step need (the need form) · centre of step need (the preset gallery) · centre of step render (every
+      frame, export) */
   needPanel: ReactNode;
+  needPreview: ReactNode;
   renderPanel: ReactNode;
   /** the guide, rendered once over the page */
   mascot: ReactNode;
@@ -133,7 +139,7 @@ export function ClipBuilder(p: Props) {
   /** the blocks that play: templates of the clip's frame (others are shown, flagged, and skipped) */
   const segs = playable(all, p.frame);
   const total = segs.reduce((s, g) => s + g.dur, 0);
-  const ofFrame = (k: SceneKind) => scenesOfKind(k).filter(sc => fitsFrame(sc, p.frame));
+  const ofFrame = (k: SceneKind) => scenesOfKind(k).filter(sc => sameSize(sc, p.frame));   // "+" picker: no square template
   const scale = Math.max(total, 1);                 // seconds across the track width
   const { t, setT, playing, setPlaying } = useClock(total || 1, false);
   const [sel, setSel] = useState<string | null>(null), [selAud, setSelAud] = useState<string | null>(null);   // a block · an audio item
@@ -284,10 +290,10 @@ export function ClipBuilder(p: Props) {
       )}
 
       {/* centre: the whole clip, as exported · Render: every frame */}
-      {p.step === 'render' ? p.renderPanel : (
+      {p.step === 'render' ? p.renderPanel : p.step === 'need' ? <main className="st-panel st-pv pg-host">{p.needPreview}</main> : (
       <main className="st-panel st-pv">
         <div className="st-pv-stage">
-          {!segs.length && <div className={'cb-fit' + (p.frame === 'doc' ? ' doc' : '')}><div className="cb-empty" style={{ aspectRatio: `${F.w} / ${F.h}` }}>Clip trống · {F.label}<br /><span className="hint">{p.step === 'need' ? 'Điền nhu cầu bên trái — AI sẽ dựng clip ở đây' : 'Kéo template (tab Template) hoặc hình / clip (tab Stock) vào timeline'}</span></div></div>}
+          {!segs.length && <div className={'cb-fit' + (p.frame === 'doc' ? ' doc' : '')}><div className="cb-empty" style={{ aspectRatio: `${F.w} / ${F.h}` }}>Clip trống · {F.label}<br /><span className="hint">Kéo template (tab Template) hoặc hình / clip (tab Stock) vào timeline</span></div></div>}
           {segs.length > 0 && (
             <div className={'cb-fit' + (p.frame === 'doc' ? ' doc' : '')}>
               <Fit w={F.w} h={F.h}>

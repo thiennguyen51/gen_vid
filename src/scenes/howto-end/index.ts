@@ -8,6 +8,7 @@ export default defineScene({
   title: 'Góp ý · Kết (máy bay giấy + 2 headline)',
   description: 'Theo SUPPORT/howto.mp4 17.64–24 s: khung minh hoạ nở ra toàn khung (nền tia xanh), phong bì bật ra giữa khung, máy bay giấy bay vào đỡ phong bì rồi cả hai bay vọt sang phải; minh hoạ toàn khung (1.16 s); khung thu về bên phải với headline "MoMo lắng nghe" (chữ viết tay hiện dần, từng dòng hồng → đen) rồi cắt sang "Ý tưởng hay / MoMo tặng quà ngay" (4.16 s).',
   kind: 'end',
+  group: 'end-animation',
   ai: 'Kết kiểu "MoMo lắng nghe — gửi góp ý nhận quà": 2 headline + minh hoạ. Chỉ cho nội dung xin góp ý / phản hồi.',
   isNew: true,             // from src/scenes_extra
   width: 1920,

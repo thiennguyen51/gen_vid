@@ -51,6 +51,36 @@ Cuối mỗi bước có 0.75s rời đi (`STEP_OUT`, `phoneOut`, `patternBack` 
 
 Template chỉ nhận những trường mà `config` của nó khai báo; trường còn lại dùng mặc định của template. Scene không có `kind` chỉ hiện trong danh sách scene.
 
+## Nhóm trong tab Template của studio (`group`)
+Tab Template chia template thành 3 phần, mỗi phần có các nhóm nhỏ. Mỗi template **tự khai báo nhóm của nó** bằng `group` trong `index.ts`
+(ngay dưới `kind`) — muốn chuẩn hoá lại thì chỉ sửa đúng dòng đó. Tên nhóm, thứ tự và nhóm mặc định nằm ở [_kit/groups.ts](_kit/groups.ts)
+(`SECTIONS`, `GROUPS`, `groupOf(scene)`, `sectionOf(scene)`).
+
+| Phần | `group` | Tên hiện | Dùng cho | `kind` |
+|---|---|---|---|---|
+| Cover | `'cover-text'` | Only Text | chỉ có chữ | `cover` |
+| Cover | `'cover-default'` | Default | chữ + ảnh | `cover` |
+| Cover | `'cover-other'` | Other | loại đặc biệt | `cover` |
+| In Flow | `'flow-raw'` | Raw Source | source chiếu nguyên khung, không đặt trong mockup (clip toàn khung, chú thích / thông báo đè lên) | `clip`, `content` |
+| In Flow | `'flow-default'` | Default | cảnh nội dung | `content` |
+| In Flow | `'flow-mockup'` | Mock Up | source đặt trong khung điện thoại / UI | `step`, `content` |
+| Ending | `'end-animation'` | Animation | logo / hiệu ứng kết | `end` |
+| Ending | `'end-cta'` | CTA | kêu gọi hành động | `end` |
+| Ending | `'end-mockup'` | Mock up UI | kết bằng giao diện app | `end` |
+
+`group` phải thuộc đúng phần của `kind` (cover → Cover, content / step / clip → In Flow, end → Ending) — `group` sai phần bị bỏ qua
+(template vào nhóm mặc định của `kind`, console báo khi dev); scene không có `kind` không hiện trong tab dù có `group`. Thiếu `group` thì template vào nhóm
+mặc định của `kind`: cover → Default, content → Default, step → Mock Up, clip → Raw Source, end → Animation.
+
+Trong studio: bấm 1 template **cùng phần** với scene đang chọn là đổi template của scene đó, kể cả khác `kind` (vd. Bước → notice, Clip →
+kudos) — block đổi theo `kind` mới (nhãn "Bước n" / "Clip n" / "Cảnh n", ô tự điền, asset). Asset (đoạn clip / ảnh màn hình) mà `kind` mới
+không dùng vẫn được giữ trên block: đổi lại template cũ là có lại. Chỉ block `clip` (đoạn clip) và `step` (clip / ảnh màn hình) nhận
+asset của block; template `content` — kể cả trong Raw Source — dùng hình / video riêng của nó (tab Stock).
+
+Mỗi khung (Ngang 1920×1080, Dọc 1080×1920) chỉ **liệt kê** template đúng kích thước của nó — template vuông (`width === height`) không hiện
+trong tab Template, nút "+" của timeline, và không được chọn làm template mặc định cho block mới; block vuông đã có trên timeline vẫn phát
+và xuất bình thường (viền đen).
+
 ## Config — người dùng sửa chữ, ảnh, màu
 Khai báo trong `config.ts`:
 ```ts

@@ -10,6 +10,7 @@ export default defineScene({
   title: 'End · logo momo (dọc)',
   description: 'Kết clip dọc 9:16 theo bố cục banner dọc: nền + sóng theo bộ màu của clip, vạch "momo" mép phải; logo dịch vụ mờ đi, logo momo bay ra giữa rồi 2 hàng "mo" nảy như bản ngang. 3 s.',
   kind: 'end',
+  group: 'end-animation',
   ai: 'Kết clip dọc bằng logo MoMo. Không có chữ.',
   width: 1080,
   height: 1920,

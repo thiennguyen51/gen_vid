@@ -9,6 +9,7 @@ export default defineScene({
   title: 'Banner · dọc 1080×1920',
   description: 'Theo new_templates/*Banner11_Motion_Dọc: logo trên cùng, chữ, card giữa khung. Mép trên card hạ 432 → 720 trong khi ảnh thu từ ×1.58 về góc dưới phải; chữ, chip như bản ngang. 9 s.',
   kind: 'cover',            // a banner can open a clip of its frame
+  group: 'cover-default',
   ai: 'Mở đầu dọc kiểu banner: logo, tiêu đề có chip, ảnh chính. Dài 9 giây.',
   width: 1080,
   height: 1920,

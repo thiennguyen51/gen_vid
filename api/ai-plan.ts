@@ -18,8 +18,8 @@
    load it as is.
 
    mode "plan": one call — read the description (a brief), choose the scenario that fits among the ones of the purpose
-                (1–2, or the bumper for a 6 s clip — src/lib/scenarios.ts: each a chain of beats, each beat with its goal
-                and the scenes that can play it), write for each beat one scene with the inputs of its template, and pick
+                (the bumper for a 6 s clip; only the preset the user chose when `scenario_chosen` is set —
+                src/lib/scenarios.ts: each a chain of beats, each beat with its goal and the scenes that can play it), write for each beat one scene with the inputs of its template, and pick
                 a colour theme. One plan. What each scene is for and which inputs it takes comes with the scene (its `ai`
                 text and config, src/scenes/<id>/). src/lib/aiPlan.ts does the rest: checking, pictures, timing, the timeline.
    mode "fix" : stage 5's rewrite — texts that are over their template's limits come back shorter. */
@@ -37,7 +37,7 @@ const PLAN_RULES = `Bạn là đạo diễn của MoMo Studio. Từ nhu cầu c�
 
 Dữ liệu gửi kèm:
 - "product": chủ đề / sản phẩm người dùng chọn — đây là dịch vụ clip nói về.
-- "purpose": mục đích của clip (ví dụ khuyến mãi, hướng dẫn sử dụng, giới thiệu tính năng).
+- "purpose": mục đích của clip (hướng dẫn sử dụng, quảng cáo khuyến mãi, thông tin sản phẩm hoặc truyền thông nội bộ).
 - "description": mô tả của người dùng.
 - "scenarios": các kịch bản được phép (thường chỉ có 1–2). Mỗi kịch bản có "when" (dùng khi nào) và "beats" — chuỗi các nhịp của câu chuyện, theo đúng thứ tự. Mỗi nhịp có "goal" (nhịp này phải làm gì, viết thế nào) và "templates" (các template được phép dùng cho nhịp đó).
 - "templates": mô tả từng template — "use" (dùng cho việc gì), "seconds" (dài bao lâu), "fields" (các ô của nó).
@@ -45,7 +45,7 @@ Dữ liệu gửi kèm:
 
 Cách làm:
 1. Đọc "product", "purpose" và mô tả, ghi "brief". "service" là dịch vụ / tính năng cụ thể trong mô tả, thuộc chủ đề "product"; mô tả không nói rõ thì lấy chính "product".
-2. Chọn MỘT kịch bản trong "scenarios" có "when" khớp nhất (thường chỉ có 1–2 kịch bản).
+2. Chọn MỘT kịch bản trong "scenarios" có "when" khớp nhất. Có "scenario_chosen" thì người dùng đã tự chọn kịch bản đó: dùng đúng nó (kể cả khi "when" không khớp hẳn), đi đủ các nhịp của nó.
 3. Đi qua các nhịp của kịch bản theo thứ tự. Mỗi nhịp một cảnh (nhịp ghi "scenes" thì theo số đó; nhịp "optional" chỉ thêm khi mô tả có nội dung cho nó). Mỗi cảnh: chọn MỘT template trong "templates" của nhịp đó — cái có "use" hợp nội dung nhất — và viết "inputs" làm đúng "goal" của nhịp.
 4. Clip hướng dẫn: thao tác không cần bấm (ví dụ "mở app") không phải là bước. "steps_count" có số thì có đúng chừng đó bước, viết theo các ảnh màn hình "Bước N" kèm theo; là null thì lấy bước từ mô tả (nhiều nhất "max_steps").
 5. Kịch bản "bumper" (clip rất ngắn, khoảng 6 giây): chỉ 1 cảnh mở màn, thêm 1 cảnh kết chốt thông điệp nếu mô tả có nội dung cho nó; không có cảnh logo cuối. Chữ thật ngắn — một thông điệp, đọc trong 2–3 giây.
@@ -93,6 +93,7 @@ function messagesOf(body: Record<string, unknown>, vision: boolean): Message[] |
   const data = {
     product: str(body.product, 120), purpose: str(body.purpose, 60), description, frame: body.frame, duration: body.duration,
     steps_count: typeof body.steps_count === 'number' ? body.steps_count : null, max_steps: typeof body.max_steps === 'number' ? body.max_steps : 6,
+    ...(typeof body.scenario_chosen === 'string' ? { scenario_chosen: str(body.scenario_chosen, 60) } : {}),
     pictures: Array.isArray(body.pictures) ? body.pictures : [],
     scenarios: Array.isArray(body.scenarios) ? body.scenarios : [],
     templates: body.templates,

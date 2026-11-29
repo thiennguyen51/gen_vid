@@ -20,6 +20,8 @@ import { config } from './config';
 
 export default defineScene({
   title: ${JSON.stringify(title)},
+  // kind: 'content',          // bỏ comment để thành template của studio: 'cover' | 'clip' | 'step' | 'content' | 'end'
+  // group: 'flow-default',    // nhóm của nó trong tab Template (phải cùng phần với kind) — xem src/scenes/_kit/groups.ts
   width: 1920,
   height: 1080,
   duration: 3,

@@ -1,30 +1,46 @@
 /* Step 2 of the studio, "Chi tiết" (left panel): the selected scene and the clip, in 4 tabs —
-   Template: the clip's colour set, the templates of the frame in 3 groups (click: swap the selected scene's template when
-             same kind, else preview · drag / double-click: add), then the selected scene's speed and exit ·
+   Template: the clip's colour set, the selected scene's speed and exit (one compact block), then the templates of the frame
+             (exactly its size — no square one) in 3 sections Cover / In Flow / Ending, each split into sub-groups
+             (_kit/groups.ts), as thumbnails (TemplateThumb — click: play its animation + swap the selected scene's template
+             when in the same section, even of another kind · "+" / drag / double-click: add). Selecting a scene folds the
+             other sections and scrolls its tile into view ·
    Text: the text fields of the selected scene · Stock: its asset and pictures, uploads, Library ·
    Music: the audio track (volume, speed of the selected item), upload.
    Header: back to the need form · footer: on to Render. Edits apply at once (no draft). */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { sceneById, scenesOfKind } from '../scenes/_kit/registry';
-import { CanvasStage, Fit, useClock, useSceneResources } from '../scenes/_kit/stage';
-import { defaultValues, durationOf, type Field, type RegisteredScene, type SceneKind, type Values } from '../scenes/_kit/types';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { SCENES, sceneById } from '../scenes/_kit/registry';
+import { GROUPS, SECTIONS, groupOf, sectionLabel, sectionOf, type SectionId } from '../scenes/_kit/groups';
+import { type Field, type RegisteredScene, type SceneGroup, type SceneKind, type Values } from '../scenes/_kit/types';
 import { THEMES } from '../scenes/_banner/layout';
 import { AUDIO_SPEED, VOLUME, clampAudioSpeed, clampVolume } from '../lib/exportVideo';
 import { TemplateInputs, editedFields, type AiInputs } from './TemplateInputs';
 import { LibraryPanel } from './LibraryPanel';
 import { GroupHead } from './Collapse';
-import { FRAMES, SPEED, TEMPLATE_MIME, clampSpeed, fitsFrame, sharedOf, type AssetRef, type AudioClip, type ClipBlock, type FrameId } from './ClipBuilder';
+import { TemplateThumb } from './TemplateThumb';
+import { FRAMES, SPEED, clampSpeed, sameSize, sharedOf, type AssetRef, type AudioClip, type ClipBlock, type FrameId } from './ClipBuilder';
 import type { Seg } from './clipStage';
 import './flow.css';
 
 export type DetailTab = 'template' | 'text' | 'stock' | 'music';
 const TABS: [DetailTab, string][] = [['template', 'Template'], ['text', 'Text'], ['stock', 'Stock'], ['music', 'Music']];
 
-/** groups of the Template tab (In Flow: every scene between the cover and the end) */
-export const GROUPS: { id: 'cover' | 'flow' | 'end'; label: string; kinds: SceneKind[] }[] = [
-  { id: 'cover', label: 'Cover', kinds: ['cover'] }, { id: 'flow', label: 'In Flow', kinds: ['content', 'step', 'clip'] }, { id: 'end', label: 'Ending', kinds: ['end'] },
-];
-const groupOf = (k: SceneKind) => GROUPS.find(g => g.kinds.includes(k))!;
+/** the templates listed in a frame, per section and sub-group (empty sub-groups / sections left out): exactly the
+    frame's size — a square template is not offered in Ngang / Dọc (a square block already on the timeline still plays,
+    and its own template is listed anyway, as in TemplateSelect: its "đang dùng" tile) */
+function sectionsIn(frame: FrameId, usingId: string | null) {
+  const byGroup = new Map<SceneGroup, RegisteredScene[]>();
+  for (const sc of SCENES) {
+    const g = groupOf(sc);
+    if (g && (sameSize(sc, frame) || sc.id === usingId)) byGroup.set(g, [...byGroup.get(g) ?? [], sc]);
+  }
+  return SECTIONS.map(sec => {
+    const groups = sec.groups.flatMap(id => byGroup.get(id)?.length ? [{ id, list: byGroup.get(id)! }] : []);
+    return { ...sec, groups, count: groups.reduce((n, g) => n + g.list.length, 0) };
+  }).filter(sec => sec.count > 0);
+}
+
+/** a click on a tile waits this long before swapping the selected scene's template: a double-click (add) cancels it */
+const SWAP_DELAY = 280;
 
 const fmt = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 const AiTag = () => <span className="sc-ai"><b>AI</b></span>;
@@ -72,48 +88,59 @@ type Props = {
   onApply: () => void;
 };
 
-/** preview under the template list: the template played in a loop with its own sample inputs (+ the clip's logo / colour set) */
-function TemplateBox({ scene, kind, wide, onAdd, onClose }: { scene: RegisteredScene; kind: SceneKind; wide: Values; onAdd: () => void; onClose: () => void }) {
-  const values = { ...defaultValues(scene.config), ...sharedOf(scene.id, wide) }, key = JSON.stringify(values);
-  const stable = useRef({ key, values }); if (stable.current.key !== key) stable.current = { key, values };
-  const v = stable.current.values, res = useSceneResources(scene, v), dur = durationOf(scene, v);
-  const { t, playing, setPlaying } = useClock(dur, true);
-  useEffect(() => setPlaying(true), []);   // one box per template (keyed): its resources are loaded for that template only
-  return (
-    <div className="cb-tbox">
-      <div className={'cb-tbox-pv' + (scene.height > scene.width ? ' doc' : '')} draggable onClick={() => setPlaying(!playing)} title="Bấm để phát / dừng · kéo vào timeline để thêm đúng chỗ"
-        onDragStart={e => { e.dataTransfer.setData(TEMPLATE_MIME, `${kind}|${scene.id}`); e.dataTransfer.effectAllowed = 'copy'; }}>
-        <Fit w={scene.width} h={scene.height}>
-          <CanvasStage scene={scene} t={t} values={v} images={res.images} videos={res.videos} ready={res.ready} />
-        </Fit>
-      </div>
-      <div className="cb-tbox-i">
-        <b>{scene.title}{scene.isNew && <em className="tag-new">New</em>}<button className="lnk asset-x" onClick={onClose} title="Đóng xem trước">✕</button></b>
-        <span>{dur.toFixed(1)}s</span>
-      </div>
-      <button className="btn pri sm" onClick={onAdd}>+ Thêm vào timeline</button>
-    </div>
-  );
-}
-
 export function DetailPanel(p: Props) {
   const { cur, frame, wide } = p, F = FRAMES[frame];
   // the AI's values count only while its template is in use (a template swap is an edit)
   const ai0 = cur ? p.aiOf(cur.b.key) : undefined, ai = cur && ai0?.sceneId === cur.b.sceneId ? ai0 : undefined;
-  /** template picked for preview (another kind than the selected scene's, or no scene selected) */
-  const [tpl, setTpl] = useState<{ kind: SceneKind; id: string } | null>(null);
-  const tplScene = tpl && fitsFrame(sceneById(tpl.id), frame) ? sceneById(tpl.id)! : null;
-  /** open groups: the selected scene's group opens by itself */
+  /** the thumbnail playing its animation ("<kind>|<id>"; one at a time) */
+  const [playing, setPlaying] = useState<string | null>(null);
+  useEffect(() => { if (p.tab !== 'template') setPlaying(null); }, [p.tab]);
+  /** open sections: selecting a scene opens its section and folds the others (its swap candidates) —
+      adjusted during render, so the commit below already has the final layout to scroll in */
   const [open, setOpen] = useState<Set<string>>(() => new Set(['cover']));
-  const curGroup = cur ? groupOf(cur.b.kind).id : null;
-  useEffect(() => { if (curGroup) setOpen(s => s.has(curGroup) ? s : new Set(s).add(curGroup)); }, [curGroup, cur?.b.key]);
+  const curSection: SectionId | null = cur ? sectionOf(cur.scene) : null, curKey = cur?.b.key ?? null;
+  const [openFor, setOpenFor] = useState<string | null>(null);
+  if (curKey !== openFor) { setOpenFor(curKey); if (curSection) setOpen(new Set([curSection])); }
   const toggle = (g: string) => setOpen(s => { const n = new Set(s); if (n.has(g)) n.delete(g); else n.add(g); return n; });
   const audioFile = useRef<HTMLInputElement>(null);
+  /** the Template tab's scrolling list: a newly selected scene's tile scrolls into view, with the headings above it when
+      they fit (section header, else its sub-group's heading, else the tile alone — a tall Dọc tile) */
+  const tplBody = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const body = tplBody.current, el = body?.querySelector<HTMLElement>('.tt.tt-use');
+    if (!body || !el) return;
+    const v = body.getBoundingClientRect(), r = el.getBoundingClientRect(), pad = 8;
+    const top = [el.closest('.cb-tgroup'), el.closest('.tt-sub')]
+      .map(x => x?.getBoundingClientRect().top).find(t => t != null && r.bottom - t + 2 * pad <= v.height) ?? r.top;
+    if (top < v.top + pad) body.scrollTop += top - v.top - pad;
+    else if (r.bottom > v.bottom - pad) body.scrollTop += Math.min(r.bottom - v.bottom + pad, top - v.top - pad);
+  }, [curKey, p.tab]);
 
-  const pickTemplate = (kind: SceneKind, id: string) => {
-    if (cur && cur.b.kind === kind) { if (cur.b.sceneId !== id) p.onTemplate(cur.b.key, id); setTpl(null); }
-    else setTpl(t => t?.id === id ? null : { kind, id });
+  /** click on a thumbnail: same section as the selected scene (Cover / In Flow / Ending — the kind may differ: App makes
+      the block that kind) → plays, and its template becomes this one (by mouse: after SWAP_DELAY, unless a double-click —
+      add — follows); else play / stop it (clicking the playing one stops it) */
+  const swapTimer = useRef(0);
+  useEffect(() => () => window.clearTimeout(swapTimer.current), []);
+  const pickTemplate = (kind: SceneKind, id: string, pointer: boolean) => {
+    const key = kind + '|' + id;
+    window.clearTimeout(swapTimer.current);
+    if (cur && curSection && sectionOf(sceneById(id)) === curSection && cur.b.sceneId !== id) {
+      const bk = cur.b.key;
+      setPlaying(key);
+      if (pointer) swapTimer.current = window.setTimeout(() => live.current.p.onTemplate(bk, id), SWAP_DELAY);
+      else p.onTemplate(bk, id);
+    } else setPlaying(k => k === key ? null : key);
   };
+  const addTemplate = (kind: SceneKind, id: string) => { window.clearTimeout(swapTimer.current); p.onAdd(kind, id); setPlaying(kind + '|' + id); };
+  // the tiles are memoized: stable callbacks that call the latest handlers, a clip-wide value set that changes only with its content
+  const live = useRef({ p, pickTemplate, addTemplate }); live.current = { p, pickTemplate, addTemplate };
+  const onPick = useCallback((k: SceneKind, id: string, pointer: boolean) => live.current.pickTemplate(k, id, pointer), []);
+  const onAddTpl = useCallback((k: SceneKind, id: string) => live.current.addTemplate(k, id), []);
+  const onStop = useCallback((k: SceneKind, id: string) => setPlaying(x => x === k + '|' + id ? null : x), []);
+  const wideKey = JSON.stringify(wide);
+  const wideM = useMemo(() => wide, [wideKey]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const usingId = cur?.b.sceneId ?? null;
+  const sections = useMemo(() => sectionsIn(frame, usingId), [frame, usingId]);
   const noScene = (what: string) => <div className="dp-empty hint">Chọn một scene trên timeline để {what}.</div>;
   const nEdited = cur ? editedFields(cur.b.sceneId, cur.b.auto, p.edits[cur.b.key] ?? {}).size : 0;
   const inputs = cur ? { ...p.edits[cur.b.key], ...sharedOf(cur.b.sceneId, wide) } : {};
@@ -139,69 +166,67 @@ export function DetailPanel(p: Props) {
       </div>
 
       {p.tab === 'template' && (
-        <>
-          <div className="st-panel-b dp-body">
-            <div className="dp-sec">
-              <div className="dp-lab">Bộ màu cả clip{p.aiTheme && p.aiTheme === p.theme && <AiTag />}</div>
-              <div className="dp-themes">
-                {Object.entries(THEMES).map(([id, t]) => (
-                  <button key={id} className={p.theme === id ? 'on' : ''} title={t.label} aria-label={t.label} aria-pressed={p.theme === id}
-                    style={{ background: `linear-gradient(135deg,${t.chip} 50%,${t.bg} 50%)` }} onClick={() => p.onTheme(id)} />
+        <div ref={tplBody} className="st-panel-b dp-body">
+          <div className="dp-sec">
+            <div className="dp-lab">Bộ màu cả clip{p.aiTheme && p.aiTheme === p.theme && <AiTag />}</div>
+            <div className="dp-themes">
+              {Object.entries(THEMES).map(([id, t]) => (
+                <button key={id} className={p.theme === id ? 'on' : ''} title={t.label} aria-label={t.label} aria-pressed={p.theme === id}
+                  style={{ background: `linear-gradient(135deg,${t.chip} 50%,${t.bg} 50%)` }} onClick={() => p.onTheme(id)} />
+              ))}
+            </div>
+          </div>
+          {cur && (
+            <div className="dp-sec dp-scene">
+              <div className="dp-scene-h">
+                <span className="dp-lab">Scene đang chọn · {cur.b.label}</span>
+                <span className="hint">
+                  {cur.scene.title} · {cur.dur.toFixed(1)}s{cur.speed !== 1 ? ` (gốc ${cur.natural.toFixed(1)}s)` : ''}{nEdited ? ` · ${nEdited} ô đã sửa` : ''}
+                </span>
+              </div>
+              <div className="dp-scene-row">
+              <label className="cb-asset cb-speedrow">
+                <span>Tốc độ</span>
+                <input type="range" min={Math.log2(SPEED.min)} max={Math.log2(SPEED.max)} step={.01} value={Math.log2(cur.speed)}
+                  onChange={e => p.onSpeed(cur.b.key, clampSpeed(2 ** Number(e.target.value)))} />
+                <b>×{cur.speed}</b>
+                {cur.speed !== 1 && <button className="lnk" onClick={() => p.onSpeed(cur.b.key, 1)}>×1</button>}
+              </label>
+              {cur.scene.leave && (
+                <label className="cb-asset cb-check">
+                  <span>Chuyển cảnh</span>
+                  <input type="checkbox" checked={!!cur.b.transition} onChange={e => p.onTransition(cur.b.key, e.target.checked)} />
+                  <em>{cur.scene.leave === 'text' ? 'chữ rời đi rồi tối dần ở cuối' : 'tối dần ở cuối'}</em>
+                </label>
+              )}
+              </div>
+            </div>
+          )}
+          <div className="hint" style={{ margin: 0 }}>
+            Bấm hình: xem hiệu ứng{cur && curSection ? ` + đổi template của "${cur.b.label}" (cùng phần ${sectionLabel(curSection)})` : ''} · nút + / kéo vào timeline / bấm đúp: thêm scene · khung {F.label}
+          </div>
+          {sections.map(sec => {
+            const isOpen = open.has(sec.id), swap = !!cur && curSection === sec.id;
+            return (
+              <div key={sec.id} className="cb-tgroup">
+                <GroupHead label={sec.label} count={sec.count} open={isOpen} onToggle={() => toggle(sec.id)} />
+                {isOpen && sec.groups.map(g => (
+                  <div key={g.id} className="tt-sub">
+                    <div className="tt-sub-h" title={GROUPS[g.id].about}>{GROUPS[g.id].label}<em>{g.list.length}</em></div>
+                    <div className="tt-grid">{g.list.map(sc => {
+                      const k = sc.kind!, using = cur?.b.sceneId === sc.id, key = k + '|' + sc.id;
+                      return (
+                        <TemplateThumb key={key} scene={sc} kind={k} wide={wideM} playing={playing === key}
+                          using={using} ai={using && ai?.sceneId === sc.id} swap={swap} other={!!cur && !swap}
+                          onPick={onPick} onAdd={onAddTpl} onStop={onStop} />
+                      );
+                    })}</div>
+                  </div>
                 ))}
               </div>
-            </div>
-            <div className="hint" style={{ margin: 0 }}>
-              {cur ? `Bấm template cùng loại để đổi template của "${cur.b.label}"` : 'Bấm để xem trước'} · kéo vào timeline (hoặc bấm đúp) để thêm · khung {F.label}
-            </div>
-            {GROUPS.map(g => {
-              const list = g.kinds.flatMap(k => scenesOfKind(k).filter(sc => fitsFrame(sc, frame)).map(sc => ({ k, sc })));
-              if (!list.length) return null;
-              const isOpen = open.has(g.id);
-              return (
-                <div key={g.id} className="cb-tgroup">
-                  <GroupHead label={g.label} count={list.length} open={isOpen} onToggle={() => toggle(g.id)} />
-                  {isOpen && <div className="cb-tnames">{list.map(({ k, sc }) => {
-                    const using = cur?.b.sceneId === sc.id, swap = !!cur && cur.b.kind === k;
-                    return (
-                      <button key={k + '|' + sc.id} className={(using ? 'on' : '') + (tplScene?.id === sc.id ? ' pv' : '') + (cur && !swap ? ' other' : '')} draggable
-                        title={(swap && !using ? 'Bấm để đổi template của scene đang chọn · ' : '') + (sc.description?.split('. ')[0] ?? '')}
-                        onClick={() => pickTemplate(k, sc.id)}
-                        onDoubleClick={() => p.onAdd(k, sc.id)}
-                        onDragStart={e => { e.dataTransfer.setData(TEMPLATE_MIME, `${k}|${sc.id}`); e.dataTransfer.effectAllowed = 'copy'; }}>
-                        {sc.title}{sc.isNew && <em className="tag-new">New</em>}{using && ai?.sceneId === sc.id && <AiTag />}
-                      </button>
-                    );
-                  })}</div>}
-                </div>
-              );
-            })}
-            {cur && (
-              <div className="dp-sec dp-scene">
-                <div className="dp-lab">Scene đang chọn · {cur.b.label}</div>
-                <div className="hint" style={{ margin: 0 }}>
-                  {cur.scene.title} · {cur.dur.toFixed(1)}s{cur.speed !== 1 ? ` (gốc ${cur.natural.toFixed(1)}s)` : ''}{nEdited ? ` · ${nEdited} ô đã sửa` : ''}
-                </div>
-                <label className="cb-asset cb-speedrow">
-                  <span>Tốc độ</span>
-                  <input type="range" min={Math.log2(SPEED.min)} max={Math.log2(SPEED.max)} step={.01} value={Math.log2(cur.speed)}
-                    onChange={e => p.onSpeed(cur.b.key, clampSpeed(2 ** Number(e.target.value)))} />
-                  <b>×{cur.speed}</b>
-                  {cur.speed !== 1 && <button className="lnk" onClick={() => p.onSpeed(cur.b.key, 1)}>×1</button>}
-                </label>
-                {cur.scene.leave && (
-                  <label className="cb-asset cb-check">
-                    <span>Chuyển cảnh</span>
-                    <input type="checkbox" checked={!!cur.b.transition} onChange={e => p.onTransition(cur.b.key, e.target.checked)} />
-                    <em>{cur.scene.leave === 'text' ? 'chữ rời đi rồi tối dần ở cuối' : 'tối dần ở cuối'}</em>
-                  </label>
-                )}
-              </div>
-            )}
-          </div>
-          {tplScene && tpl
-            ? <TemplateBox key={tplScene.id} scene={tplScene} kind={tpl.kind} wide={wide} onAdd={() => p.onAdd(tpl.kind, tplScene.id)} onClose={() => setTpl(null)} />
-            : null}
-        </>
+            );
+          })}
+        </div>
       )}
 
       {p.tab === 'text' && (

@@ -26,40 +26,45 @@ Thử với `legacy/samples/input/ScreenRecording_11-13-2026 16-32-51.mp4` → p
 ## AI dựng clip — Nhu cầu → Chi tiết → Render
 Không còn nút ✨ Ask AI hay popup 5 giai đoạn: người dùng điền nhu cầu, AI dựng thẳng một flow vào timeline, người dùng sửa từng scene rồi render. Chỉ hiện những gì người dùng đang chạm tới.
 
-**Bước 1 · Nhu cầu** — panel trái là form ([NeedForm.tsx](src/components/NeedForm.tsx)), preview và timeline trống:
+**Bước 1 · Nhu cầu** — panel trái là form ([NeedForm.tsx](src/components/NeedForm.tsx)), giữa là **gallery đường dây preset** ([PresetGallery.tsx](src/components/PresetGallery.tsx)), timeline mờ:
 
 | Ô | Giá trị |
 |---|---|
 | Product | `topics` của `public/library/tags.json` (các chủ đề của Library) |
-| Mục đích | Promotion · HDSD · Product feature |
-| Mô tả | chữ tự do — input chính của AI |
-| Duration | 6 · 15 · 30 · 60 s. HDSD: 6 s bị mờ ("HDSD cần ít nhất 15s") |
+| Mục đích | lưới 2×2: Hướng dẫn sử dụng · Ads Promotion · Product Information · Internal Comms |
+| Cách dựng | **✨ AI Suggest Flow** (AI chọn 1 đường dây trong nhóm) · **📋 Chọn Preset có sẵn** (bấm một thẻ ở gallery). Chọn xong mới hiện ô Mô tả và gallery |
+| Mô tả | chữ tự do — input chính của AI. Bắt buộc ở AI Suggest Flow; ở Preset thì **không bắt buộc** (để trống = dùng chữ, hình mẫu của template, không gọi AI) |
+| Duration | 6 · 15 · 30 · 60 s. Hướng dẫn sử dụng: 6 s bị mờ ("HDSD cần ít nhất 15s") |
 | Kích thước | chọn nhiều: Ngang · Dọc (Vuông "sắp có") |
-| Video / ảnh màn hình | chỉ khi Mục đích = HDSD, không bắt buộc — video quay màn hình được tách bước như cũ (hộp thoại duyệt cách tách) |
+| Video / ảnh màn hình | chỉ khi Mục đích = Hướng dẫn sử dụng, không bắt buộc — video quay màn hình được tách bước như cũ (hộp thoại duyệt cách tách) |
 
-**Tạo video** bấm được khi đủ các ô (mascot nói ô còn thiếu; ⌘/Ctrl + Enter trong ô Mô tả cũng gửi). Khi AI chạy, mascot hiện "AI đang dựng: …" + giai đoạn (đọc asset → viết nội dung → rút gọn chữ). AI lỗi / timeout / không chọn được kịch bản: ở lại form, giá trị giữ nguyên, mascot báo lỗi, nút đổi thành **Thử lại**.
+**Gallery** (chỉ hiện khi đã chọn Cách dựng): mỗi đường dây một thẻ — tên, một dòng mô tả, chuỗi cảnh (poster tĩnh của template đầu tiên hợp khung chính — Ngang nếu có chọn, không thì Dọc; nhịp tuỳ chọn mờ / nét đứt; nhịp lặp ghi "×n" / "mỗi bước"), tag độ dài gốc. Thẻ bị mờ kèm lý do khi không dùng được: chưa có template khung chính, Bumper chỉ cho 6 s, các đường dây khác chỉ cho ≥ 15 s. Bấm thẻ → chế độ Preset với đường dây đó (đổi Mục đích / Duration / khung làm nó không hợp thì bỏ chọn). **▶ Preview mẫu** mở popup phát thử chuỗi cảnh với chữ, hình mẫu (không gọi AI), có nút **Dùng preset này**.
+
+**Tạo video** bấm được khi đủ các ô (mascot nói ô còn thiếu; ⌘/Ctrl + Enter trong ô Mô tả cũng gửi). Khi AI chạy, mascot hiện "AI đang dựng: …" + giai đoạn (đọc asset → viết nội dung → rút gọn chữ). AI lỗi / timeout / không chọn được kịch bản: ở lại form, giá trị giữ nguyên, mascot báo lỗi, nút đổi thành **Thử lại**. Preset không có mô tả: dựng ngay tại trình duyệt (`presetDraft` → `buildPlan`), không có nhãn AI.
 
 **Bước 2 · Chi tiết** — panel trái trượt sang [DetailPanel.tsx](src/components/DetailPanel.tsx) (4 tab Template / Text / Stock / Music, xem [Giao diện](#giao-diện)). Mọi chỉnh sửa làm trên **khung chính** = Ngang nếu có chọn, không thì Dọc; sửa ở panel cập nhật preview ngay (không có bản nháp).
 - **Nhãn AI** trên ô chữ / hình / màu và trên block timeline do AI đặt. Sửa một ô → ô đó và block chứa nó mất nhãn; đổi template hay thay hình cũng là sửa. Kéo đổi thứ tự, co giãn độ dài không tính là sửa; scene tự thêm không có nhãn.
-- **← Sửa nhu cầu** trượt về form, giá trị cũ còn nguyên. Chỉ đổi Duration (không qua lại giữa 6 s và mức khác) hoặc kích thước → code co giãn lại timeline / đổi khung chính, **không gọi AI**. Đổi Product / Mục đích / Mô tả / 6 s ↔ mức khác → AI dựng lại, thay cả timeline (có sửa tay thì form cảnh báo trước).
+- **← Sửa nhu cầu** trượt về form, giá trị cũ còn nguyên. Chỉ đổi Duration (không qua lại giữa 6 s và mức khác) hoặc kích thước → code co giãn lại timeline / đổi khung chính, **không gọi AI**. Đổi Product / Mục đích / Mô tả / Cách dựng / preset / 6 s ↔ mức khác → dựng lại (AI, hoặc tại chỗ khi preset không có mô tả), thay cả timeline (có sửa tay thì form cảnh báo trước).
 - HDSD chưa có video: scene bước hiện điện thoại với màn hình giữ chỗ, mascot nhắc thả video ở tab Stock. Chữ vẫn vượt giới hạn sau một lần AI rút gọn: vẫn dựng, mascot nhắc "scene X chữ hơi dài — sửa ở tab Text".
 - Cuối panel **Áp dụng** → bước 3.
 
 **Bước 3 · Render** ([RenderStep.tsx](src/components/RenderStep.tsx)) — preview mỗi khung đã chọn, đặt cạnh nhau. Ở khung phụ mỗi scene tự đổi sang template cùng loại của khung đó (như đổi khung); scene không có template hợp khung ghi rõ "Bỏ ở khung …". **🎬 Xuất** → mỗi khung một MP4 (`<tên>-ngang.mp4`, `<tên>-doc.mp4`). **← Quay lại chỉnh** → về bước 2.
 
-**Cách AI dựng** — Mục đích → kịch bản → chuỗi nhịp → mỗi nhịp một scene:
-1. **Kịch bản** ([scenarios.ts](src/lib/scenarios.ts)): mỗi kịch bản là một cách kể chuyện — `when` (dùng khi nào), `purposes` (Mục đích nào được dùng) + chuỗi `beats` theo thứ tự; mỗi nhịp có `goal` (nhịp này phải làm gì) và `templates` (các scene được phép đóng nhịp đó, của mọi khung — scene hợp khung của clip mới được dùng). `scenariosFor` chọn kịch bản gửi model:
+**Cách AI dựng** — Mục đích → kịch bản (đường dây) → chuỗi nhịp → mỗi nhịp một scene:
+1. **Kịch bản / đường dây preset** ([scenarios.ts](src/lib/scenarios.ts)): mỗi kịch bản là một cách kể chuyện — `name`, `blurb` (dòng trên thẻ gallery), `when` (dùng khi nào, gửi model), `purposes` (nhóm Mục đích) + chuỗi `beats` theo thứ tự; mỗi nhịp có `goal` (nhịp này phải làm gì) và `templates` (các scene được phép đóng nhịp đó, của mọi khung — scene hợp khung của clip mới được dùng; đường dây dùng được ở một khung khi mọi nhịp bắt buộc có template khung đó). `repeat` (`'steps'` = một cảnh mỗi bước, số = tối đa n cảnh), `optional`, `whole` (một block Clip phát cả video quay màn hình từ đoạn đầu tới đoạn cuối), `noEnd` (không thêm End logo), `needsVideo` (AI Suggest Flow chỉ dùng khi có video).
 
-   | Mục đích | Kịch bản |
+   | Mục đích | Đường dây (chuỗi cảnh) |
    |---|---|
-   | Promotion | Khuyến mãi / Thông báo |
-   | HDSD | Hướng dẫn từng bước |
-   | Product feature | Giới thiệu tính năng, Vấn đề → Giải pháp (model chọn 1) |
-   | bất kỳ, Duration = 6 s | **Bumper 6 giây** — Mở màn (bìa chữ + hình) + Kết tuỳ chọn (chốt thông điệp), không có End logo; model tự chọn 1 hay 2 cảnh |
+   | Hướng dẫn sử dụng | **Từng bước** (Bìa → các Bước → Lưu ý tuỳ chọn → End) · **Quay màn hình từng đoạn** (mỗi đoạn một Clip toàn khung → End) · **Banner + video demo** (Banner → cả video một Clip → End) |
+   | Ads Promotion | **Khuyến mãi** (Tin chính → Chi tiết ×2 → Kêu gọi tuỳ chọn → End) · **Bumper 6s** (Mở màn → Chốt tuỳ chọn, không End logo) |
+   | Product Information | **Giới thiệu tính năng** (Mở đầu → Lợi ích ×3 → Xem trong app tuỳ chọn → Kêu gọi → End) · **Vấn đề → Giải pháp** (Vấn đề → Sản phẩm ×2 → Giải quyết + CTA → End) |
+   | Internal Comms | **Kudos / vinh danh** (Bìa → kudos-stat → kudos-photo → End) · **Thông báo nội bộ** (Bìa → Thông báo ×2 → End) · **Góp ý / khảo sát** (howto-cover → Nội dung → howto-end) · **Bách khoa** (bachkhoa-cover → Giải thích → bachkhoa-end) |
+
+   `scenariosFor` chọn kịch bản gửi model ở **AI Suggest Flow**: các đường dây của nhóm (Duration = 6 s: luôn là **Bumper 6s**, mọi nhóm). Ở **Chọn Preset có sẵn**: chỉ gửi đúng đường dây đã chọn (`AskInput.scenarioId`, prompt có `scenario_chosen`), model phải theo nó.
 
    **Thêm kịch bản / đổi scene của một nhịp: sửa file này**, không sửa prompt.
 2. **Scene tự mô tả.** `ai: '…'` trong `src/scenes/<id>/index.ts` nói scene dùng cho việc gì; loại, thời lượng và các ô input lấy từ chính định nghĩa của scene. Scene không có `ai` thì AI không được dùng.
-3. **Gửi model** ([aiPlan.ts](src/lib/aiPlan.ts) `askDraft` → `/api/ai-plan`): Product + Mục đích + mô tả + khung + thời lượng + các kịch bản hợp mục đích + các scene chúng dùng + các bộ màu (`THEMES`) + tên hình của người dùng + ảnh màn hình các bước. System prompt ([api/ai-plan.ts](api/ai-plan.ts) `PLAN_RULES`) chỉ nói cách chọn kịch bản, cách điền scene và chọn màu.
+3. **Gửi model** ([aiPlan.ts](src/lib/aiPlan.ts) `askDraft` → `/api/ai-plan`): Product + Mục đích + mô tả + khung + thời lượng + các kịch bản hợp mục đích (hoặc preset đã chọn) + các scene chúng dùng + các bộ màu (`THEMES`) + tên hình của người dùng + ảnh màn hình các bước. System prompt ([api/ai-plan.ts](api/ai-plan.ts) `PLAN_RULES`) chỉ nói cách chọn kịch bản, cách điền scene và chọn màu.
 4. **Model trả về** `brief` + **1 plan** `{ "scenario", "why", "scenes" }` + `theme` (một id trong `THEMES`); mỗi cảnh là `{ "beat": nhịp, "template": scene, "inputs": { ô: giá trị } }`. Với ô hình, model chỉ viết vài từ nói hình cần có.
 5. **Code dựng timeline** (`buildPlan`): cảnh phải thuộc đúng nhịp (scene lạ → scene đầu của nhịp), xếp theo thứ tự nhịp, nhịp bắt buộc bị bỏ sót được thêm lại từ brief; chỉnh chữ cho vừa giới hạn (còn vượt thì gửi lại model rút gọn **một lần**, `mode: "fix"`); `findPicture` tìm hình: hình người dùng đưa vào → hình theo `picture` của nhịp → hình theo chủ đề (Library, `tags.json`, hình thuộc chủ đề = Product trước); đoạn clip / ảnh màn hình gắn vào cảnh step / clip; bìa / End giữ nhịp, các block giữa chia phần còn lại của thời lượng (tốc độ ×0,5 – ×2, Clip không bị làm chậm). `theme` vào ô màu dùng chung của clip (có nhãn AI). Plan được nạp thẳng vào timeline. Chỉ đổi thời lượng thì `refitSpeeds` co giãn lại, không gọi AI.
 

@@ -8,6 +8,7 @@ export default defineScene({
   title: 'Bìa · Chữ + main visual',
   description: 'Theo legacy/design/Bìa template 1 _ có main visual.png: không card, chip riêng 1 hàng, khung góc khuyết chứa main visual, barcode 3 Bands.',
   kind: 'cover',
+  group: 'cover-default',
   ai: 'Mở đầu có ảnh chính lớn (minh hoạ / ảnh chụp): chip + tiêu đề + dòng phụ.',
   width: 1920,
   height: 1080,

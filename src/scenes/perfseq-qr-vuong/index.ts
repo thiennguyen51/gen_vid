@@ -8,6 +8,7 @@ export default defineScene({
   title: 'Perf · thẻ QR kết vuông 1200×1200',
   description: 'Techday ad 48, 14.333 – 17.2 s: card đỏ hồng trồi lên từ đáy, tiêu đề có chip (chữ chip mở từ giữa, dòng thường hồng → đen), mã QR phóng ×.72 → 1, nút CTA nổi 3D; dải "momo" bên phải, logo góc dưới.',
   kind: 'end',
+  group: 'end-cta',
   isNew: true,             // from src/scenes_extra
   width: 1200,
   height: 1200,

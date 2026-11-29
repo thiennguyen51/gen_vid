@@ -9,6 +9,7 @@ export default defineScene({
   title: 'Banner · vuông 1200×1200',
   description: 'Theo new_templates/*Banner08_Motion_Vuông: chữ phía trên, card phía dưới, logo trong góc khuyết. Card bắt đầu phủ gần hết khung, mép trên hạ dần xuống 415 (ảnh theo sau); chữ, chip như bản ngang. 9 s.',
   kind: 'cover',            // a banner can open a clip; square: fits both frames, letterboxed
+  group: 'cover-default',
   width: 1200,
   height: 1200,
   duration: DURATION.vuong,

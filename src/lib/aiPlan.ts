@@ -2,8 +2,8 @@
      1. the catalog   every scene of src/scenes that says what it is for (`ai` in its index.ts) and fits the clip's
                       frame, with its kind (cover / content / step / clip / end), its length and its input fields —
                       the scene's own definition is the format of the model's answer for it
-     2. the call      askDraft sends the product, purpose and description + the scenarios of that purpose and their
-                      scenes; the model answers with a brief, a colour set and 1 storyboard: which scene after which,
+     2. the call      askDraft sends the product, purpose and description + the scenarios of that purpose (or only the
+                      preset the user chose) and their scenes; the model answers with a brief, a colour set and 1 storyboard: which scene after which,
                       each with the inputs of its template. For a picture it only says in a few words what the scene
                       needs — findPicture picks it (the user's pictures, then the Library, the product's first)
      3. the check     inputs a template does not have are dropped, texts are tidied and re-broken to fit their limits;
@@ -18,8 +18,8 @@ import { accepts, defaultValues, durationOf, overLimit, type Field, type SceneKi
 import { THEMES, type ThemeId } from '../scenes/_banner/layout';
 import { FRAMES, SPEED, firstFor, sameSize, type FrameId } from '../components/ClipBuilder';
 import { LIB_ID, libraryName } from '../components/LibraryPanel';
-import { autoInputs } from './blockInputs';
-import { PURPOSES, scenariosFor, type Purpose, type Scenario } from './scenarios';
+import { autoInputs, clipSpan } from './blockInputs';
+import { PURPOSES, scenarioById, scenariosFor, type Purpose, type Scenario } from './scenarios';
 import type { Asset, ClipAsset, ImageAsset, VideoSource } from '../types';
 
 export const AI_DURATION = { choices: [6, 15, 30, 60], default: 15 };
@@ -30,6 +30,10 @@ const MAX_STEPS = 6, MAX_SHOTS = 12, SHOT_H = 384, DEFAULT_MAX = 160;
    own description (`description`) is a note on how it was drawn; `ai` is when to use it. Square scenes (letterboxed
    in a clip) and scenes whose content is not text + pictures have no `ai`, so they are not offered. */
 const storyTemplates = (frame: FrameId) => SCENES.filter(sc => !!sc.ai && !!sc.kind && !!sc.draw && sameSize(sc, frame)).map(sc => sc.id);
+/** the scenes of a beat the clip's frame can use, best first */
+export const beatTemplates = (ids: string[], frame: FrameId) => { const ok = new Set(storyTemplates(frame)); return ids.filter(id => ok.has(id)); };
+/** a scenario this frame can play: every beat that is not optional has a scene of the frame */
+export const scenarioFits = (sc: Scenario, frame: FrameId) => sc.beats.every(b => b.optional || beatTemplates(b.templates, frame).length > 0);
 
 /* ---------- what the model gets ---------- */
 const AI_FIELD = new Set<Field['type']>(['text', 'choice', 'image']);
@@ -89,9 +93,11 @@ async function aiShots(assets: Asset[]) {
 export type Brief = { service: string; message: string; chip: string; title: string; sub: string; steps: string[] };
 export type PlanAudio = { asset: string; start: number; volume: number };
 /** a storyboard the AI composed: its own chain of scenes, each a template of the studio with its inputs
-    step: which step of the brief a "step" / "clip" scene shows (1-based; its recording and texts come from there) */
-export type StoryScene = { sceneId: string; kind: SceneKind; step: number | null; inputs: Values };
-export type Story = { name: string; why: string; scenes: StoryScene[] };
+    step: which step of the brief a "step" / "clip" scene shows (1-based; its recording and texts come from there) ·
+    whole: a Clip scene playing the whole recording (one block, not one per cut) */
+export type StoryScene = { sceneId: string; kind: SceneKind; step: number | null; inputs: Values; whole?: boolean };
+/** id / name: the scenario it follows */
+export type Story = { id: string; name: string; why: string; scenes: StoryScene[] };
 /** theme: the colour set the model chose for the clip (an id of THEMES; null: it named none) */
 export type Draft = { brief: Brief; story: Story; theme: ThemeId | null; audio: PlanAudio[]; notes: string[]; model: string; sawImages: boolean };
 /** a text over its template's limits: where it is (plan.<i>.<field>), what it must fit */
@@ -204,26 +210,31 @@ async function call(body: unknown, signal?: AbortSignal) {
 /** a scene filled from the brief alone: its chip / title / subline, a picture of the topic */
 const fromBrief = (id: string, b: Brief) => Object.fromEntries(aiFields(id).map(([k, f]) => [k,
   f.type === 'image' ? `${b.service} ${b.chip}` : k === 'chip' ? b.chip : k === 'sub' ? b.sub : /^(title|headline)$/.test(k) ? (b.title || b.service || b.chip) : null]));
-/** product: a Library topic (its pictures come first) · purpose: picks the scenarios (with the duration: 6 s → bumper) */
-export type AskInput = { product: string; purpose: Purpose; description: string; frame: FrameId; duration: number; assets: Asset[]; sources: VideoSource[] };
+/** product: a Library topic (its pictures come first) · purpose: picks the scenarios (with the duration: 6 s → bumper) ·
+    scenarioId: the preset the user chose — the model gets only that one and must follow it */
+export type AskInput = { product: string; purpose: Purpose; description: string; frame: FrameId; duration: number; assets: Asset[]; sources: VideoSource[]; scenarioId?: string };
 const OPEN_APP = /^m[ởo]\s+(app|ứng dụng)/i;
 const isTheme = (t: string): t is ThemeId => Object.prototype.hasOwnProperty.call(THEMES, t);
 /** One call: the brief + the colour set + 1 storyboard (which scene after which, each with the inputs of its template).
     Then the rewrite of the texts that do not fit. onStage: what is running. */
 export async function askDraft(inp: AskInput, onStage: (stage: 'prepare' | 'write' | 'fix') => void, signal?: AbortSignal): Promise<Draft> {
   const F = FRAMES[inp.frame], offered = new Set(storyTemplates(inp.frame));
-  // the scenarios of the purpose this frame can play (each beat that is not optional has a scene of the frame), and the scenes they use
+  // the preset chosen, else the scenarios of the purpose (the ones made for a recording only when there is one); those this
+  // frame can play (each beat that is not optional has a scene of the frame), and the scenes they use
   const inFrame = (ids: string[]) => ids.filter(id => offered.has(id));
-  const scenarios: Scenario[] = scenariosFor(inp.purpose, inp.duration).filter(sc => sc.beats.every(b => b.optional || inFrame(b.templates).length));
+  const chosen = inp.scenarioId ? scenarioById(inp.scenarioId) : undefined;
+  if (inp.scenarioId && !chosen) throw new Error(`Không có đường dây "${inp.scenarioId}".`);
+  const pool = chosen ? [chosen] : scenariosFor(inp.purpose, inp.duration).filter(sc => !sc.needsVideo || clipsOf(inp.assets).length > 0);
+  const scenarios: Scenario[] = pool.filter(sc => scenarioFits(sc, inp.frame));
   const catalog = [...new Set(scenarios.flatMap(sc => sc.beats.flatMap(b => inFrame(b.templates))))];
-  if (!scenarios.length) throw new Error(`Chưa có kịch bản nào cho mục đích này ở khung ${F.label}.`);
+  if (!scenarios.length) throw new Error(chosen ? `Đường dây "${chosen.name}" chưa có template khung ${F.label}.` : `Chưa có kịch bản nào cho mục đích này ở khung ${F.label}.`);
   onStage('prepare');
   const shots = await aiShots(inp.assets), fixed = stepsFixed(inp.assets);
   onStage('write');
   const r = await call({
     mode: 'plan', product: inp.product, purpose: PURPOSES.find(p => p.id === inp.purpose)?.label ?? inp.purpose,
     description: inp.description, duration: inp.duration, frame: `${F.label} (${F.w}×${F.h})`,
-    steps_count: fixed || null, max_steps: MAX_STEPS,
+    steps_count: fixed || null, max_steps: MAX_STEPS, ...(chosen ? { scenario_chosen: chosen.id } : {}),
     scenarios: scenarios.map(sc => ({ id: sc.id, name: sc.name, when: sc.when, beats: sc.beats.map(b => ({
       id: b.id, goal: b.goal, templates: inFrame(b.templates),
       ...(b.repeat === 'steps' ? { scenes: 'một cảnh cho mỗi bước' } : b.repeat ? { scenes: `1–${b.repeat} cảnh` } : {}), ...(b.optional ? { optional: true } : {}),
@@ -247,7 +258,7 @@ export async function askDraft(inp: AskInput, onStage: (stage: 'prepare' | 'writ
 
   // the plan: a scenario + one scene per beat (a scene of the beat's own list), each with the inputs its template takes
   const pl = obj(d.plan ?? (Array.isArray(d.plans) ? d.plans[0] : null)), want = s(pl.scenario);
-  // only one scenario offered (bumper, HDSD, Promotion): a misspelt id still means it
+  // only one scenario offered (a preset, the bumper): a misspelt id still means it
   const sc = scenarios.find(x => x.id === want || x.name === want) ?? (scenarios.length === 1 ? scenarios[0] : undefined);
   if (!sc) throw new Error(`AI chọn kịch bản "${want}" không có trong danh sách — thử mô tả rõ hơn, hoặc gửi lại.`);
   const rows: { beat: number; scene: StoryScene }[] = [];
@@ -262,7 +273,7 @@ export async function askDraft(inp: AskInput, onStage: (stage: 'prepare' | 'writ
     const max = beat.repeat === 'steps' ? (fixed || MAX_STEPS) : beat.repeat ?? 1;
     if (rows.filter(r => r.beat === bi).length >= max) continue;
     const n = Number(x.step);
-    rows.push({ beat: bi, scene: { sceneId: id, kind: sceneById(id)!.kind!, step: Number.isInteger(n) && n >= 1 ? n : null, inputs: checkInputs(id, x.inputs, `plan.${j}`, pics, over, beat.picture) } });
+    rows.push({ beat: bi, scene: { sceneId: id, kind: sceneById(id)!.kind!, step: Number.isInteger(n) && n >= 1 ? n : null, inputs: checkInputs(id, x.inputs, `plan.${j}`, pics, over, beat.picture), ...(beat.whole ? { whole: true } : {}) } });
   }
   sc.beats.forEach((beat, bi) => {
     const ids = inFrame(beat.templates);
@@ -275,7 +286,7 @@ export async function askDraft(inp: AskInput, onStage: (stage: 'prepare' | 'writ
     }
     // a beat the model left out (and the story needs): its first scene, saying the brief
     if (beat.optional) return;
-    rows.push({ beat: bi, scene: { sceneId: ids[0], kind: sceneById(ids[0])!.kind!, step: null, inputs: checkInputs(ids[0], fromBrief(ids[0], brief), `plan.b${bi}`, pics, over, beat.picture) } });
+    rows.push({ beat: bi, scene: { sceneId: ids[0], kind: sceneById(ids[0])!.kind!, step: null, inputs: checkInputs(ids[0], fromBrief(ids[0], brief), `plan.b${bi}`, pics, over, beat.picture), ...(beat.whole ? { whole: true } : {}) } });
   });
   const scenes = rows.map((r, k) => ({ ...r, k })).sort((a, b) => a.beat - b.beat || a.k - b.k).map(r => r.scene);
   // the step scenes in order: number them, and drop the "mở app" one with the brief's
@@ -287,7 +298,7 @@ export async function askDraft(inp: AskInput, onStage: (stage: 'prepare' | 'writ
     for (const x of scenes) if (x.step) x.step--;
   }
   if (!scenes.length) throw new Error('AI không dựng được cảnh nào dùng được — thử mô tả rõ hơn, hoặc gửi lại.');
-  const story: Story = { name: sc.name, why: s(pl.why), scenes };
+  const story: Story = { id: sc.id, name: sc.name, why: s(pl.why), scenes };
 
   // audio: the first file as it is (the voice), the others under it (music)
   const audio: PlanAudio[] = own(inp.assets).flatMap((a, i) => a.kind === 'audio' ? [{ asset: a.id, start: 0, volume: i ? .3 : 1 }] : []);
@@ -304,6 +315,36 @@ export async function askDraft(inp: AskInput, onStage: (stage: 'prepare' | 'writ
     }
   }
   return { brief, story, theme, audio, notes: [...new Set(notes)], model: r.model ?? '', sawImages: !!r.sawImages };
+}
+
+/* ---------- a preset with no description: its chain with the templates' own sample texts, no AI ---------- */
+/** how many step scenes a "steps" beat gets with no recording / screenshot */
+const SAMPLE_STEPS = 2;
+/** The Draft of a preset without the AI: one scene per beat (its first template of the frame — optional beats too), a
+    "steps" beat one scene per cut clip / screenshot (else SAMPLE_STEPS), the whole-recording beat as one; each with the
+    template's own sample texts (the ones the page would put over them — a cover's temporary title — are set back to the
+    template's) and pictures. No brief, no colour set; the user's audio as askDraft puts it. buildPlan does the rest. */
+export function presetDraft(scenarioId: string, frame: FrameId, assets: Asset[]): Draft {
+  const sc = scenarioById(scenarioId);
+  if (!sc || !scenarioFits(sc, frame)) throw new Error(`Đường dây này chưa có template khung ${FRAMES[frame].label}.`);
+  const fixed = stepsFixed(assets), scenes: StoryScene[] = [];
+  /** the template's own texts where the page's automatic inputs would cover them (not a step's "Bước n" label) */
+  const sampleTexts = (id: string): Values => {
+    const t = sceneById(id)!, cfg = t.config ?? {};
+    return Object.fromEntries(Object.keys(autoInputs(t.kind!, id, undefined, undefined, 0))
+      .filter(k => cfg[k]?.type === 'text' && k !== 'label').map(k => [k, cfg[k].default ?? '']));
+  };
+  let step = 0;
+  for (const b of sc.beats) {
+    const id = beatTemplates(b.templates, frame)[0];
+    if (!id) continue;
+    const kind = sceneById(id)!.kind!, n = b.repeat === 'steps' && !b.whole ? fixed || SAMPLE_STEPS : 1;
+    for (let i = 0; i < n; i++)
+      scenes.push({ sceneId: id, kind, step: kind === 'step' || kind === 'clip' ? ++step : null, inputs: sampleTexts(id), ...(b.whole ? { whole: true } : {}) });
+  }
+  const audio: PlanAudio[] = own(assets).flatMap((a, i) => a.kind === 'audio' ? [{ asset: a.id, start: 0, volume: i ? .3 : 1 }] : []);
+  return { brief: { service: '', message: '', chip: '', title: '', sub: '', steps: [] }, story: { id: sc.id, name: sc.name, why: '', scenes },
+    theme: null, audio, notes: [], model: '', sawImages: false };
 }
 
 /* ---------- the storyboard → the timeline's blocks ---------- */
@@ -354,12 +395,30 @@ export function buildPlan(draft: Draft, frame: FrameId, target: number, assets: 
   };
 
   const need: string[] = [], blocks: PlanBlock[] = [], usedSteps = new Set<number>();
-  let nextStep = 0, noPicture = 0;
+  let nextStep = 0, noPicture = 0, emptyClip = false, whole = false;
+  /** no recording yet: one Clip block stays, on its placeholder (a cut clip dropped on it later plays there) */
+  const placeholderClip = (id: string) => {
+    if (emptyClip) return;
+    emptyClip = true; blocks.push(block(id, undefined, {})); need.push('Chưa có video cho block Clip');
+  };
   for (const sc of draft.story.scenes) {
+    if (sc.kind === 'clip' && sc.whole) {   // the whole recording as one clip: from its first cut to its last (once)
+      if (whole) continue;
+      whole = true;
+      const ids = [...new Set(clips.map(c => c.source))];
+      if (!ids.length) { placeholderClip(sc.sceneId); continue; }
+      for (const sid of ids) {
+        const mine = clips.filter(c => c.source === sid), src = srcOf(sid);
+        const span = { a: clipSpan(mine[0].units).a, b: clipSpan(mine[mine.length - 1].units).b };
+        blocks.push(block(sc.sceneId, undefined, src ? { video: src.video.url, start: span.a.toFixed(3), end: span.b.toFixed(3) } : {}));
+      }
+      clips.forEach((_, i) => usedSteps.add(i));
+      continue;
+    }
     if (sc.kind === 'step' || sc.kind === 'clip') {
       const i = sc.step ? sc.step - 1 : nextStep; nextStep = i + 1;
       const a = clips[i] ?? (sc.kind === 'step' ? shots[i] : undefined);
-      if (sc.kind === 'clip' && !a) continue;   // nothing to play
+      if (sc.kind === 'clip' && !a) { if (!clips.length) placeholderClip(sc.sceneId); continue; }   // nothing to play
       if (usedSteps.has(i) && sc.kind === 'step') continue;
       usedSteps.add(i);
       // a step with nothing to show yet: the phone stays, on the placeholder screen — a clip / screenshot put on the block
@@ -374,7 +433,7 @@ export function buildPlan(draft: Draft, frame: FrameId, target: number, assets: 
   if (!noEnd && !blocks.some(b => b.kind === 'end') && endTpl) blocks.push(block(endTpl, undefined, {}));   // a clip ends on the logo
   const stepBlocks = blocks.filter(b => b.kind === 'step' || b.kind === 'clip').length;
   if (noPicture) need.push(`${noPicture} hình chưa có (đang là placeholder)`);
-  if (stepBlocks && !clips.length && !shots.length) need.push('Bước chưa có video');
+  if (stepBlocks && !clips.length && !shots.length && !emptyClip) need.push('Bước chưa có video');
   if (clips.length && usedSteps.size < clips.length) need.push(`Chưa dùng ${clips.length - usedSteps.size} đoạn video`);
   const seconds = fit(blocks, target);
   if (Math.abs(seconds - target) > 1) need.push(`Dài ${seconds.toFixed(1)} giây (mục tiêu ${target})`);
