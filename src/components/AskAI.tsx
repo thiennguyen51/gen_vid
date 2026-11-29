@@ -22,7 +22,7 @@ import { refOf, studioApp, useStudioAssets, type AssetLite } from '../studioLink
 import { ASSET_MIME } from './ClipBuilder';
 import { AiKeySettings } from './AiKeySettings';
 import { headersOf, labelOf, loadSettings, type AiSettings } from '../ai/settings';
-import { setCoachOff, showTip, skipTip, useCoach, type CoachEntry } from '../coach';
+import { COACH_DISABLED, setCoachOff, showTip, skipTip, useCoach, type CoachEntry } from '../coach';
 
 type Kind = 'video' | 'image' | 'audio';
 /** a file being added to the Asset tab (a recording: until it is split) */
@@ -294,9 +294,9 @@ export function AskAI({ frame }: { frame: FrameId }) {
                 : cli && <span className="tag-demo live" title="Prompt gửi tới Claude CLI trên máy này (chỉ dùng tool momo-studio)">Claude CLI · local</span>}
               {engine === 'api' && api && <button className={'btn sec sm' + (keyOpen ? ' on' : '')} onClick={() => setKeyOpen(x => !x)} title="Dùng API key của bạn (Gemini, OpenAI, OpenRouter, Claude…)">⚙ Key</button>}
               <span className="sp" />
-              <label className="ai-toggle" title="Gợi ý bước tiếp theo khi dựng clip (trang tự kiểm tra, không dùng AI)">
+              {!COACH_DISABLED && <label className="ai-toggle" title="Gợi ý bước tiếp theo khi dựng clip (trang tự kiểm tra, không dùng AI)">
                 <input type="checkbox" checked={!coach.off} onChange={e => setCoachOff(!e.target.checked)} /><i />Gợi ý
-              </label>
+              </label>}
               {DEV && (
                 <label className="ai-toggle" title="Hiện chi tiết từng lệnh tool (input / kết quả JSON), thời gian, model, token (chỉ khi dev)">
                   <input type="checkbox" checked={debug} onChange={e => setDebug(e.target.checked)} /><i />Debug

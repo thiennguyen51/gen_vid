@@ -249,8 +249,8 @@ figcaption{font-size:11px;color:var(--mute);text-align:center;margin-top:3px}
 /* "Bước tiếp theo" (coach.ts): the dot on the Ask AI button, the bubble under it, the tip in the chat, "Chỉ cho tôi" outline */
 .ai-btn-w{position:relative;flex:none}
 .ai-dot{position:absolute;top:-3px;right:-3px;width:9px;height:9px;border-radius:50%;background:var(--mm);border:2px solid #fff}
-.ai-bubble{position:absolute;bottom:calc(100% + 10px);right:0;z-index:8;width:340px;display:flex;flex-direction:column;gap:4px;padding:2px;border-radius:12px;background:#fff;box-shadow:0 8px 28px rgba(165,0,100,.22);animation:coach-in .25s ease-out}
-.ai-bubble::before{content:"";position:absolute;bottom:-6px;right:28px;width:12px;height:12px;background:#fff;transform:rotate(45deg)}
+.ai-bubble{position:absolute;top:0;left:calc(100% + 10px);z-index:8;width:340px;display:flex;flex-direction:column;gap:4px;padding:2px;border-radius:12px;background:#fff;box-shadow:0 8px 28px rgba(165,0,100,.22);animation:coach-in .25s ease-out}
+.ai-bubble::before{content:"";position:absolute;top:16px;left:-6px;width:12px;height:12px;background:#fff;transform:rotate(45deg)}
 .ai-bubble .ai-coach{border:0;margin:0}
 .ai-bubble-off{align-self:flex-end;margin:0 10px 6px;font-size:11.5px}
 .ai-coach{position:relative;display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:1px solid var(--mm2);border-radius:10px;background:var(--pink2);font-size:13.5px;line-height:1.45}
@@ -296,7 +296,8 @@ figcaption{font-size:11px;color:var(--mute);text-align:center;margin-top:3px}
 .st-panel-b{flex:1;min-height:0;overflow:auto;padding:12px}
 .st-res{grid-area:res}
 .st-insp{grid-area:insp}
-.st-pv{grid-area:pv;padding:10px 12px;gap:8px;background:#fff}
+.st-pv{grid-area:pv;position:relative;padding:10px 12px;gap:8px;background:#fff}
+.st-pv-ai{position:absolute;top:10px;left:12px;z-index:8}
 .cb-tl{grid-area:tl}
 .st-tabs{flex:none;display:flex;gap:2px;padding:6px 6px 0;border-bottom:1px solid var(--line);background:var(--pink2)}
 .st-tabs button{display:flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid transparent;border-bottom:0;border-radius:9px 9px 0 0;background:none;color:var(--mute);font-weight:700;font-size:13px;cursor:pointer;margin-bottom:-1px}
@@ -447,3 +448,18 @@ figcaption{font-size:11px;color:var(--mute);text-align:center;margin-top:3px}
 .pre-seq{position:relative}
 .pre-seq i.on{outline:1.5px solid var(--mm);outline-offset:0}
 .pre-head{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--mm);pointer-events:none}
+/* Brief (BriefPanel): in place of the Resources panel until "Tạo video" */
+.brief{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:10px;background:var(--pink2);border:1px solid var(--line);border-radius:12px}
+.brief-c{display:flex;flex-direction:column;gap:10px;padding:12px;background:#fff;border:1px solid var(--line);border-radius:12px}
+.brief-h{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink)}
+.brief-sel,.brief-ta{width:100%;border:1px solid var(--line);border-radius:10px;background:#fff;padding:9px 12px}
+.brief-ta{resize:vertical;min-height:96px;line-height:1.5}
+.brief-sel:focus,.brief-ta:focus{outline:2px solid var(--mm2);outline-offset:-1px}
+.brief-ex{display:flex;gap:10px}
+.brief .seg button{line-height:1.25}
+.brief-sizes{display:flex;flex-wrap:wrap;gap:8px}
+.brief-chk{display:inline-flex;align-items:center;gap:7px;padding:6px 10px;border:1px solid var(--line);border-radius:9px;font-weight:600;font-size:13px;cursor:pointer}
+.brief-chk input{margin:0;accent-color:var(--mm)}
+.brief-go{flex:none;width:100%;position:sticky;bottom:0;box-shadow:0 -6px 0 var(--pink2)}
+.brief-go:disabled{opacity:1;background:#D98CB7}
+.brief-chk.on{border-color:var(--mm);color:var(--mm);background:var(--pink2)}

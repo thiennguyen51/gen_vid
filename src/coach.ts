@@ -174,7 +174,9 @@ export type CoachEntry = { key: number; tip: Tip; state: 'active' | 'done'; at: 
 export type CoachSnapshot = { log: CoachEntry[]; active: CoachEntry | null; left: number; off: boolean };
 
 const OFF_KEY = 'momo.coach.off', SETTLE = 1000, EXPORT = 'export';   // ms without a change before the top tip is said
-const readOff = () => { try { return localStorage.getItem(OFF_KEY) === '1'; } catch { return false; } };
+/** tips switched off for now (no bubble, dot or toggle; next_steps still gets them) — false to bring them back */
+export const COACH_DISABLED = true;
+const readOff = () => { if (COACH_DISABLED) return true; try { return localStorage.getItem(OFF_KEY) === '1'; } catch { return false; } };
 let raw: Tip[] = [], tips: Tip[] = [], log: CoachEntry[] = [], seq = 0, timer = 0, off = readOff();
 const skipped = new Set<string>(), subs = new Set<() => void>();
 let snap: CoachSnapshot = { log, active: null, left: 0, off };
@@ -205,7 +207,7 @@ export const currentTips = () => tips;
 /** a new clip (timeline replaced): the tips skipped for the old one count again */
 export function resetSkips() { skipped.clear(); }
 export function skipTip(id: string) { skipped.add(id); tips = left(); clearTimeout(timer); settle(); }
-export function setCoachOff(v: boolean) { off = v; try { localStorage.setItem(OFF_KEY, v ? '1' : '0'); } catch { /* private window */ } emit(); }
+export function setCoachOff(v: boolean) { if (COACH_DISABLED) return; off = v; try { localStorage.setItem(OFF_KEY, v ? '1' : '0'); } catch { /* private window */ } emit(); }
 export const useCoach = () => useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f); }; }, () => snap);
 
 /* ---------- "Chỉ cho tôi" ---------- */

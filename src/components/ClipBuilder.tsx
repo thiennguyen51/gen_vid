@@ -2,8 +2,8 @@
    Top bar: frame of the clip, export · left, Resources: tab Preset (ready-made timelines by kind of content: names as
    in the Template tab, the picked one played whole under the list — PresetList / PresetBox), tab Template (names; click → preview under the list, drag /
    double-click → add), tab Asset (`assetPanel`, from App: drop files, split recordings, the asset list) and tab Library
-   (the pictures of public/library: drag onto an image input or the video track) ·
-   centre, Preview: the whole clip played block after block (canvas versions, as exported) with the audio, Ask AI at its bottom right ·
+   (the pictures of public/library: drag onto an image input or the video track) — in its place until "Tạo video", the brief (BriefPanel) ·
+   centre, Preview: the whole clip played block after block (canvas versions, as exported) with the audio, Ask AI at its top left ·
    right, Inspector: the selected block (template, asset, fields) · bottom: the timeline —
      video track: blocks side by side, as long as they last; drag a block to reorder, drop a clip / image asset to add a
                   step block there
@@ -23,6 +23,7 @@ import { LibraryPanel, setLibraryFilter } from './LibraryPanel';
 import { KIND_VI, PresetList, presetRows, usePresetApply } from './PresetPanel';
 import { PRESETS, type Preset } from '../presets';
 import { AskAI } from './AskAI';
+import { BriefPanel } from './BriefPanel';
 import { LEAVE_KEY } from '../scenes/_kit/leave';
 import { GroupHead, useCollapsed } from './Collapse';
 import { coachTips, onCoachShow, publishTips } from '../coach';
@@ -54,6 +55,8 @@ export const firstFor = <S extends { id: string; width: number; height: number }
 };
 const KINDS: [SceneKind, string][] = [['cover', 'Cover · mở đầu'], ['clip', 'Clip · video toàn khung'], ['step', 'Bước'], ['content', 'Nội dung · cảnh riêng'], ['end', 'End · kết']];
 const BLOCK_MIME = 'application/x-momo-block';
+/** the frame picker of the top bar is hidden for now: the frame comes from the brief ("Kích thước", BriefPanel) */
+const SHOW_FRAME_BAR = false;
 
 type Props = {
   blocks: ClipBlock[];
@@ -414,6 +417,7 @@ export function ClipBuilder(p: Props) {
 
   const [tab, setTab] = useState<'preset' | 'template' | 'asset' | 'library'>('asset');
   const [framePicked, setFramePicked] = useState(false);   // the user chose the frame (first tip until then)
+  const [briefDone, setBriefDone] = useState(false);   // "Tạo video" pressed in the brief: the Resources panel instead
   const groupOpen = useCollapsed();
   const sharedL = cur ? sharedLabels(cur.b.sceneId) : [];
 
@@ -438,9 +442,9 @@ export function ClipBuilder(p: Props) {
       <header className="st-bar">
         <img src="/momo/studio/icon.svg" alt="" />
         <h1>MoMo Studio<span>Dựng clip siêu nhanh</span></h1>
-        <div className="seg cb-frame" title="Khung của clip" data-coach="frame">
+        {SHOW_FRAME_BAR && <div className="seg cb-frame" title="Khung của clip" data-coach="frame">
           {(Object.keys(FRAMES) as FrameId[]).map(f => <button key={f} className={f === p.frame ? 'on' : ''} onClick={() => { p.onFrame(f); setFramePicked(true); }}>{FRAMES[f].label}</button>)}
-        </div>
+        </div>}
         <a className="st-lic" href="/THIRD_PARTY_NOTICES.txt" target="_blank" rel="noreferrer" title="Thư viện mã nguồn mở dùng trong app và giấy phép của chúng">Giấy phép</a>
         <div className="cb-exp">
           {exporting != null
@@ -454,8 +458,11 @@ export function ClipBuilder(p: Props) {
         </div>
       </header>
 
+      {/* before "Tạo video": the brief (product, purpose, description…) in place of the resources */}
+      {!briefDone && <BriefPanel frame={p.frame} onFrame={f => { p.onFrame(f); setFramePicked(true); }} onCreate={() => setBriefDone(true)} />}
+
       {/* resources: templates · assets */}
-      <aside className="st-panel st-res">
+      {briefDone && <aside className="st-panel st-res">
         <div className="st-tabs">
           <button data-coach="tab-preset" className={tab === 'preset' ? 'on' : ''} onClick={() => setTab('preset')} title="Bộ timeline dựng sẵn theo loại nội dung">Preset</button>
           <button data-coach="tab-template" className={tab === 'template' ? 'on' : ''} onClick={() => setTab('template')}>Template</button>
@@ -491,10 +498,12 @@ export function ClipBuilder(p: Props) {
         {tab === 'preset' && (presetDef
           ? <PresetBox key={presetDef.id} preset={presetDef} shared={p.shared} frame={p.frame} count={p.blocks.length} onClose={() => setPreset(null)} />
           : <div className="cb-tbox empty"><span className="hint">Bấm tên một preset để xem thử cả timeline ở đây.</span></div>)}
-      </aside>
+      </aside>}
 
       {/* preview: the whole clip, as exported */}
       <main className="st-panel st-pv">
+        {/* Ask AI (+ the "Bước tiếp theo" bubble to its right): top left of the preview */}
+        <div className="st-pv-ai"><AskAI frame={p.frame} /></div>
         <div className="st-pv-stage">
           {!segs.length && <div className={'cb-fit' + ' ' + p.frame}><div className="cb-empty" style={{ aspectRatio: `${F.w} / ${F.h}` }}>Clip trống · {F.label}<br /><span className="hint">Kéo template hoặc asset vào timeline</span></div></div>}
           {segs.length > 0 && (
@@ -521,9 +530,6 @@ export function ClipBuilder(p: Props) {
             <b>{(still ? curSeg?.b.label : segs[at]?.b.label) ?? '—'}</b>
             <span>{fmt(t)} / {fmt(total)}</span>
           </div>
-          {/* Ask AI (+ the "Bước tiếp theo" bubble above it): bottom right of the preview */}
-          <span className="sp" />
-          <AskAI frame={p.frame} />
         </div>
       </main>
 

@@ -25,13 +25,14 @@ export const libraryMatches = (f: LibraryFilter) => {
   const key = f.q.trim().toLowerCase();
   return items.filter(it => (!f.topic || it.tags.includes(f.topic)) && (!key || `${it.group} ${it.file} ${libraryName(it.file)} ${it.tags.join(' ')}`.toLowerCase().includes(key)));
 };
-const useTabFilter = () => useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f); }; }, () => filter);
+/** the Library tab's filter, live (also the brief's Product: its topic) */
+export const useLibraryFilter = () => useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f); }; }, () => filter);
 
 /** onAdd: the Library tab (drag / double-click adds) · onPick: choosing a picture for an input (click picks; groups open,
     `selected` marked) */
 export function LibraryPanel({ onAdd, onPick, selected }: { onAdd?: (url: string, name: string) => void; onPick?: (url: string) => void; selected?: string }) {
   // the tab: the shared filter · an input's picker: its own
-  const tab = useTabFilter(), [own, setOwn] = useState<LibraryFilter>({ q: '', topic: '' }), groupOpen = useCollapsed(!!onPick);
+  const tab = useLibraryFilter(), [own, setOwn] = useState<LibraryFilter>({ q: '', topic: '' }), groupOpen = useCollapsed(!!onPick);
   const { q, topic } = onPick ? own : tab;
   const set = (f: Partial<LibraryFilter>) => onPick ? setOwn(o => ({ ...o, ...f })) : setLibraryFilter(f);
   const setQ = (q: string) => set({ q }), setTopic = (topic: string) => set({ topic });
