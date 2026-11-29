@@ -269,3 +269,16 @@
 .dp-aud em{flex:none;font-style:normal;font-size:11px;color:var(--mute);font-variant-numeric:tabular-nums}
 .dp-foot{flex:none;padding:10px 12px;border-top:1px solid var(--line)}
 .dp-foot .btn{width:100%}
+
+/* Render step: left panel (export) */
+.rd-side{display:flex;flex-direction:column}
+.rd-side-b{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:12px}
+.rd-side-b .dp-back{align-self:flex-start}
+.rd-side-t{display:block;font:400 17px var(--fd);margin-bottom:2px}
+.rd-side-b .hint,.rd-side-b .notice{margin:0}
+.rd-frames{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.rd-frames li{display:flex;justify-content:space-between;align-items:baseline;padding:8px 10px;border-radius:10px;background:var(--pink2,#FDF3F7)}
+.rd-frames li span{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+.rd-prog{display:flex;flex-direction:column;gap:6px}
+.rd-prog .prog{margin:0}
+.rd-side .dp-foot .btn{width:100%}

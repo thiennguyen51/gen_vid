@@ -1,8 +1,8 @@
 /* The studio (the whole page): the final clip as blocks of templates the user puts together, plus an audio track.
    Three steps (`step`, owned by App): need — left panel = the need form (`needPanel`), centre = `needPreview` (the preset
    gallery) in place of the preview · edit — left panel = DetailPanel
-   (tabs Template / Text / Stock / Music of the selected block, back to the form, on to Render) · render — no left
-   panel, `renderPanel` in place of the preview (every frame, export).
+   (tabs Template / Text / Stock / Music of the selected block, back to the form, on to Render) · render —
+   `renderPanel` in place of both (its left panel: export · its centre: every frame), same columns as edit.
    Centre, Preview: the whole clip played block after block (canvas versions, as exported) with the audio ·
    bottom: the timeline —
      video track: blocks side by side, as long as they last (AI tag while what the AI put there is untouched); drag a
@@ -19,6 +19,7 @@ import { FPS } from '../lib/exportVideo';
 import { autoValues, type AiInputs } from './TemplateInputs';
 import { SegStage, playable, useAudioPlayback, useSegments, type Seg } from './clipStage';
 import { DetailPanel, type DetailTab } from './DetailPanel';
+import { useSpaceKey } from '../lib/useSpaceKey';
 import '../scenes/_kit/scenes.css';
 
 /** speed: how fast the block's animation plays (×2 = twice as fast, half as long) · transition: its template's exit at the end (off by default) */
@@ -149,6 +150,8 @@ export function ClipBuilder(p: Props) {
   const atRaw = segs.findIndex(g => t < g.start + g.dur), at = atRaw < 0 ? segs.length - 1 : atRaw;
   const still = !playing && t === 0 && !!curSeg;   // nothing played yet: show the selected block's poster frame
   useAudioPlayback(audio, t, playing);
+  const togglePlay = () => { if (!playing && t >= total - 1e-3) setT(0); setPlaying(!playing); };
+  useSpaceKey(p.step === 'edit' && segs.length > 0, togglePlay);
   /** inputs of a block changed: its clip-wide fields go to the whole clip, the rest stays on the block */
   const setInputs = (b: ClipBlock, e: Values) => {
     const cfg = sceneById(b.sceneId)?.config ?? {}, base = autoValues(b.sceneId, b.auto), own: Values = {}, next = { ...p.shared };
@@ -270,8 +273,8 @@ export function ClipBuilder(p: Props) {
         <a className="st-lic" href="/THIRD_PARTY_NOTICES.txt" target="_blank" rel="noreferrer" title="Thư viện mã nguồn mở dùng trong app và giấy phép của chúng">Giấy phép</a>
       </header>
 
-      {/* left: the need form · the detail panel (none in Render) */}
-      {p.step !== 'render' && (
+      {/* left: the need form · the detail panel · Render: its own left panel (export) + centre (every frame) */}
+      {p.step === 'render' ? p.renderPanel : (
         <aside className="st-panel st-res">
           <div key={p.step} className={'st-slide' + (p.step === 'edit' ? ' to-edit' : ' to-need')}>
             {p.step === 'need' ? p.needPanel : (
@@ -290,7 +293,7 @@ export function ClipBuilder(p: Props) {
       )}
 
       {/* centre: the whole clip, as exported · Render: every frame */}
-      {p.step === 'render' ? p.renderPanel : p.step === 'need' ? <main className="st-panel st-pv pg-host">{p.needPreview}</main> : (
+      {p.step === 'render' ? null : p.step === 'need' ? <main className="st-panel st-pv pg-host">{p.needPreview}</main> : (
       <main className="st-panel st-pv">
         <div className="st-pv-stage">
           {!segs.length && <div className={'cb-fit' + (p.frame === 'doc' ? ' doc' : '')}><div className="cb-empty" style={{ aspectRatio: `${F.w} / ${F.h}` }}>Clip trống · {F.label}<br /><span className="hint">Kéo template (tab Template) hoặc hình / clip (tab Stock) vào timeline</span></div></div>}
@@ -308,7 +311,7 @@ export function ClipBuilder(p: Props) {
         </div>
         {cur && !curSeg && <div className="notice">Template của scene này là khung {cur.scene.width}×{cur.scene.height}, không hợp khung {F.label} — scene bị bỏ qua khi phát và xuất. Đổi template ở tab Template.</div>}
         <div className="cb-ctl">
-          <button className="play" onClick={() => { if (!playing && t >= total - 1e-3) setT(0); setPlaying(!playing); }} title="Phát / dừng cả clip">
+          <button className="play" onClick={togglePlay} title="Phát / dừng cả clip (phím Space)">
             {playing ? <svg viewBox="0 0 24 24" fill="#fff"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
               : <svg viewBox="0 0 24 24" fill="#fff"><path d="M7 4.5v15l13-7.5z" /></svg>}
           </button>

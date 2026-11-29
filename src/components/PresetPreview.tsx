@@ -11,6 +11,7 @@ import { beatTemplates, PLACEHOLDER_SCREEN } from '../lib/aiPlan';
 import type { Scenario } from '../lib/scenarios';
 import { clipWideValues, firstFor, FRAMES, type ClipBlock, type FrameId } from './ClipBuilder';
 import { playable, SegStage, useSegments } from './clipStage';
+import { useSpaceKey } from '../lib/useSpaceKey';
 import './flow.css';
 
 const fmt = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
@@ -44,6 +45,7 @@ function Player({ sc, frame }: { sc: Scenario; frame: FrameId }) {
   useEffect(() => { setPlaying(true); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   const atRaw = segs.findIndex(g => t < g.start + g.dur), at = atRaw < 0 ? segs.length - 1 : atRaw;
   const bar = useRef<HTMLDivElement>(null);
+  useSpaceKey(true, () => { if (!playing && t >= total - 1e-3) setT(0); setPlaying(!playing); });
   /** jump to `to` and keep playing (the clock restarts from there: while it runs, it overwrites t) */
   const jump = (to: number) => {
     setT(to);
@@ -62,7 +64,7 @@ function Player({ sc, frame }: { sc: Scenario; frame: FrameId }) {
         </div>
       </div>
       <div className="pp-ctl">
-        <button className="play" onClick={() => setPlaying(!playing)} title={playing ? 'Dừng' : 'Phát'} aria-label={playing ? 'Dừng' : 'Phát'}>
+        <button className="play" onClick={() => setPlaying(!playing)} title={(playing ? 'Dừng' : 'Phát') + ' (phím Space)'} aria-label={playing ? 'Dừng' : 'Phát'}>
           {playing ? <svg viewBox="0 0 24 24" fill="#fff"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
             : <svg viewBox="0 0 24 24" fill="#fff"><path d="M7 4.5v15l13-7.5z" /></svg>}
         </button>

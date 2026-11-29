@@ -9,6 +9,7 @@ import { canExportVideo, exportClip, type ClipSegment } from '../lib/exportVideo
 import { saveBlob } from '../lib/screenshots';
 import { FRAMES, clipWideValues, type AudioClip, type ClipBlock, type FrameId } from './ClipBuilder';
 import { SegStage, playable, useAudioPlayback, useSegments, type Seg } from './clipStage';
+import { useSpaceKey } from '../lib/useSpaceKey';
 import './flow.css';
 
 type Props = { frames: { frame: FrameId; blocks: ClipBlock[] }[]; edits: Record<string, Values>; shared: Values; audio: AudioClip[]; fileName: string; onBack: () => void };
@@ -17,8 +18,9 @@ const fmt = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart
 const isDoc = (f: FrameId) => FRAMES[f].h > FRAMES[f].w;
 
 /** one frame: its preview (as exported) + play / pause; reports its segments up for the export */
-function FramePlayer({ frame, blocks, edits, shared, audio, live, onLive, onSegs }: {
+function FramePlayer({ frame, blocks, edits, shared, audio, live, onLive, onSegs, keys }: {
   frame: FrameId; blocks: ClipBlock[]; edits: Record<string, Values>; shared: Values; audio: AudioClip[];
+  /** Space plays / pauses this frame */ keys: boolean;
   live: boolean; onLive: (on: boolean) => void; onSegs: (f: FrameId, segs: Seg[]) => void;
 }) {
   const F = FRAMES[frame];
@@ -39,6 +41,7 @@ function FramePlayer({ frame, blocks, edits, shared, audio, live, onLive, onSegs
     if (t >= total - 1e-3) setT(0);
     onLive(true); setPlaying(true);
   };
+  useSpaceKey(keys && segs.length > 0, toggle);
   const seek = (e: React.PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     setT(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * total);
@@ -66,7 +69,7 @@ function FramePlayer({ frame, blocks, edits, shared, audio, live, onLive, onSegs
         </div>
       </div>
       <div className="rd-ctl">
-        <button className="play" onClick={toggle} disabled={!segs.length} title="Phát / dừng khung này">
+        <button className="play" onClick={toggle} disabled={!segs.length} title="Phát / dừng khung này (phím Space)">
           {playing ? <svg viewBox="0 0 24 24" fill="#fff"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
             : <svg viewBox="0 0 24 24" fill="#fff"><path d="M7 4.5v15l13-7.5z" /></svg>}
         </button>
@@ -84,6 +87,8 @@ function FramePlayer({ frame, blocks, edits, shared, audio, live, onLive, onSegs
 export function RenderStep({ frames, edits, shared, audio, fileName, onBack }: Props) {
   /** the frame whose preview plays (and sounds) */
   const [live, setLive] = useState<FrameId | null>(null);
+  /** the frame Space drives: the last one started, else the first */
+  const [keyFrame, setKeyFrame] = useState<FrameId | null>(null);
   const segsOf = useRef(new Map<FrameId, Seg[]>());
   const onSegs = (f: FrameId, segs: Seg[]) => { segsOf.current.set(f, segs); };
 
@@ -116,39 +121,53 @@ export function RenderStep({ frames, edits, shared, audio, fileName, onBack }: P
     } finally { setExporting(null); stop.current = null; }
   }
 
+  // left column (same width as the edit step — nothing jumps): export and its files · centre: every frame playing
   return (
-    <main className="st-panel st-pv rd">
-      <div className="rd-top">
-        <button className="btn sec sm" onClick={onBack} disabled={!!exporting}>← Quay lại chỉnh</button>
-        <b>Xem lại {n} khung</b>
-        <div className="rd-exp">
+    <>
+      <aside className="st-panel st-res rd-side">
+        <div className="rd-side-b">
+          <button className="lnk dp-back" onClick={onBack} disabled={!!exporting}>← Quay lại chỉnh</button>
+          <div>
+            <b className="rd-side-t">Xuất video</b>
+            <span className="hint">Xem lại {n} khung bên phải — mỗi khung một file MP4.</span>
+          </div>
+          <ul className="rd-frames">
+            {frames.map(x => <li key={x.frame}><b>{FRAMES[x.frame].label}</b><span>{FRAMES[x.frame].w}×{FRAMES[x.frame].h}</span></li>)}
+          </ul>
+          {exporting && (
+            <div className="rd-prog">
+              <span className="hint">Khung {exporting.i + 1}/{n} · {Math.round(exporting.p * 100)}%</span>
+              <div className="prog"><i style={{ width: `${Math.round(exporting.p * 100)}%` }} /></div>
+            </div>
+          )}
+          {err && <div className="notice">{err}</div>}
+          {files.length > 0 && (
+            <div className="rd-files">
+              <span>{exporting ? 'Đã xuất' : 'Xuất xong'} — tải từng file:</span>
+              {files.map((x, i) => (
+                <button key={x.frame} className="btn sec sm" onClick={() => saveBlob(x.blob, x.name)} title={x.name}>⬇ {FRAMES[x.frame].label}{i === 0 ? ' (đã tự tải)' : ''}</button>
+              ))}
+              {n > 1 && <span className="hint">Trình duyệt chỉ tự tải file đầu — bấm nút để tải các file còn lại.</span>}
+            </div>
+          )}
+          {!canExportVideo() && <div className="hint">Trình duyệt này chưa xuất được video (cần WebCodecs) — dùng Chrome hoặc Edge bản mới.</div>}
+        </div>
+        <div className="dp-foot">
           {exporting
-            ? <>
-                <span className="hint">Khung {exporting.i + 1}/{n} · {Math.round(exporting.p * 100)}%</span>
-                <div className="prog"><i style={{ width: `${Math.round(exporting.p * 100)}%` }} /></div>
-                <button className="btn sec sm" onClick={() => stop.current?.abort()}>Dừng</button>
-              </>
-            : <button className="btn pri sm" disabled={!canExportVideo() || !n || !any} onClick={exportAll}
+            ? <button className="btn sec" onClick={() => stop.current?.abort()}>Dừng xuất</button>
+            : <button className="btn pri" disabled={!canExportVideo() || !n || !any} onClick={exportAll}
                 title={canExportVideo() ? 'MP4 H.264 30fps + audio, mỗi khung một file — giữ tab mở' : 'Cần Chrome / Edge (WebCodecs)'}>🎬 Xuất {n} video</button>}
         </div>
-      </div>
-      {err && <div className="notice">{err}</div>}
-      {files.length > 0 && (
-        <div className="rd-files">
-          <span>{exporting ? 'Đã xuất' : 'Xuất xong'} — tải từng file:</span>
-          {files.map((x, i) => (
-            <button key={x.frame} className="btn sec sm" onClick={() => saveBlob(x.blob, x.name)} title={x.name}>⬇ {FRAMES[x.frame].label}{i === 0 ? ' (đã tự tải)' : ''}</button>
+      </aside>
+      <main className="st-panel st-pv rd">
+        <div className="rd-row">
+          {frames.map(x => (
+            <FramePlayer key={x.frame} frame={x.frame} blocks={x.blocks} edits={edits} shared={shared} audio={audio}
+              live={live === x.frame} onLive={on => { if (on) setKeyFrame(x.frame); setLive(l => on ? x.frame : l === x.frame ? null : l); }} onSegs={onSegs}
+              keys={!exporting && (keyFrame ?? frames[0]?.frame) === x.frame} />
           ))}
-          {n > 1 && <span className="hint">Trình duyệt chỉ tự tải file đầu — bấm nút để tải các file còn lại.</span>}
         </div>
-      )}
-      {!canExportVideo() && <div className="hint">Trình duyệt này chưa xuất được video (cần WebCodecs) — dùng Chrome hoặc Edge bản mới.</div>}
-      <div className="rd-row">
-        {frames.map(x => (
-          <FramePlayer key={x.frame} frame={x.frame} blocks={x.blocks} edits={edits} shared={shared} audio={audio}
-            live={live === x.frame} onLive={on => setLive(l => on ? x.frame : l === x.frame ? null : l)} onSegs={onSegs} />
-        ))}
-      </div>
-    </main>
+      </main>
+    </>
   );
 }
