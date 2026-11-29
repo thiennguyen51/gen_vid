@@ -1,6 +1,7 @@
 import { defineConfig, image, number, shots, text, video, type ValuesOf } from '../../scenes/_kit/types';
 import { themeField } from '../../scenes/_banner/config';
 import { NOTIF_AT } from './shared';
+import { dimField } from '../../scenes/_kit/dim';
 
 /* Notification shots, one after another (each: a picture or a clip + its notification), then the last shot: the typed
    receipt over its own picture / clip. Text markup as before: *…* bold. */
@@ -19,6 +20,7 @@ export const config = defineConfig({
     'Dòng 1: *giá trị*\n!Dòng được nhấn: *giá trị*\nTổng: *giá trị*', true, { maxChars: 32, maxLines: 3 }),
   endBg: image('Cảnh cuối (ảnh)', PH + 'visual_ngang.svg'),
   endVideo: video('Cảnh cuối (clip, thay ảnh)', ''),
+  dim: dimField(),   // the background darkened (%) so the text over it stands out
 });
 /** colours taken from the clip's colour set (palette roles), not inputs */
 export const SET = { flash: 'flash' } as const;

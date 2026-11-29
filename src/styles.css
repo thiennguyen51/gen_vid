@@ -230,7 +230,7 @@ figcaption{font-size:11px;color:var(--mute);text-align:center;margin-top:3px}
   grid-template-areas:"bar bar bar" "res pv insp" "tl tl tl"}
 @media (max-width:1100px){.studio{grid-template-columns:260px minmax(0,1fr) 290px}}
 .st-bar{grid-area:bar;display:flex;align-items:center;gap:12px;padding:2px 4px}
-.st-bar img{width:30px;height:28px;object-fit:contain}
+.st-bar img{width:32px;height:32px;object-fit:contain}   /* the MoMo Studio icon (public/momo/studio/icon.svg) */
 .st-bar h1{font:400 17px/1.1 var(--fd);margin:0 8px 0 0}
 .st-bar h1 span{display:block;font:400 11.5px/1.3 var(--f);color:var(--mute)}
 .st-bar .cb-exp{margin-left:0}

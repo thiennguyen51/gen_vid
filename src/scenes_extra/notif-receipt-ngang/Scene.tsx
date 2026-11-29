@@ -7,6 +7,7 @@ import { RC, blobsD, burstFrame, clipTime, cutOf, lineBox, notifBox, notifFrame,
 import { SET, type Values } from './config';
 import { fromSet } from '../../scenes/_banner/config';
 import s from './scene.module.css';
+import { Dim } from '../../scenes/_kit/dim';
 
 /* Background footage: a still (image field) or, when set, a clip (video field) seeked to the scene time — object-fit:
    cover in the frame, scaled about (cx, cy). The canvas twin is drawFootage (canvas.ts). Fixed styling: .footage / .media
@@ -91,10 +92,12 @@ export function Scene({ t, assets, values }: SceneProps<Values>) {
     <div className={s.root}>
       {cur && it ? <>
           <Footage key={`a${cur.i}`} url={it.kind === 'image' ? it.src : ''} video={it.kind === 'video' ? it.src : ''} t={t} t0={cur.t0} W={RC.W} H={RC.H} z={{ s: 1, cx: 0, cy: 0 }} />
+          <Dim dim={v.dim} w={RC.W} h={RC.H} />
           <Notif f={notifFrame(t, cur.i, cur.t0)} text={it.text} x={Number(v.notifX)} y={Number(v.notifY)} icon={v.icon} />
         </>
         : <>
           <Footage key="b" url={v.endBg} video={v.endVideo} t={tb} t0={RC.cut} W={RC.W} H={RC.H} z={zoomB(tb)} />
+          <Dim dim={v.dim} w={RC.W} h={RC.H} />
           <Receipt t={tb} v={v} />
         </>}
       <img className={s.logo} src={assets.logo} alt="" />

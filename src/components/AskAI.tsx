@@ -321,7 +321,8 @@ export function AskAI({ frame }: { frame: FrameId }) {
               <textarea ref={box} rows={3} value={prompt} placeholder={(turns.length ? 'Hỏi tiếp / sửa yêu cầu…' : 'Mô tả clip cần dựng, vd:\n' + EXAMPLES[0]) + '\n\nĐính kèm video quay màn hình, hình, audio: kéo thả vào đây (cả từ tab Asset), dán, hoặc bấm 📎 — tệp mới được thêm vào tab Asset'}
                 onChange={e => setPrompt(e.target.value)}
                 onPaste={e => { if (e.clipboardData.files.length) { e.preventDefault(); addFiles(e.clipboardData.files); } }}
-                onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) ask(); }} />
+                // Enter sends, Shift + Enter breaks the line; not while an IME is composing (Vietnamese Telex / VNI)
+                onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); ask(); } }} />
               {(att.length > 0 || adding.length > 0) && (
                 <div className="ai-att">
                   {att.map(a => (
@@ -350,7 +351,7 @@ export function AskAI({ frame }: { frame: FrameId }) {
                   </select>
                 )}
                 <input ref={fileEl} type="file" accept="video/*,image/*,audio/*" multiple hidden onChange={e => { if (e.target.files) addFiles(e.target.files); e.target.value = ''; }} />
-                <span className="hint" style={{ margin: 0 }}>Khung {FRAMES[frame].label} · ⌘/Ctrl + Enter để gửi</span>
+                <span className="hint" style={{ margin: 0 }}>Khung {FRAMES[frame].label} · Enter để gửi · Shift + Enter xuống dòng</span>
                 {EXAMPLES.map((x, i) => <button key={i} className="lnk" onClick={() => setPrompt(x)}>Ví dụ {i + 1}</button>)}
                 <span className="sp" />
                 {busy ? <button className="btn sec sm" onClick={() => stop.current?.abort()}>Dừng</button>

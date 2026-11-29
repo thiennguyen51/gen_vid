@@ -333,15 +333,16 @@ export default function App() {
   }
   /** files added from Ask AI: pictures / audio at once, recordings split with the default cut (no review) */
   async function addFilesFromAI(files: File[]) {
-    const out = await Promise.all(files.map(f => {
+    const pending = files.map(f => {
       if (isImage(f)) return loadImage(f).then(a => { setAssets(x => [...x, a]); return a.id; }).catch(() => null);
       if (isAudio(f)) return loadAudio(f).then(a => { setAssets(x => [...x, a]); return a.id; }).catch(() => null);
       if (!isVideoFile(f)) return Promise.resolve(null);
       return new Promise<string | null>(res => queue.current.push({ f, auto: res }));
-    }));
+    });
+    // the queue starts before waiting: a recording's promise only settles once it is split
     setQueued(queue.current.length);
     if (!busy.current) nextVideo();
-    return out;
+    return Promise.all(pending);
   }
   /** the Asset tab as the AI and the popup see it */
   const lite: AssetLite[] = useMemo(() => assets.flatMap((a): AssetLite[] => {
@@ -394,7 +395,7 @@ export default function App() {
       {split?.phase === 'reading' && (
         <div className="ap-reading">
           <b>Đang đọc {split.video.name}…</b>
-          <span className="hint">Tìm chỗ chuyển màn hình và nút đã bấm — mất khoảng bằng độ dài video, giữ tab mở.{queued > 0 && ` Còn ${queued} video chờ.`}</span>
+          <span className="hint">Tìm chỗ chuyển màn hình và nút đã bấm — giữ tab mở.{queued > 0 && ` Còn ${queued} video chờ.`}</span>
           <div className="prog"><i style={{ width: (split.progress * 100).toFixed(0) + '%' }} /></div>
         </div>
       )}

@@ -5,6 +5,7 @@ import { baselineIn, layer } from '../../scenes/_kit/canvas';
 import { BAND_TEX, DOC, WAVE, WHITE, barSolid, calloutFrame, lineBox, planOf, timingOf, sansFont, wavesD, type CardGeom, type Frame, type Piece } from './shared';
 import { SET, type Values } from './config';
 import { fromSet } from '../../scenes/_banner/config';
+import { drawDim } from '../../scenes/_kit/dim';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -71,5 +72,6 @@ export const draw: DrawFn<Values> = (ctx, t, img, values, vids) => {
   const plan = planOf(DOC, v.captions, ...timingOf(v.captions, v.each)), f = calloutFrame(plan, t, v);
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, DOC.W, DOC.H);                 // .root background
   drawFootage(ctx, img, vids, t, DOC.W, DOC.H);
+  drawDim(ctx, v.dim, DOC.W, DOC.H);
   drawCard(ctx, f, f.bar ? barSolid(f.tick, f.bar.rows) : [], v.bar, false, img.bands);
 };

@@ -5,6 +5,7 @@ import { layer } from '../../scenes/_kit/canvas';
 import { CARD_C, RC, burstFrame, clipTime, cutOf, fontOf, notifBox, notifFrame, phaseB, receiptFrame, shotAt, shotsOf, zoomB, type Fam, type Placed, type Zoom } from './shared';
 import { SET, type Values } from './config';
 import { fromSet } from '../../scenes/_banner/config';
+import { drawDim } from '../../scenes/_kit/dim';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -87,10 +88,12 @@ export const draw: DrawFn<Values> = (ctx, t, img, values, videos) => {
   if (cur) {                                                                                  // a notification shot
     const it = shots[cur.i], key = imageKey('notifs', cur.i);
     drawFootage(ctx, { img: it.kind === 'image' ? img[key] : undefined, video: it.kind === 'video' ? videos[key] : undefined, t, t0: cur.t0, W: RC.W, H: RC.H, z: { s: 1, cx: 0, cy: 0 } });
+    drawDim(ctx, v.dim, RC.W, RC.H);
     drawNotif(ctx, notifFrame(t, cur.i, cur.t0), it.text, Number(v.notifX), Number(v.notifY), img.icon);
   } else {                                                                                    // the last shot
     const tb = phaseB(t, cutOf(v));
     drawFootage(ctx, { img: img.endBg, video: v.endVideo ? videos.endVideo : undefined, t: tb, t0: RC.cut, W: RC.W, H: RC.H, z: zoomB(tb) });
+    drawDim(ctx, v.dim, RC.W, RC.H);
     drawReceipt(ctx, tb, v);
   }
   ctx.drawImage(img.logo, RC.logo.x, RC.logo.y, RC.logo.w, RC.logo.h);                       // .logo

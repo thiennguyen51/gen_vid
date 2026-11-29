@@ -5,6 +5,7 @@ import { layer, outerShadow } from '../../scenes/_kit/canvas';
 import { ST, bgZoom, clipTime, fontOf, groupZoom, stackFrame, type Fam, type Placed, type StackCard, type Zoom } from './shared';
 import { SET, type Values } from './config';
 import { fromSet } from '../../scenes/_banner/config';
+import { drawDim } from '../../scenes/_kit/dim';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -59,6 +60,7 @@ export const draw: DrawFn<Values> = (ctx, t, img, values, videos) => {
   const v = fromSet(values, SET);
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, ST.W, ST.H);                   // .root
   drawFootage(ctx, { img: img.bg, video: v.bgVideo ? videos.bgVideo : undefined, t, W: ST.W, H: ST.H, z: bgZoom(t) });
+  drawDim(ctx, v.dim, ST.W, ST.H);
   const cards = stackFrame(v.messages, t), z = groupZoom(t);
   ctx.save();
   ctx.translate(z.cx, z.cy); ctx.scale(z.s, z.s); ctx.translate(-z.cx, -z.cy);  // .group: transform-origin + scale

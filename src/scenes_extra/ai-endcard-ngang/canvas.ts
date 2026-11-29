@@ -5,6 +5,7 @@ import { baselineIn } from '../../scenes/_kit/canvas';
 import { PILL, PILL_FILL, footageK, layoutOf, lineBox, pieceAt, pillIn, sansFont, type Piece, type pillGeom } from './shared';
 import { SET, type Values } from './config';
 import { fromSet } from '../../scenes/_banner/config';
+import { drawDim } from '../../scenes/_kit/dim';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -62,6 +63,7 @@ export const draw: DrawFn<Values> = (ctx, t, img, values, vids) => {
   const L = layoutOf(v), pill = pillIn(t, L.rows);
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 1920, 1080);                   // .root background
   drawFootage(ctx, img, vids, t, 1920, 1080, footageK(t));
+  drawDim(ctx, v.dim, 1920, 1080);
   for (const p of L.pieces) { const q = pieceAt(p, t, v.pink, v.ink); if (q) drawText(ctx, q); }
   drawPill(ctx, L.pill, v.label, '#000000', img.logo, pill.a, pill.s);
 };

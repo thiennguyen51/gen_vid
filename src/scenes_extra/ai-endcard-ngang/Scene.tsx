@@ -7,6 +7,7 @@ import { LOGO_WHITE, footageK, layoutOf, lineBox, pieceAt, pillIn, type Piece, t
 import { SET, type Values } from './config';
 import { fromSet } from '../../scenes/_banner/config';
 import s from './scene.module.css';
+import { Dim } from '../../scenes/_kit/dim';
 
 const rect = (x: number, y: number, w: number, h: number): CSSProperties => ({ left: x, top: y, width: w, height: h });
 /** the frame size, read by the CSS as --fw / --fh */
@@ -50,6 +51,7 @@ export function Scene({ t, values }: SceneProps<Values>) {
   return (
     <div className={s.root}>
       <Footage img={v.footage} video={v.video} vt={t} W={1920} H={1080} k={footageK(t)} />
+      <Dim dim={v.dim} w={1920} h={1080} />
       {L.pieces.map((p, i) => { const q = pieceAt(p, t, v.pink, v.ink); return q && <Text key={i} p={q} />; })}
       <Pill g={L.pill} label={v.label} ink={'#000000'} logo={LOGO_WHITE} a={pill.a} k={pill.s} />
     </div>

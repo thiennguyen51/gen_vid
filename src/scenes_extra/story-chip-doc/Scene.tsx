@@ -3,10 +3,11 @@ import { useLayoutEffect, useMemo, useRef, type CSSProperties } from 'react';
 import type { SceneProps } from '../../scenes/_kit/types';
 import { stripesCss, useFontsVersion } from '../../scenes/_momo/Cover';
 import { chipStripes } from '../../scenes/_momo/motion';
-import { chipStripe, headlineFrame, headlineLayout, lineBox, sizeOf, stepOf, type ChipPiece, type Fam, type ScriptPiece } from './shared';
+import { H, W, chipStripe, headlineFrame, headlineLayout, lineBox, sizeOf, stepOf, type ChipPiece, type Fam, type ScriptPiece } from './shared';
 import { SET, type Values } from './config';
 import { fromSet } from '../../scenes/_banner/config';
 import s from './scene.module.css';
+import { Dim } from '../../scenes/_kit/dim';
 
 /** text placed by its baseline (.txt + .d / .sig); color / className: its colour, inline or from a class */
 function Txt({ x, base, fam, size, color, opacity, className, children }:
@@ -56,6 +57,7 @@ function Story({ t, values: v }: { t: number; values: Values }) {
   return (
     <div className={s.story} style={{ '--accent': v.accent } as CSSProperties}>
       {v.video ? <BgVideo url={v.video} t={t} /> : v.image && <img className={s.bg} src={v.image} alt="" />}
+      <Dim dim={v.dim} w={W} h={H} />
       {f.texts.map((p, i) => <Txt key={'t' + i} x={p.x} base={p.base} fam={p.fam} size={p.size} color={p.color}>{p.text}</Txt>)}
       {f.chips.map((c, i) => <Chip key={'c' + i} c={c} accent={v.accent} />)}
       {f.scripts.map((p, i) => <Script key={'s' + i} p={p} />)}

@@ -1,6 +1,7 @@
 import { color, defineConfig, image, text, video, type ValuesOf } from '../../scenes/_kit/types';
 import { themeField } from '../../scenes/_banner/config';
 import { END_COLORS } from './shared';
+import { dimField } from '../../scenes/_kit/dim';
 
 /* Text: one row per line, the parts between * are pink (e.g. Xây *"bức tường xanh"*). */
 const footageFields = (still: string) => ({
@@ -19,6 +20,7 @@ export const config = defineConfig({
   sub: text(`Dòng chữ thường ${RICH}`, 'Dòng chữ thường.', true, { maxChars: 28, maxLines: 2 }),
   label: text('Chữ trên nút', 'Nhãn nút', false, { maxChars: 20 }),
   ...footageFields('/momo/placeholder/clip_ngang.svg'),
+  dim: dimField(),   // the background darkened (%) so the text over it stands out
   ...colorFields(END_COLORS),
 });
 /** colours taken from the clip's colour set (palette roles), not inputs */

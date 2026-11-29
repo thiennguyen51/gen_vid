@@ -1,6 +1,7 @@
 import { color, defineConfig, image, number, text, video, type ValuesOf } from '../../scenes/_kit/types';
 import { themeField } from '../../scenes/_banner/config';
 import { DOC_COLORS } from './shared';
+import { dimField } from '../../scenes/_kit/dim';
 
 /* Text: one row per line, the parts between * are pink (e.g. Xây *"bức tường xanh"*). */
 const footageFields = (still: string) => ({
@@ -20,6 +21,7 @@ export const config = defineConfig({
     '*Chú thích 1* dòng 1\nchú thích 1 dòng 2\n\nChú thích 2 *chữ hồng*\nchú thích 2 dòng 2\n\n*Chú thích 3*\nchú thích 3 dòng 2', true, { maxChars: 26 }),
   each: number('Thời gian mỗi chú thích', 2.8, { min: 1, max: 10, step: .1, unit: 's' }),
   ...footageFields('/momo/placeholder/visual_doc.svg'),
+  dim: dimField(),   // the background darkened (%) so the text over it stands out
   ...colorFields(DOC_COLORS),
 });
 /** colours taken from the clip's colour set (palette roles), not inputs */

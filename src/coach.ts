@@ -92,7 +92,7 @@ export function sampleFields(b: CoachBlock): SampleField[] {
 
 export function coachTips(s: CoachState): Tip[] {
   const tips: Tip[] = [];
-  if (s.working) tips.push({ id: 'working', text: `Đang tách video **${s.working}** thành các đoạn — chờ chút, mất khoảng bằng độ dài video.`, wait: true, target: 'tab-asset' });
+  if (s.working) tips.push({ id: 'working', text: `Đang tách video **${s.working}** thành các đoạn — chờ chút.`, wait: true, target: 'tab-asset' });
   if (!s.blocks.length) {   // starting: the frame, a preset (or a template), then put it on the timeline
     if (!s.framePicked && !s.preset && !s.template)
       tips.push({ id: 'start-frame', title: START_TITLE, text: 'Chọn khung màn hình cho clip ở thanh trên cùng: **Ngang 16:9** (YouTube, màn hình), **Dọc 9:16** (story, TikTok) hoặc **Vuông 1:1** (bài đăng).',

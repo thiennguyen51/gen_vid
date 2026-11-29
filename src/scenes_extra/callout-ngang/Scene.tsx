@@ -7,6 +7,7 @@ import { LOGO_WHITE, NGANG, NGANG_BAR, WAVE, layoutOf, lineBox, texCss, tilesFor
 import { SET, type Values } from './config';
 import { fromSet } from '../../scenes/_banner/config';
 import s from './scene.module.css';
+import { Dim } from '../../scenes/_kit/dim';
 
 const rect = (x: number, y: number, w: number, h: number): CSSProperties => ({ left: x, top: y, width: w, height: h });
 /** the frame size, read by the CSS as --fw / --fh */
@@ -89,6 +90,7 @@ function Picture({ t, v }: { t: number; v: Values }) {
   return (
     <>
       <Footage img={v.footage} video={v.video} vt={t} W={W} H={H} />
+      <Dim dim={v.dim} w={W} h={H} />
       <Card f={L.f} solid={NGANG_BAR} barColor={v.bar} waves W={W} H={H} />
       <Pill g={L.pill} label={v.label} ink="#000000" logo={LOGO_WHITE} />
     </>

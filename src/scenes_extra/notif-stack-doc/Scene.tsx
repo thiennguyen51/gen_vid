@@ -7,6 +7,7 @@ import { ST, bgZoom, clipTime, groupZoom, lineBox, stackFrame, type Fam, type Pl
 import { SET, type Values } from './config';
 import { fromSet } from '../../scenes/_banner/config';
 import s from './scene.module.css';
+import { Dim } from '../../scenes/_kit/dim';
 
 /* Background footage: a still (image field) or, when set, a clip (video field) seeked to the scene time — object-fit:
    cover in the frame, scaled about (cx, cy). The canvas twin is drawFootage (canvas.ts). Fixed styling: .footage / .media
@@ -73,6 +74,7 @@ export function Scene({ t, values }: SceneProps<Values>) {
   return (
     <div className={s.root} style={{ '--money': v.money, '--flash': v.flash } as CSSProperties}>
       <Footage url={v.bg} video={v.bgVideo} t={t} W={ST.W} H={ST.H} z={bgZoom(t)} />
+      <Dim dim={v.dim} w={ST.W} h={ST.H} />
       <div className={s.group} style={{ transform: `scale(${g.s})` }}>
         {cards.map((c, k) => <Card key={c.i} c={c} icon={v.icon} above={cards[k + 1]} />)}
       </div>

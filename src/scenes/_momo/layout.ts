@@ -59,6 +59,8 @@ export type TextSpec = {
   chip: { x: number; top: number; h: number; pad: number; textBase: number; size: number };
   title: { x: number; size: number; base0: number; lh: number };
   sub: { x: number; size: number; lh: number; gap: number };
+  /** the text block ends before this x (the main visual / icon): longer rows shrink (fitRows) */
+  maxRight: number;
 };
 // chip (PSD): h = 1.233 × its text size, top = baseline − 0.98 × size, 14 px padding each side
 export const TEXT_ICON: TextSpec = {   // "k main visual"
@@ -66,12 +68,14 @@ export const TEXT_ICON: TextSpec = {   // "k main visual"
   chip: { x: 231, top: 197, h: 131, pad: 14, textBase: 301, size: 106.2 },
   title: { x: 226, size: 105, base0: 310, lh: 134 },
   sub: { x: 236, size: 74, lh: 90, gap: 140 },
+  maxRight: 1080,   // the 3D icon (ICON_BOX, tilted) starts ~1110
 };
 export const TEXT_MV: TextSpec = {     // "có main visual"
   chipInline: false,
   chip: { x: 76, top: 70, h: 120, pad: 13.85, textBase: 165, size: 97.3 },
   title: { x: 65, size: 98, base0: 292.5, lh: 118 },
   sub: { x: 63, size: 67, lh: 81, gap: 121.5 },
+  maxRight: 925,    // the main visual frame (KHUNG) starts at 961
 };
 
 export const fontOf = (fam: 'D' | 'S', size: number) => `400 ${size}px ${fam === 'D' ? FD : FS}`;
@@ -87,6 +91,35 @@ export type Chip = { x: number; top: number; w: number; h: number; text: string;
 export type Row = { i: number; base: number; size: number; fam: 'D' | 'S'; x: number; text: string; chip?: Chip; tail?: { x: number; text: string } };
 
 const lines = (s: string) => s.split('\n').map(l => l.trim()).filter(Boolean);
+
+/* ---------- rows kept clear of the picture: a row ending past maxRight shrinks its font's rows ---------- */
+const rowLeft = (r: Row) => Math.min(r.x, r.chip?.x ?? Infinity);
+/** where a row's ink ends: its text, its chip, the words after the chip */
+function rowRight(r: Row) {
+  let x = r.text ? r.x + measure(r.text, r.fam, r.size) : r.x;
+  if (r.chip) x = Math.max(x, r.chip.x + r.chip.w);
+  if (r.tail) x = Math.max(x, r.tail.x + measure(r.tail.text, r.fam, r.size));
+  return x;
+}
+/** a row scaled by k from its left edge, its baseline kept (the chip's box and text, the tail with it) */
+function scaleRow(r: Row, k: number): Row {
+  const L = rowLeft(r), X = (x: number) => L + (x - L) * k, Y = (y: number) => r.base + (y - r.base) * k;
+  return {
+    ...r, x: X(r.x), size: r.size * k,
+    chip: r.chip && { ...r.chip, x: X(r.chip.x), w: r.chip.w * k, h: r.chip.h * k, top: Y(r.chip.top), textX: X(r.chip.textX), textBase: Y(r.chip.textBase), size: r.chip.size * k },
+    tail: r.tail && { ...r.tail, x: X(r.tail.x) },
+  };
+}
+/** The rows of each font (the headline with its chips · the subline / label) shrunk together, by one factor each, so
+    that none ends after maxRight — a long line no longer runs into the main visual / icon / phone. */
+export function fitRows(rows: Row[], maxRight: number): Row[] {
+  const k: Partial<Record<Row['fam'], number>> = {};
+  for (const r of rows) {
+    const L = rowLeft(r), R = rowRight(r);
+    if (R > maxRight) k[r.fam] = Math.min(k[r.fam] ?? 1, (maxRight - L) / (R - L));
+  }
+  return rows.map(r => k[r.fam] ? scaleRow(r, k[r.fam]!) : r);
+}
 
 /** Rows of the cover text block, top to bottom (i = reveal order). */
 export function coverRows(spec: TextSpec, chipText: string, title: string, sub: string): Row[] {
@@ -105,5 +138,5 @@ export function coverRows(spec: TextSpec, chipText: string, title: string, sub: 
   T.forEach((t, j) => rows.push({ i: rows.length, base: spec.title.base0 + (j + k) * spec.title.lh, size: spec.title.size, fam: 'D', x: spec.title.x, text: t }));
   const nTitle = T.length + k, last = spec.title.base0 + (nTitle - 1) * spec.title.lh;
   Sb.forEach((t, j) => rows.push({ i: rows.length, base: last + spec.sub.gap + j * spec.sub.lh, size: spec.sub.size, fam: 'S', x: spec.sub.x, text: t }));
-  return rows;
+  return fitRows(rows, spec.maxRight);
 }

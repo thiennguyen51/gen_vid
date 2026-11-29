@@ -7,6 +7,7 @@ import { DOC, WAVE, barSolid, calloutFrame, lineBox, planOf, timingOf, texCss, w
 import { SET, type Values } from './config';
 import { fromSet } from '../../scenes/_banner/config';
 import s from './scene.module.css';
+import { Dim } from '../../scenes/_kit/dim';
 
 const rect = (x: number, y: number, w: number, h: number): CSSProperties => ({ left: x, top: y, width: w, height: h });
 /** the frame size, read by the CSS as --fw / --fh */
@@ -75,6 +76,7 @@ export function Scene({ t, values }: SceneProps<Values>) {
   return (
     <div className={s.root}>
       <Footage img={v.footage} video={v.video} vt={t} W={DOC.W} H={DOC.H} />
+      <Dim dim={v.dim} w={DOC.W} h={DOC.H} />
       <Card f={f} solid={f.bar ? barSolid(f.tick, f.bar.rows) : []} barColor={v.bar} waves={false} W={DOC.W} H={DOC.H} />
     </div>
   );

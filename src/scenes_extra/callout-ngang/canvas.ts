@@ -7,6 +7,7 @@ import { baselineIn, layer } from '../../scenes/_kit/canvas';
 import { BAND_TEX, NGANG, NGANG_BAR, PILL, PILL_FILL, WAVE, WHITE, ZOOM, layoutOf, lineBox, sansFont, tilesFor, wavesD, zoomCopies, type CardGeom, type Frame, type Piece, type pillGeom } from './shared';
 import { SET, type Values } from './config';
 import { fromSet } from '../../scenes/_banner/config';
+import { drawDim } from '../../scenes/_kit/dim';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -98,6 +99,7 @@ export const draw: DrawFn<Values> = (ctx, t, img, values, vids) => {
   const g = pic.getContext('2d')!, L = layoutOf(v);
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, W, H);
   drawFootage(g, img, vids, t, W, H);
+  drawDim(g, v.dim, W, H);
   drawCard(g, L.f, NGANG_BAR, v.bar, true, img.bands);
   drawPill(g, L.pill, v.label, '#000000', img.logo);
 

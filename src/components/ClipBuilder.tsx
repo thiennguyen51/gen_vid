@@ -436,7 +436,7 @@ export function ClipBuilder(p: Props) {
     <div className="studio">
       {/* top bar: brand · frame of the clip · export */}
       <header className="st-bar">
-        <img src="/logo.png" alt="" />
+        <img src="/momo/studio/icon.svg" alt="" />
         <h1>MoMo Studio<span>Dựng clip siêu nhanh</span></h1>
         <div className="seg cb-frame" title="Khung của clip" data-coach="frame">
           {(Object.keys(FRAMES) as FrameId[]).map(f => <button key={f} className={f === p.frame ? 'on' : ''} onClick={() => { p.onFrame(f); setFramePicked(true); }}>{FRAMES[f].label}</button>)}
