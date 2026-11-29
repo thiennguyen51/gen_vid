@@ -9,9 +9,9 @@
    2.16 s cut: each line rises the same way, 0.08 s apart.
    Also here: easings fitted on the source frames, text markup + measurement, the footage clock. Pure functions — the
    Design (Scene.tsx) and Render (canvas.ts) versions both use them. */
-import { FD, FS } from '../_kit/canvas';
-import { clamp, cubicBezier, mix } from '../_kit/anim';
-import type { Notched } from '../_momo/layout';
+import { FD, FS } from '../../scenes/_kit/canvas';
+import { clamp, cubicBezier, mix } from '../../scenes/_kit/anim';
+import type { Notched } from '../../scenes/_momo/layout';
 
 /* ---------- easings (fitted on 25 fps reads) ---------- */
 /** AE "expo" ease-out: the remaining distance halves every d/10 s (d = 0.4 s: every frame at 25 fps) */

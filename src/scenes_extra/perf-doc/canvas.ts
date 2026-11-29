@@ -1,9 +1,9 @@
 /* Render (canvas) version of Scene.tsx — the same pieces, same order, numbers 1:1 with its inline styles and the
    scene.module.css rules named next to them (doc frame, 1080×1920). */
-import type { DrawFn, SceneImages } from '../_kit/types';
-import { drawFit, scaleAbout } from '../_kit/canvas';
-import { sideHull, sideStripes } from '../_momo/motion';
-import { stripes } from '../_momo/cover.canvas';
+import type { DrawFn, SceneImages } from '../../scenes/_kit/types';
+import { drawFit, scaleAbout } from '../../scenes/_kit/canvas';
+import { sideHull, sideStripes } from '../../scenes/_momo/motion';
+import { stripes } from '../../scenes/_momo/cover.canvas';
 import { BADGE_INK, BAND_SOLID, BAND_TEX, CHIP_ST, DARK_BORDER, DARK_FILL, RED_CARD, bandCells, bandSolid, ctaGeom, fontCss, perfAt, perfLayoutCached, textOverCard, waveStops, wavesD, type Chip, type PerfFrame, type PerfLayout, type Theme } from './shared';
 import type { Values } from './config';
 

@@ -1,10 +1,14 @@
-import { box, color, defineConfig, image, text, type ValuesOf } from '../_kit/types';
+import { boxes, defineConfig, image, text, type ValuesOf } from '../../scenes/_kit/types';
+import { badgeField, themeField } from '../../scenes/_banner/config';
 
 export const config = defineConfig({
-  text: text('Tiêu đề (mỗi dòng 1 hàng; chữ hồng gõ ra trong *…*)', 'Dùng nhiều app\nCó *Liên Kết Thanh Toán*\ngiúp kiểm soát dễ dàng', true),
-  screen: image('Ảnh màn hình trong điện thoại (rộng bằng màn hình, neo trên)', 'momo/bachkhoa/end_screen.webp'),
-  hl1: box('Vùng làm nổi 1 (2.04 s)', 'screen', { x: .0254, y: .4525, w: .9424, h: .0662 }),
-  hl2: box('Vùng làm nổi 2 (3.6 s)', 'screen', { x: .0254, y: .6258, w: .9424, h: .34 }),
-  accent: color('Màu hồng (chữ, viền làm nổi)', '#EA3C95'),
+  theme: themeField('hong'),   // the accent colours follow the colour set (SET) — one set for the whole clip
+  badge: badgeField(),         // the service badge beside the logo — one for the whole clip, with the colour set
+  text: text('Tiêu đề (mỗi dòng 1 hàng; chữ hồng gõ ra trong *…*)', 'Tiêu đề dòng 1\nCó *chữ hồng gõ ra*\nTiêu đề dòng 3', true, { maxChars: 30, maxLines: 4 }),
+  screen: image('Ảnh màn hình trong điện thoại (rộng bằng màn hình, neo trên)', '/momo/placeholder/screen.svg'),
+  hls: boxes('Vùng làm nổi (lần lượt: vùng 1 từ 2.04 s, mỗi vùng sau 1.56 s; thời lượng dài thêm theo số vùng)', 'screen', [
+    { x: .0254, y: .4525, w: .9424, h: .0662 }, { x: .0254, y: .6258, w: .9424, h: .34 }]),
 });
-export type Values = ValuesOf<typeof config>;
+/** colours taken from the clip's colour set (palette roles), not inputs */
+export const SET = { accent: 'accent' } as const;
+export type Values = ValuesOf<typeof config> & Record<keyof typeof SET, string>;

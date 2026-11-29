@@ -10,9 +10,10 @@
    The text sits in its final place, clipped by the card while it opens.
    The Design version's copies of IN (bg, box, camp, logo, chip height, script) are in scene.module.css — change both. */
 import type { CSSProperties } from 'react';
-import { EASE, cubicBezier, lerp, mix, ph } from '../_kit/anim';
-import { FD, FS } from '../_kit/canvas';
-import { roundPoly } from '../_banner/layout';
+import { EASE, cubicBezier, lerp, mix, ph } from '../../scenes/_kit/anim';
+import { FD, FS } from '../../scenes/_kit/canvas';
+import { palette, roundPoly } from '../../scenes/_banner/layout';
+import { recolorUrl } from '../../scenes/_kit/recolor';
 
 /* ---------- text: weighted fonts (Momo Trust Sans 200–800 / Display / system Arial), measured with one canvas context
    so the Design (DOM) and Render (canvas) versions place every run at the same x ---------- */
@@ -115,7 +116,18 @@ const riseE = cubicBezier(.2, .2, 0, 1);
 export const rowDy = (t: number, i: number) => i ? 120 * (1 - riseE(ph(t, rowStart(i), .44))) : 0;
 /** typed letters of a chip on row 0 (2.2 a frame at 25 fps) */
 export const typedN = (t: number, n: number) => Math.min(n, Math.max(0, Math.floor((t - rowStart(0)) * 55) + 1));
-export const rowColor = (t: number, i: number, ink: string) => t < rowStart(i) ? null : mix(FLASH, ink, ph(t, rowStart(i) + .01, .25));
+export const rowColor = (t: number, i: number, ink: string, flash = FLASH) => t < rowStart(i) ? null : mix(flash, ink, ph(t, rowStart(i) + .01, .25));
 /** script word written left → right: 0..1 of its width */
 export const scriptK = (t: number, i: number) => ph(t, rowStart(i) - .04, .7);
 export const chipW = (text: string) => measureW(text, IN.text.f, IN.text.size, IN.text.w) + IN.text.chip.pad * IN.text.size * 2;
+
+/* ---------- colours in the clip's colour set (the chip: SET in config.ts, fromSet) ---------- */
+/** the default card gradient (a picked `fill` is used as it is), with its source colours */
+export const IN_FILL = '/momo/perfseq/card_pink.png';
+/** ground, pink flash, handwritten word (+ the default card gradient recoloured): the source's own colours for the Hồng
+    set, palette roles for the others */
+export function introLook(theme?: string) {
+  if (!theme || theme === 'hong') return { bg: IN.bg, flash: FLASH, script: IN.script.color, fill: IN_FILL };
+  const p = palette(theme);
+  return { bg: p.bg, flash: p.accent, script: p.accent, fill: recolorUrl({ src: IN_FILL, from: ['#F8C9DE', '#F387B7'], to: [p.wave, p.band] }) };
+}

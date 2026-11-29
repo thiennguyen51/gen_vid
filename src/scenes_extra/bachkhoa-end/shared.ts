@@ -5,16 +5,17 @@
    black + radial pink (#DE3E8E) glow, ellipse 660×880 about (1455, 1060); phone 639 wide at (1116, 95.5), r 100
    (grey rim 12 px, black bezel 14 px), screen 589 wide at (1142, 116), r 78, clipped by the glow card.
    The Design version's fixed numbers are mirrored in scene.module.css (change both). */
-import { FD } from '../_kit/canvas';
-import { cubicBezier, mix, ph } from '../_kit/anim';
-import { notchD, type Notched } from '../_momo/layout';
-import { parseBox } from '../_kit/types';
+import { FD } from '../../scenes/_kit/canvas';
+import { cubicBezier, mix, ph } from '../../scenes/_kit/anim';
+import { notchD, type Notched } from '../../scenes/_momo/layout';
+import { palette } from '../../scenes/_banner/layout';
+import { recolorUrl } from '../../scenes/_kit/recolor';
+import { parseBoxes } from '../../scenes/_kit/types';
 import type { Values } from './config';
 
 export const ASSET = {
-  logo: 'momo/bachkhoa/logo.png',        // white momo logo on black, cropped 102×94 at (69, 924)
-  badge: 'momo/bachkhoa/badge.png',      // "An toàn Bảo mật" badge, cropped 238×94 at (206, 924)
-  bandTex: 'momo/bachkhoa/band_tex.png', // one texture cell of /momo/bands.png (27×26) recoloured #EA3C95, alpha ×1.45
+  logo: '/momo/bachkhoa/logo.png',        // white momo logo on black, cropped 102×94 at (69, 924)
+  bandTex: '/momo/bachkhoa/band_tex.png', // one texture cell of /momo/bands.png (27×26) recoloured #EA3C95, alpha ×1.45
 };
 
 /* ---------- footer (on black): the end card shows the logo + badge of the bachkhoa card footer ×1.04
@@ -48,7 +49,8 @@ export function parseRuns(line: string): { text: string; kind: RunKind }[] {
 export const linesOf = (s: string) => s.split('\n').map(l => l.trim()).filter(Boolean);
 
 /* ---------- the end card ---------- */
-export const DURATION = 7.6;
+/** 2 s after the last highlight comes in (2 highlights: 5.6 s; the source holds 4 s, still) */
+export const durationOf = (v: Values) => HL.t0 + Math.max(0, parseBoxes(v.hls).length - 1) * HL.gap + 2;
 export const GLOW: Notched = { x0: 995, y0: 65, x1: 1863, y1: 1022, tl: [77, 38], tr: [58, 53], bl: [60.5, 46.5] };
 export const GLOW_D = notchD(GLOW, 5);
 /** radial glow: alpha of #DE3E8E along the ellipse radius (fitted on the 15.28 s frame, before the phone) */
@@ -70,12 +72,13 @@ export const TOP_LIGHT = { cx: 1437, cy: 97, rx: 170, ry: 16 };
    and turning pink → white (0.22 s, +0.03; #10060B at 15.52 → grey by 15.72):
    row 1 at 0.23, then 0.12 apart; pink words are typed (60.7 chars/s, a pink pixel caret) from 0.217 after their row,
    the next row starts 0.09 before the typing ends (row 3 at 0.79). Screen: at 2.04 s it dims (black .5, 0.36 s) and
-   highlight 1 stays bright with a 6 px pink outline (0.16 s); highlight 2 the same at 3.60 s. */
+   highlight 1 stays bright with a 6 px pink outline (0.16 s); highlight 2 the same at 3.60 s. Any number of highlights:
+   one after another, 1.56 s apart; each goes off as the next comes in, the last stays. */
 const PHONE_IN = { t0: .04, d: .56, dy: 1025, ease: cubicBezier(.1, .6, .3, 1) };
 export const phoneDy = (t: number) => PHONE_IN.dy * (1 - PHONE_IN.ease(ph(t, PHONE_IN.t0, PHONE_IN.d)));
 const FADE = cubicBezier(.25, .2, .4, 1), RISE = cubicBezier(0, .4, .3, 1);
 const ROW = { t0: .23, step: .12, d: .6, riseAt: .03, riseD: .54, dy: 100, whiteAt: .03, whiteD: .22, typeAt: .217, cps: 60.7, nextBefore: .09 };
-export const HL = { t: [2.04, 3.6], dim: .5, dimD: .36, inAt: .04, inD: .16, line: 6 };
+export const HL = { t0: 2.04, gap: 1.56, dim: .5, dimD: .36, inAt: .04, inD: .16, line: 6 };
 
 export const TEXT = { x: 66.2, base0: 125, pitch: 84, size: 76, ls: -3.1 };
 export const FONT = `400 ${TEXT.size}px ${FD}`;
@@ -110,11 +113,25 @@ export const CARET = { w: 13.5, h: 54.4, up: 57 };      // 2 band cells, top 57 
 /** screenshot drawn full screen width from the top; highlight boxes in page px with their state */
 export function screenLayout(t: number, v: Values, size: { w: number; h: number } | null) {
   const k = size ? SCREEN.w / size.w : 1, h = size ? size.h * k : SCREEN.h;
-  const hl = [v.hl1, v.hl2].map((s, i) => {
-    const b = parseBox(s), t0 = HL.t[i];
-    if (!b || !size) return null;
-    return { x: SCREEN.x + b.x * SCREEN.w, y: SCREEN.y + b.y * h, w: b.w * SCREEN.w, h: b.h * h, a: ph(t, t0 + HL.inAt, HL.inD) };
+  const bs = parseBoxes(v.hls), at = (i: number) => HL.t0 + i * HL.gap;
+  const hl = bs.map((b, i) => {
+    if (!size) return null;
+    const on = ph(t, at(i) + HL.inAt, HL.inD), off = i < bs.length - 1 ? ph(t, at(i + 1) + HL.inAt, HL.inD) : 0;
+    return { x: SCREEN.x + b.x * SCREEN.w, y: SCREEN.y + b.y * h, w: b.w * SCREEN.w, h: b.h * h, a: on * (1 - off) };
   });
-  return { k, h, dim: HL.dim * ph(t, HL.t[0], HL.dimD), hl };
+  return { k, h, dim: bs.length ? HL.dim * ph(t, HL.t0, HL.dimD) : 0, hl };
 }
-export const glowStops = () => GLOW_FILL.stops.map(([u, a]) => [u, `rgba(${GLOW_FILL.rgb},${a})`] as const);
+export const glowStops = (rgb = GLOW_FILL.rgb) => GLOW_FILL.stops.map(([u, a]) => [u, `rgba(${rgb},${a})`] as const);
+/** the glow, the phone's top light and the caret texture in the clip's colour set: the source's pinks for Hồng, else
+    the set's accent (top light: accent toward white) and the texture recoloured to it */
+const TOP_SRC = [[0, '255,235,245', 1], [.35, '255,120,190', .75], [1, '234,60,149', 0]] as const;
+const rgbOf = (c: string) => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+export function endLook(theme: string) {
+  if (!theme || theme === 'hong') return { glow: GLOW_FILL.rgb, top: TOP_SRC.map(([u, c, a]) => [u, `rgba(${c},${a})`] as const), bandTex: ASSET.bandTex };
+  const acc = palette(theme).accent, tint = (k: number) => (mix(acc, '#FFFFFF', k).match(/\d+/g) ?? []).join(',');
+  return {
+    glow: rgbOf(acc).join(','),
+    top: [[0, `rgba(${tint(.9)},1)`], [.35, `rgba(${tint(.45)},.75)`], [1, `rgba(${rgbOf(acc).join(',')},0)`]] as const,
+    bandTex: recolorUrl({ src: ASSET.bandTex, from: ['#EA3C95', '#EA3C95'], to: [acc, acc] }),
+  };
+}

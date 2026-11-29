@@ -64,10 +64,6 @@
 .sc-imgs-it{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--line);border-radius:10px;background:#fff}
 .sc-imgs-h{display:flex;align-items:center;gap:10px;font-size:12.5px}
 .sc-imgs-h b{margin-right:auto}
-.sc-ai{display:inline-flex;align-items:center;gap:7px;margin-left:6px;font-weight:400}
-.sc-ai b{font-size:10.5px;font-weight:700;color:var(--mm);background:var(--pink);border-radius:6px;padding:1px 6px}
-.sc-ai b.lock{color:#fff;background:#3A3640}
-.sc-ai .lnk{font-size:11.5px}
 .sc-edited{margin-left:6px;font-size:10.5px;font-weight:600;color:#fff;background:var(--mm2);border-radius:6px;padding:1px 6px}
 /* template inputs under a block of the split page: fields side by side */
 .tplin{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px 16px;margin-top:8px;padding:12px;border:1px dashed var(--line);border-radius:12px;background:#fff}
@@ -90,6 +86,7 @@
 .sc-num-box input{width:76px;text-align:right}
 .sc-img.over{outline:2px dashed var(--mm2);outline-offset:3px;border-radius:10px;background:#FFF5F9}
 .tag-new{display:inline-block;margin-left:6px;padding:0 6px;border-radius:6px;background:#FFE14D;color:#5A4500;font:700 10px/16px var(--f);font-style:normal;letter-spacing:.02em;vertical-align:middle}
+.tag-beta{background:#DCE8FF;color:#1F3F8F}
 .sc-count{font-size:11px;color:var(--mute);margin-top:3px;font-variant-numeric:tabular-nums}
 .sc-count.over{color:#C0264E}
 .sc-field textarea.over,.sc-field input.over,.sc-shot textarea.over,.sc-shot input.over{border-color:#E0557A;background:#FFF6F8}

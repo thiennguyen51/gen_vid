@@ -1,11 +1,13 @@
-/* Design version: the picture (footage, caption card, "Ví Trả Sau" pill) zoomed about (962, 571). Fixed styling:
+/* Design version: the picture (footage, caption card, label pill) zoomed about (962, 571). Fixed styling:
    scene.module.css; positions / zoom: shared.ts. canvas.ts draws the same things. */
 import { useId, useLayoutEffect, useRef, type CSSProperties } from 'react';
-import type { SceneProps } from '../_kit/types';
-import { useFontsVersion } from '../_momo/Cover';
+import type { SceneProps } from '../../scenes/_kit/types';
+import { useFontsVersion } from '../../scenes/_momo/Cover';
 import { LOGO_WHITE, NGANG, NGANG_BAR, WAVE, layoutOf, lineBox, texCss, tilesFor, wavesD, zoomCopies, type CardGeom, type Frame, type Piece, type pillGeom } from './shared';
-import type { Values } from './config';
+import { SET, type Values } from './config';
+import { fromSet } from '../../scenes/_banner/config';
 import s from './scene.module.css';
+import { Dim } from '../../scenes/_kit/dim';
 
 const rect = (x: number, y: number, w: number, h: number): CSSProperties => ({ left: x, top: y, width: w, height: h });
 /** the frame size, read by the CSS as --fw / --fh */
@@ -67,7 +69,7 @@ function Card({ f, solid, barColor, waves, W, H }: { f: Frame; solid: boolean[];
   );
 }
 
-/** "Ví Trả Sau" pill: white part (soft pink edges) with the label, pink square with the white momo logo, light ring */
+/** label pill: white part (soft pink edges) with the label, pink square with the white momo logo, light ring */
 function Pill({ g, label, ink, logo }: { g: ReturnType<typeof pillGeom>; label: string; ink: string; logo: string }) {
   const lb = lineBox(g.size, 700);
   return (
@@ -88,13 +90,15 @@ function Picture({ t, v }: { t: number; v: Values }) {
   return (
     <>
       <Footage img={v.footage} video={v.video} vt={t} W={W} H={H} />
+      <Dim dim={v.dim} w={W} h={H} />
       <Card f={L.f} solid={NGANG_BAR} barColor={v.bar} waves W={W} H={H} />
       <Pill g={L.pill} label={v.label} ink="#000000" logo={LOGO_WHITE} />
     </>
   );
 }
 
-export function Scene({ t, values: v }: SceneProps<Values>) {
+export function Scene({ t, values }: SceneProps<Values>) {
+  const v = fromSet(values, SET);
   useFontsVersion();
   return (
     <div className={s.root}>

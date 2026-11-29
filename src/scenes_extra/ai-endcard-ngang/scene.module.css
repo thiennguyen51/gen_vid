@@ -11,7 +11,7 @@
 /* <Text>: one run of a row; left / top / line-height (ascent + descent) / size / weight / colour inline, per piece */
 .text{position:absolute;font-family:var(--f);white-space:pre}
 
-/* <Pill> "Ví Trả Sau": white part with soft pink edges + light ring; box / radius inline (pillGeom: width from the label) */
+/* <Pill> label: white part with soft pink edges + light ring; box / radius inline (pillGeom: width from the label) */
 .pill{
   position:absolute;overflow:hidden;
   box-shadow:0 0 0 3px rgba(255,222,236,.9);                                     /* = PILL.ring, PILL_FILL.ring */

@@ -1,10 +1,11 @@
 /* Render (canvas) version of Scene.tsx — same layers, same order. Fixed styling mirrors scene.module.css. */
-import type { DrawFn, SceneImages } from '../_kit/types';
-import { mix } from '../_kit/anim';
-import { scaleAbout } from '../_kit/canvas';
-import { BADGE, BAND, BAND_FADE, BANDS_D, CARD_D, CARD_STITCH, ECG_D, ECG_W, HEART, HEART_D, HEART_STITCH, H, LOGO, OUTER, PEOPLE, SHADOW,
-  STITCH_D, STITCH_INK, TEXT, W, ecgTrim, fontOf, heartScale, measure, peopleDx, slotRect, textDy } from './shared';
-import type { Values } from './config';
+import type { DrawFn, SceneImages } from '../../scenes/_kit/types';
+import { mix } from '../../scenes/_kit/anim';
+import { scaleAbout } from '../../scenes/_kit/canvas';
+import { BADGE, BAND_FADE, BANDS_D, CARD_D, CARD_STITCH, ECG_D, ECG_W, HEART, HEART_D, HEART_STITCH, H, LOGO, PEOPLE, SHADOW,
+  STITCH_D, STITCH_INK, TEXT, W, ecgTrim, fontOf, heartScale, measure, peopleDx, slotRect, textDy, groundOf } from './shared';
+import { SET, type Values } from './config';
+import { fromSet } from '../../scenes/_banner/config';
 
 type Ctx = CanvasRenderingContext2D;
 const P = { bands: new Path2D(BANDS_D), card: new Path2D(CARD_D), heart: new Path2D(HEART_D), ecg: new Path2D(ECG_D), stitch: new Path2D(STITCH_D) };
@@ -34,8 +35,9 @@ function person(ctx: Ctx, slot: typeof PEOPLE.left, im: HTMLImageElement | undef
 
 function drawDonation(ctx: Ctx, t: number, img: SceneImages, v: Values) {
   // .donation (OUTER) + bands (linear gradient: band colour, alpha 0 → 1 along x: .fade0 → .fade1)
-  ctx.fillStyle = OUTER; ctx.fillRect(0, 0, W, H);
-  const g = ctx.createLinearGradient(BAND_FADE.x0, 0, BAND_FADE.x1, 0), rgb = BAND.match(/\w\w/g)!.map(h => parseInt(h, 16)).join(',');
+  const gr = groundOf(v.theme);
+  ctx.fillStyle = gr.outer; ctx.fillRect(0, 0, W, H);
+  const g = ctx.createLinearGradient(BAND_FADE.x0, 0, BAND_FADE.x1, 0), rgb = gr.band.match(/\w\w/g)!.map(h => parseInt(h, 16)).join(',');
   g.addColorStop(0, `rgba(${rgb},0)`); g.addColorStop(1, `rgba(${rgb},1)`);
   ctx.fillStyle = g; ctx.fill(P.bands);
 
@@ -81,4 +83,4 @@ function drawDonation(ctx: Ctx, t: number, img: SceneImages, v: Values) {
   }
 }
 
-export const draw: DrawFn<Values> = (ctx, t, img, v) => drawDonation(ctx, t, img, v);
+export const draw: DrawFn<Values> = (ctx, t, img, values) => drawDonation(ctx, t, img, fromSet(values, SET));

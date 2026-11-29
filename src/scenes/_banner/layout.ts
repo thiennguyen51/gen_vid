@@ -68,13 +68,42 @@ export const INK = '#000000', FLASH = '#F391BA', BAND_SOLID = '#FF9DBE';
 /** theme: chip colour (+ darker stripes: less dark on a light colour — yellow chip of FinHub), background, waves a shade
     of the background toward the theme */
 const lum = (c: string) => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255).reduce((s, v, i) => s + v * [.299, .587, .114][i], 0);
+/** a colour set: the colours of one tone by role — bg and chip always given, the others given when a template needs an
+    exact shade (the Hồng set: the source pinks of the templates), else mixed from bg → chip (ROLE_MIX). A template that
+    needs a shade no role covers gets a new role here (in every set, or mixed). */
+export type Role = 'bg' | 'muted' | 'soft' | 'wave' | 'strong' | 'band' | 'chip' | 'accent' | 'deep' | 'flash';
+type ThemeDef = { label: string; bg: string; chip: string } & Partial<Record<Role, string>>;
 export const THEMES = {
   xanh: { label: 'Xanh', chip: '#1860B8', bg: '#EAF4FB' },
   la: { label: 'Lá', chip: '#58A020', bg: '#F3F9D9' },
-  vang: { label: 'Vàng', chip: '#F9C019', bg: '#FFF9D9' },
-  hong: { label: 'Hồng', chip: '#FB5396', bg: '#FFEEF4' },
-};
+  // chip darkened to amber so white text on it reads (2.6:1; the bright #F9C019 was 1.7:1) — the light shades keep the
+  // bright yellow (mixed from #F9C019), not this darker chip
+  vang: { label: 'Vàng', chip: '#D29500', bg: '#FFF9D9', muted: '#FEF3C6', soft: '#FEF1BE', wave: '#FEEBA9', strong: '#FCE085', band: '#FBD55E' },
+  hong: { label: 'Hồng', chip: '#FB5396', bg: '#FFEEF4', muted: '#F0E0E6', soft: '#FAD8E8', wave: '#FBC5DC', strong: '#F1AFBE', band: '#F489B9', accent: '#EA3C95', deep: '#E4388E', flash: '#8B005B' },
+} satisfies Record<string, ThemeDef>;
 export type ThemeId = keyof typeof THEMES;
+/** what each role is, and how far it is mixed bg → chip when a set does not give it (deep: the chip darkened) */
+export const ROLES: Record<Role, { label: string; mix: number }> = {
+  bg: { label: 'nền nhạt', mix: 0 },
+  muted: { label: 'nền nhạt hơi xám (nền sau logo intro)', mix: .1 },
+  soft: { label: 'hoạ tiết nền nhạt (sóng Kudos)', mix: .14 },
+  wave: { label: 'nền đậm vừa / sóng (nền logo end, sóng perf dọc, nền kết Vietlott)', mix: .25 },
+  strong: { label: 'sóng đậm (perf ngang / vuông)', mix: .44 },
+  band: { label: 'ô đặc + vân "mo mo" của dải', mix: .64 },
+  chip: { label: 'chip, chữ nhấn', mix: 1 },
+  accent: { label: 'chữ / viền / chip nhấn của các template extra (Hồng: #EA3C95)', mix: 1 },
+  deep: { label: 'khung đậm (màn mở đầu logo intro)', mix: -.09 },
+  flash: { label: 'màu nháy đậm (thông báo, sọc chip đậm)', mix: -.45 },
+};
+const hexOf = (rgb: string) => '#' + (rgb.match(/\d+/g) ?? []).map(n => (+n).toString(16).padStart(2, '0')).join('').toUpperCase();   // "rgb(r,g,b)" → #RRGGBB
+/** every role of a colour set, as #RRGGBB (unknown id → Hồng) */
+export function palette(id: string): Record<Role, string> {
+  const t: ThemeDef = THEMES[id as ThemeId] ?? THEMES.hong;
+  return Object.fromEntries((Object.keys(ROLES) as Role[]).map(r => {
+    const k = ROLES[r].mix, given = t[r];
+    return [r, (given ?? hexOf(k < 0 ? mix(t.chip, '#000000', -k) : mix(t.bg, t.chip, k))).toUpperCase()];
+  })) as Record<Role, string>;
+}
 /** colour set by id (chip + background go together — not editable one by one) */
 export const themeOf = (id: string) => {
   const { chip, bg } = THEMES[id as ThemeId] ?? THEMES.xanh;

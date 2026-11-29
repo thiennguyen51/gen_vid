@@ -1,12 +1,13 @@
 /* Shared by the Design (Scene.tsx) and Render (canvas.ts) versions: frame, wordmark and colour helpers, then the logo
    intro and its service icons — everything a pure function of t. */
-import { EASE, clamp, lerp, ph } from '../_kit/anim';
+import { EASE, clamp, lerp, ph } from '../../scenes/_kit/anim';
+import { palette as setColors } from '../../scenes/_banner/layout';
 
 export const W = 1080, H = 1920;
 
 /** fixed pictures (public/momo/logo/) */
 export const LOGO_ASSET = {
-  wordmark: 'momo/logo/wordmark.png',            // white "momo", 274×252, cut from post2 0 s (alpha from the pink)
+  wordmark: '/momo/logo/wordmark.png',            // white "momo", 274×252, cut from post2 0 s (alpha from the pink)
 };
 export const WORDMARK = { w: 274, h: 252 };
 
@@ -51,6 +52,8 @@ export const DURATION = 7;
 
 /* ---------- colours (sampled) ---------- */
 export const DEF = { pink: '#E4388E', stage: '#F0E0E6', wipe: '#9ED258' };
+/** the colours of the colour set: the opening frame = its `deep` (Hồng: the source's #E4388E), the stage behind = its `muted` (Hồng: #F0E0E6) */
+export const colorsOf = (theme: string) => { const p = setColors(theme); return { pink: p.deep, stage: p.muted }; };
 /** shades of the user colours: pink frame top / bottom (sampled #EB3F95 · #E4378D · #DF378A), button (face #E42785 →
     #D81877 toward the bottom-left, rim #F07CB6 → #C8467E, side #C23E78), pulse ring #D40C84, light stage #F1E2E7 → #E9D6DD */
 export function palette(pink: string, stage: string) {
@@ -195,8 +198,7 @@ export function handAt(t: number, b: Button | null) {
      from 6.46 s everything drifts outward (camera push into the button, under the end reveal) */
 
 /** default pictures, cut round from the clip (disk fills the square) — index = Slot.icon */
-export const ICONS = ['bulb', 'bill', 'plane-teal', 'drop', 'bus', 'sim', 'piggy', 'phone', 'plane-orange', 'sim-wifi', 'cap', 'tv']
-  .map(n => `momo/logo/icons/${n}.webp`);
+export const ICONS = Array.from({ length: 12 }, () => '/momo/placeholder/icon_3d.svg');   // placeholders (the source's round service icons: public/momo/logo/icons)
 
 export type Slot = { icon: number; in: number; inD: number; out?: number; outD?: number; f0: number; k: number[] };
 export const SLOTS: Slot[] = [

@@ -1,13 +1,15 @@
 /* Design (React) version of the notice. Fixed styling: scene.module.css; positions shared with the canvas and the
    motion (everything computed from t, applied inline): shared.ts. */
 import { useId, useLayoutEffect, useRef, type CSSProperties } from 'react';
-import type { SceneProps } from '../_kit/types';
-import { useFontsVersion } from '../_momo/Cover';
+import type { SceneProps } from '../../scenes/_kit/types';
+import { useFontsVersion } from '../../scenes/_momo/Cover';
+import { palette } from '../../scenes/_banner/layout';
 import {
   CHEVRON, DOT, H, STRIPES, W, bandFlip, bulletReveal, bulletT0, fontBul, fontHead, headColor, headReveal, lineBox, noticeLayout,
   panelIn, panelPts, stripeColor, stripesD,
 } from './shared';
-import type { Values } from './config';
+import { SET, type Values } from './config';
+import { fromSet } from '../../scenes/_banner/config';
 import s from './scene.module.css';
 
 const STRIPES_D = stripesD();
@@ -30,7 +32,8 @@ function ArtVideo({ url, t, style }: { url: string; t: number; style: CSSPropert
   return <video ref={ref} className={s.art} src={url} muted playsInline preload="auto" onLoadedMetadata={e => seek(e.currentTarget)} style={style} />;
 }
 
-export function Scene({ t, assets, values: v }: SceneProps<Values>) {
+export function Scene({ t, assets, values }: SceneProps<Values>) {
+  const v = fromSet(values, SET);
   useFontsVersion();
   const id = useId();
   const L = noticeLayout(v.kicker, v.title, v.bullets), hasKicker = L.head.some(r => r.kicker);
@@ -38,7 +41,7 @@ export function Scene({ t, assets, values: v }: SceneProps<Values>) {
   const br = bulletReveal(t, bulletT0(L.head.length - (hasKicker ? 1 : 0)));
   const zoom: CSSProperties = { transform: `scale(${p.s})` };   // .art, about its transform-origin
   return (
-    <div className={s.root} style={{ '--bg': v.bg, '--accent': v.accent, '--stripe': stripeColor(v.bg) } as CSSProperties}>
+    <div className={s.root} style={{ '--bg': palette(v.theme).bg, '--accent': v.accent, '--stripe': stripeColor(palette(v.theme).bg) } as CSSProperties}>
       <svg className={s.layer} width={W} height={H}>
         <defs>
           <linearGradient id={id} gradientUnits="userSpaceOnUse" x1={STRIPES.x0} y1={0} x2={STRIPES.x1} y2={0}>

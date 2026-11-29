@@ -1,12 +1,12 @@
 /* Shared by the Design (Scene.tsx) and Render (canvas.ts) versions: frame and wordmark, then the end lockup — a pure
    function of t. */
-import { ph } from '../_kit/anim';
+import { ph } from '../../scenes/_kit/anim';
 
 export const W = 1080, H = 1920;
 
 /** fixed pictures (public/momo/logo/) */
 export const LOGO_ASSET = {
-  wordmarkDark: 'momo/logo/wordmark_dark.png',   // "momo" in #95005F, 274×252 (the post2 0 s wordmark, recoloured)
+  wordmarkDark: '/momo/logo/wordmark_dark.png',   // "momo" in #95005F, 274×252 (the post2 0 s wordmark, recoloured)
 };
 export const WORDMARK = { w: 274, h: 252 };
 
@@ -20,7 +20,7 @@ export const WORDMARK = { w: 274, h: 252 };
    x 549.5, middle at y 796. */
 
 export const END_DURATION = 3;
-export const END_DEF = { color: '#FBC5DC' };
+export const END_DEF = { color: '#FBC5DC' };   // the source's pink = the Hồng set's `wave`
 export const ZOOM_C = { x: 540, y: 960 };
 
 export function endAt(t: number) {

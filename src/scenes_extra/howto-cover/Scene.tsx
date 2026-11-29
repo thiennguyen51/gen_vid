@@ -4,13 +4,17 @@
    comes from the same shared.ts helpers (*At) as the op list, element for element in the same order, so their numbers
    cannot drift. */
 import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import type { SceneAssets, SceneProps, Values as KitValues } from '../_kit/types';
+import type { SceneAssets, SceneProps, Values as KitValues } from '../../scenes/_kit/types';
 import { IMAGE_FIELDS, type Values } from './config';
 import {
   Q_END, Q_WIPE, bandCellsAt, chipAt, coverAt, illDx, panelD, rowsAt, type ChipBlock, type Fam, type Line, type Run,
-  type Sizes,
+  type Sizes, howtoLook, LOGO, type HowtoLook,
 } from './shared';
+import { useImageUrl } from '../../scenes/_kit/recolor';
 import h from './scene.module.css';
+
+/** the colour set's colours for the fixed CSS (scene.module.css var(--…, source colour)) */
+const lookVars = (L: HowtoLook) => ({ '--panel': L.panel, '--chip': L.chip, '--stripe': L.stripe, '--script': L.script, '--solid': L.solid, '--tex': L.tex }) as CSSProperties;
 
 const cx = (...c: (string | false | undefined)[]) => c.filter(Boolean).join(' ');
 const vars = (o: Record<string, string>) => o as CSSProperties;
@@ -85,10 +89,10 @@ function Bands({ tSrc }: { tSrc: number }) {
 }
 
 /** text rows (rise + pink → black), handwritten words wiped in — canvas.ts rowsOps */
-function Rows({ lines, t, S, wipe }: { lines: Line[]; t: number; S: number; wipe?: { a: number; d: number } }) {
+function Rows({ lines, t, S, wipe, flash }: { lines: Line[]; t: number; S: number; wipe?: { a: number; d: number }; flash: string }) {
   return (
     <>
-      {rowsAt(lines, t, S, wipe).map((r, i) => (
+      {rowsAt(lines, t, S, wipe, flash).map((r, i) => (
         <Fragment key={i}>
           {r.runs.map((run, j) => <RunText key={j} run={run} y={r.y} color={r.color} />)}
           {r.script.length > 0 && (
@@ -103,7 +107,7 @@ function Rows({ lines, t, S, wipe }: { lines: Line[]; t: number; S: number; wipe
 }
 
 /** striped chip opening from its centre, then its description rows — canvas.ts chipOps */
-function Chip({ b, t, S, rise }: { b: ChipBlock; t: number; S: number; rise: boolean }) {
+function Chip({ b, t, S, rise, flash }: { b: ChipBlock; t: number; S: number; rise: boolean; flash: string }) {
   const c = chipAt(b, t, S, rise);
   return (
     <>
@@ -116,23 +120,24 @@ function Chip({ b, t, S, rise }: { b: ChipBlock; t: number; S: number; rise: boo
           <span className={cx(h.text, h.chipText)} style={{ left: c.tx, top: c.base - ascOf(c.font) }}>{c.text}</span>
         </div>
       )}
-      <Rows lines={b.rows} t={t} S={S} />
+      <Rows lines={b.rows} t={t} S={S} flash={flash} />
     </>
   );
 }
 
 export function Scene({ t, assets, values: v }: SceneProps<Values>) {
   const { url } = usePics(assets, v, IMAGE_FIELDS);
-  const c = coverAt(t, v);
+  const c = coverAt(t, v), L = howtoLook(v.theme), bg = useImageUrl(L.bg);
   return (
-    <div className={h.root}>
-      <Bg src={url('bg')} />
+    <div className={h.root} style={lookVars(L)}>
+      <Bg src={bg || undefined} />
+      {L.logo && <img className={h.logo} src={LOGO.url} alt="" style={{ left: LOGO.x, top: LOGO.y, width: LOGO.w, height: LOGO.h }} />}
       <Panel g={0}>
         <Ill src={url(c.ill)} />
       </Panel>
       <Bands tSrc={t} />
-      {c.question && <Rows lines={c.question} t={t} S={0} wipe={Q_WIPE} />}
-      {c.chip && <Chip b={c.chip} t={t} S={Q_END} rise={false} />}
+      {c.question && <Rows lines={c.question} t={t} S={0} wipe={Q_WIPE} flash={L.flash} />}
+      {c.chip && <Chip b={c.chip} t={t} S={Q_END} rise={false} flash={L.flash} />}
     </div>
   );
 }

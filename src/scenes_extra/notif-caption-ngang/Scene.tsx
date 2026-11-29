@@ -2,13 +2,14 @@
    fixed styling: scene.module.css). Inline: what changes per frame (band cells, pop, caption glyphs) and what is measured
    from the text / badge image (notif box, notch, badge width). */
 import { useLayoutEffect, useRef, type CSSProperties } from 'react';
-import type { SceneProps } from '../_kit/types';
-import { notchD } from '../_momo/layout';
-import { BAND, bandPattern } from '../_momo/motion';
-import { useFontsVersion, useImageSize } from '../_momo/Cover';
+import type { SceneProps } from '../../scenes/_kit/types';
+import { notchD } from '../../scenes/_momo/layout';
+import { BAND, bandPattern } from '../../scenes/_momo/motion';
+import { useFontsVersion, useImageSize } from '../../scenes/_momo/Cover';
 import { CP, bandTick, captionFrame, clipTime, frameSpec, lineBox, notifBox, notifPop, type Fam, type Placed, type Zoom } from './shared';
 import type { Values } from './config';
 import s from './scene.module.css';
+import { Dim } from '../../scenes/_kit/dim';
 
 /* Background footage: a still (image field) or, when set, a clip (video field) seeked to the scene time — object-fit:
    cover in the frame, scaled about (cx, cy). The canvas twin is drawFootage (canvas.ts). Fixed styling: .footage / .media
@@ -87,6 +88,7 @@ export function Scene({ t, assets, values: v }: SceneProps<Values>) {
       <img className={s.frame} src={assets.frame} alt="" />
       <div className={s.scene} style={{ '--notch': `path('${notchD(frameSpec(bw), CP.frameR)}')` } as CSSProperties}>
         <Footage url={t >= CP.cut && v.bg2 ? v.bg2 : v.bg} video={v.video} t={t} W={CP.W} H={CP.H} z={{ s: 1, cx: 0, cy: 0 }} />
+        <Dim dim={v.dim} w={CP.W} h={CP.H} />
       </div>
       <Bands t={t} url={assets.bands} />
       <img className={s.logo} src={assets.logo} alt="" />

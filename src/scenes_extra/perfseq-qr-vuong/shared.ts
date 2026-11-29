@@ -14,9 +14,10 @@
    The Design version's copies of these numbers (CARD.box, BG, BANDS, LOGO, CHIP colours, QR, CTA) are in
    scene.module.css — change both. */
 import type { CSSProperties } from 'react';
-import { EASE, cubicBezier, lerp, mix, ph } from '../_kit/anim';
-import { FD, FS } from '../_kit/canvas';
-import { roundPoly } from '../_banner/layout';
+import { EASE, cubicBezier, lerp, mix, ph } from '../../scenes/_kit/anim';
+import { FD, FS } from '../../scenes/_kit/canvas';
+import { palette, roundPoly } from '../../scenes/_banner/layout';
+import { recolorUrl } from '../../scenes/_kit/recolor';
 
 /* ---------- text: weighted fonts (Momo Trust Sans 200–800 / Display / system Arial), measured with one canvas context
    so the Design (DOM) and Render (canvas) versions place every run at the same x ---------- */
@@ -122,10 +123,10 @@ export const rowT0 = (i: number) => i ? .12 + .04 * i : 0;
 /** chip box (and its word) opened from the centre: 0..1 of its width */
 export const chipReveal = (t: number, r: Row) => ph(t, r.t0 - .03, .36);
 /** plain words: pink flash, then → ink (.2 – .375 s for row 1); null = not shown yet */
-export function rowColor(t: number, r: Row, ink: string) {
+export function rowColor(t: number, r: Row, ink: string, flash = FLASH) {
   if (t < r.t0) return null;
   const d = r.flash ? .2 : .175;
-  return mix(FLASH, ink, ph(t, (r.flash ?? .04) + r.t0, d));
+  return mix(flash, ink, ph(t, (r.flash ?? .04) + r.t0, d));
 }
 
 /* ---------- QR + CTA ---------- */
@@ -152,3 +153,24 @@ export const sideStripes = (h: number) => ({ period: h * .13, dark: h * .045, ph
 
 /** the values the card draws */
 export type CardValues = { headline: string; sub?: string; qr: string; cta: string; ink: string; fill: string; logo: string };
+
+/* ---------- colours in the clip's colour set ---------- */
+/** the default card gradient (a picked `fill` is used as it is) and the bands artwork, with their source colours */
+export const QR_FILL = '/momo/perfseq/card_red.png', QR_BANDS = '/momo/bands.png';
+const SRC = { fillLight: '#EA9EB3', fillDark: '#B91A3B', bands: '#FF9DBE' };
+const hex = (rgb: string) => '#' + (rgb.match(/\d+/g) ?? []).map(n => (+n).toString(16).padStart(2, '0')).join('').toUpperCase();
+/** ground, ground stripes, chip, pink flash, bands (+ the default card gradient / bands artwork recoloured) — the CTA keeps its pink:
+    the source's own colours for the Hồng set, palette roles for the others */
+export function qrLook(theme?: string) {
+  if (!theme || theme === 'hong') return { bg: BG.color, stripe: BG.stripe, chip: CHIP.base, chipStripe: CHIP.stripe, flash: FLASH,
+    ctaFace: CTA.face, ctaSide: CTA.side, band: BANDS.solid, bandTex: QR_BANDS, fill: QR_FILL };
+  const p = palette(theme);
+  return {
+    bg: p.bg, stripe: hex(mix(p.bg, p.soft, .5)), chip: p.chip, chipStripe: p.flash, flash: p.accent,
+    ctaFace: CTA.face, ctaSide: CTA.side, band: p.band,   // the CTA stays MoMo pink in every set (stands out on the card)
+    bandTex: recolorUrl({ src: QR_BANDS, from: [SRC.bands, SRC.bands], to: [p.band, p.band] }),
+    fill: recolorUrl({ src: QR_FILL, from: [SRC.fillLight, SRC.fillDark], to: [p.wave, p.chip] }),
+  };
+}
+export type QrLook = ReturnType<typeof qrLook>;
+

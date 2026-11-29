@@ -3,9 +3,9 @@
    from the layout or the motion, so they stay inline). Paint order: PerfBackground, PerfText (under the card: rows rise
    from behind its edge), PerfCta, PerfCard (+ KV, pop-out), PerfLogos, PerfBadge, PerfBands. */
 import { useId, useMemo, type CSSProperties, type ReactNode } from 'react';
-import type { SceneProps } from '../_kit/types';
-import { sideHull, sideStripes } from '../_momo/motion';
-import { stripesCss, useFontsVersion, useImageSize } from '../_momo/Cover';
+import type { SceneProps } from '../../scenes/_kit/types';
+import { sideHull, sideStripes } from '../../scenes/_momo/motion';
+import { stripesCss, useFontsVersion, useImageSize } from '../../scenes/_momo/Cover';
 import { BADGE_INK, BANDS_URL, BAND_TEX, CHIP_ST, TET_URL, bandCells, bandSolid, ctaGeom, darkGlow, lineBox, perfAt, perfLayout, waveStops, wavesD, type Chip, type LayoutValues, type PerfFrame, type PerfLayout, type Theme } from './shared';
 import type { Values } from './config';
 import css from './scene.module.css';
@@ -161,7 +161,7 @@ function PerfBands({ L, F }: P) {
 function usePerfLayout(v: LayoutValues & { logo: string; partner: string; badgeIcon: string }) {
   const fv = useFontsVersion(), lo = useImageSize(v.logo), pa = useImageSize(v.partner), bi = useImageSize(v.badgeIcon);
   return useMemo(() => perfLayout(v, { logo: lo, partner: pa, badgeIcon: bi }),
-    [fv, lo, pa, bi, v.headline, v.sub, v.cta, v.badge, v.theme, v.bg, v.wave, v.ctaColor, v.style, v.textX, v.headSize, v.subSize, v.subWeight, v.cardBox, v.logoY, v.accentRows]);   // eslint-disable-line react-hooks/exhaustive-deps
+    [fv, lo, pa, bi, v.headline, v.sub, v.cta, v.badge, v.chip, v.theme, v.ctaColor, v.style, v.textX, v.headSize, v.subSize, v.subWeight, v.cardBox, v.logoY, v.accentRows]);   // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 /** the whole 6 s ad */

@@ -4,12 +4,16 @@
    comes from the same shared.ts helpers (*At) as the op list, element for element in the same order, so their numbers
    cannot drift. */
 import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import type { SceneAssets, SceneProps, Values as KitValues } from '../_kit/types';
+import type { SceneAssets, SceneProps, Values as KitValues } from '../../scenes/_kit/types';
 import { IMAGE_FIELDS, type Values } from './config';
 import {
-  SRC, bandCellsAt, endAt, flightAt, illDx, panelD, rowsAt, sunburstX, type Fam, type Line, type Run, type Sizes,
+  SRC, bandCellsAt, endAt, flightAt, illDx, panelD, rowsAt, sunburstX, type Fam, type Line, type Run, type Sizes, howtoLook, LOGO, type HowtoLook,
 } from './shared';
+import { useImageUrl } from '../../scenes/_kit/recolor';
 import h from './scene.module.css';
+
+/** the colour set's colours for the fixed CSS (scene.module.css var(--…, source colour)) */
+const lookVars = (L: HowtoLook) => ({ '--panel': L.panel, '--chip': L.chip, '--stripe': L.stripe, '--script': L.script, '--solid': L.solid, '--tex': L.tex }) as CSSProperties;
 
 const cx = (...c: (string | false | undefined)[]) => c.filter(Boolean).join(' ');
 const vars = (o: Record<string, string>) => o as CSSProperties;
@@ -89,10 +93,10 @@ function Bands({ tSrc }: { tSrc: number }) {
 }
 
 /** text rows (rise + pink → black), handwritten words wiped in — canvas.ts rowsOps */
-function Rows({ lines, t, S, wipe }: { lines: Line[]; t: number; S: number; wipe?: { a: number; d: number } }) {
+function Rows({ lines, t, S, wipe, flash }: { lines: Line[]; t: number; S: number; wipe?: { a: number; d: number }; flash: string }) {
   return (
     <>
-      {rowsAt(lines, t, S, wipe).map((r, i) => (
+      {rowsAt(lines, t, S, wipe, flash).map((r, i) => (
         <Fragment key={i}>
           {r.runs.map((run, j) => <RunText key={j} run={run} y={r.y} color={r.color} />)}
           {r.script.length > 0 && (
@@ -122,17 +126,18 @@ function Flight({ t, g, pics }: { t: number; g: number; pics: Pics }) {
 
 export function Scene({ t, assets, values: v }: SceneProps<Values>) {
   const pics = usePics(assets, v, IMAGE_FIELDS), { url } = pics;
-  const e = endAt(t, v);
+  const e = endAt(t, v), L = howtoLook(v.theme), bg = useImageUrl(L.bg), sun = useImageUrl(L.sunburst);
   return (
-    <div className={h.root}>
-      <Bg src={url('bg')} />
+    <div className={h.root} style={lookVars(L)}>
+      <Bg src={bg || undefined} />
+      {L.logo && <img className={h.logo} src={LOGO.url} alt="" style={{ left: LOGO.x, top: LOGO.y, width: LOGO.w, height: LOGO.h }} />}
       <Panel g={e.g}>
-        {e.part === 'flight' && <><Sunburst src={url('sunburst')} g={e.g} /><Flight t={t} g={e.g} pics={pics} /></>}
+        {e.part === 'flight' && <><Sunburst src={sun || undefined} g={e.g} />{L.logo && <img className={h.logo} src={LOGO.url} alt="" style={{ left: sunburstX(e.g), top: 55 + LOGO.sunY, width: LOGO.w, height: LOGO.h }} />}<Flight t={t} g={e.g} pics={pics} /></>}
         {e.part === 'team' && <Wide src={url('team')} />}
         {e.part === 'ill' && <Ill src={url(e.ill)} g={e.g} />}
       </Panel>
       <Bands tSrc={t + SRC} />
-      {e.head && <Rows lines={e.head.lines} t={t} S={e.head.S} wipe={e.head.wipe} />}
+      {e.head && <Rows lines={e.head.lines} t={t} S={e.head.S} wipe={e.head.wipe} flash={L.flash} />}
     </div>
   );
 }

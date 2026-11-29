@@ -1,9 +1,11 @@
 /* Render version of Scene.tsx — same layers and numbers (shared.ts); comments name the rule of scene.module.css
    each step mirrors. */
-import type { DrawFn } from '../_kit/types';
-import { layer } from '../_kit/canvas';
-import { CARD_C, RC, burstFrame, clipTime, fontOf, notifBox, notifFrame, receiptFrame, zoomB, type Fam, type Placed, type Zoom } from './shared';
-import type { Values } from './config';
+import { imageKey, type DrawFn } from '../../scenes/_kit/types';
+import { layer } from '../../scenes/_kit/canvas';
+import { CARD_C, RC, burstFrame, clipTime, cutOf, fontOf, notifBox, notifFrame, phaseB, receiptFrame, shotAt, shotsOf, zoomB, type Fam, type Placed, type Zoom } from './shared';
+import { SET, type Values } from './config';
+import { fromSet } from '../../scenes/_banner/config';
+import { drawDim } from '../../scenes/_kit/dim';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -45,11 +47,12 @@ function border(g: Ctx, { x, y, w, h, r }: Box, bw: number, color: string) {
   g.lineWidth = bw; g.strokeStyle = color; g.stroke();
 }
 
-function drawNotif(ctx: Ctx, t: number, icon: HTMLImageElement | undefined, v: Values) {
-  const f = notifFrame(t), b = notifBox(v.notif);
+function drawNotif(ctx: Ctx, f: ReturnType<typeof notifFrame>, text: string, x: number, y: number, icon: HTMLImageElement | undefined) {
+  const b = notifBox(text, x, y);
   if (!f) return;
   layer(ctx, f.a, g => {
-    g.translate(b.ax, b.ay); g.scale(f.s, f.s); g.translate(-b.ax, -b.ay);                     // .notif: transform-origin + scale
+    g.translate(b.dx, b.dy);                                                                   // .notif: translate(dx, dy) to its position,
+    g.translate(b.ax, b.ay); g.scale(f.s, f.s); g.translate(-b.ax, -b.ay);                     // then transform-origin + scale
     const gr = g.createLinearGradient(0, b.y, 0, b.y + b.h);
     for (const [p, a] of N.fill) gr.addColorStop(p, `rgba(255,255,255,${a})`);
     g.beginPath(); g.roundRect(b.x, b.y, b.w, b.h, N.r); g.fillStyle = gr; g.fill();          // .notifCard
@@ -78,14 +81,20 @@ function drawReceipt(ctx: Ctx, t: number, v: Values) {
   ctx.restore();
 }
 
-export const draw: DrawFn<Values> = (ctx, t, img, v, videos) => {
+export const draw: DrawFn<Values> = (ctx, t, img, values, videos) => {
+  const v = fromSet(values, SET);
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, RC.W, RC.H);                                    // .root
-  if (t < RC.cut) {
-    drawFootage(ctx, { img: img.bgA, video: v.videoA ? videos.videoA : undefined, t, W: RC.W, H: RC.H, z: { s: 1, cx: 0, cy: 0 } });
-    drawNotif(ctx, t, img.icon, v);
-  } else {
-    drawFootage(ctx, { img: img.bgB, video: v.videoB ? videos.videoB : undefined, t, t0: RC.cut, W: RC.W, H: RC.H, z: zoomB(t) });
-    drawReceipt(ctx, t, v);
+  const shots = shotsOf(v), cur = shotAt(t, shots.length);
+  if (cur) {                                                                                  // a notification shot
+    const it = shots[cur.i], key = imageKey('notifs', cur.i);
+    drawFootage(ctx, { img: it.kind === 'image' ? img[key] : undefined, video: it.kind === 'video' ? videos[key] : undefined, t, t0: cur.t0, W: RC.W, H: RC.H, z: { s: 1, cx: 0, cy: 0 } });
+    drawDim(ctx, v.dim, RC.W, RC.H);
+    drawNotif(ctx, notifFrame(t, cur.i, cur.t0), it.text, Number(v.notifX), Number(v.notifY), img.icon);
+  } else {                                                                                    // the last shot
+    const tb = phaseB(t, cutOf(v));
+    drawFootage(ctx, { img: img.endBg, video: v.endVideo ? videos.endVideo : undefined, t: tb, t0: RC.cut, W: RC.W, H: RC.H, z: zoomB(tb) });
+    drawDim(ctx, v.dim, RC.W, RC.H);
+    drawReceipt(ctx, tb, v);
   }
   ctx.drawImage(img.logo, RC.logo.x, RC.logo.y, RC.logo.w, RC.logo.h);                       // .logo
 };

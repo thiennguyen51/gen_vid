@@ -1,4 +1,4 @@
-import { defineScene } from '../_kit/types';
+import { defineScene } from '../../scenes/_kit/types';
 import { DURATION, LOGO_ASSET } from './shared';
 import { Scene } from './Scene';
 import { draw } from './canvas';
@@ -9,6 +9,9 @@ export default defineScene({
   description: 'Theo Post 2.mp4 0–7 s: khung hồng với chữ "momo" thu nhỏ, co lại thành vòng tròn mờ biên → nút logo 3D, '
     + 'vòng sóng khi hiện / khi bấm (2 lần), icon dịch vụ hiện theo 3 đợt và trôi (quỹ đạo đo từng khung), cuối cùng '
     + 'vòng tròn mở ra cảnh tiếp theo. Tuỳ chọn bàn tay chạm như Post 1. 1080×1920, 7 s.',
+  kind: 'cover',
+  group: 'cover-text',
+  isNew: true,             // from src/scenes_extra
   width: 1080,
   height: 1920,
   duration: DURATION,

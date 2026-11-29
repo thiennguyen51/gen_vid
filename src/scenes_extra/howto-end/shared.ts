@@ -4,9 +4,11 @@
    from the left (3075 px/s), the envelope lands on it and both climb out to the right.
    1.16 s: wide picture. 2.68 s: panel shrinks back (from 2.70 s), headline 1 rows at +.16 / +.32 / +.44 s, handwritten
    words wiped in (58 % at once, the rest over 0.65 s). 4.16 s: headline 2, rows at 0 / .16 / .28 s (52.7 %, 0.8 s). */
-import { EASE, clamp, cubicBezier, mix, ph } from '../_kit/anim';
-import { FD, FS } from '../_kit/canvas';
-import { bandPattern } from '../_momo/motion';
+import { EASE, clamp, cubicBezier, mix, ph } from '../../scenes/_kit/anim';
+import { FD, FS } from '../../scenes/_kit/canvas';
+import { bandPattern } from '../../scenes/_momo/motion';
+import { recolorUrl } from '../../scenes/_kit/recolor';
+import { palette } from '../../scenes/_banner/layout';
 import type { Values } from './config';
 
 /* ---------- layout ----------
@@ -16,8 +18,8 @@ import type { Values } from './config';
    on the panel's right edge. Text column on the left: headlines (Display, with handwritten Signature words in green),
    or a green striped chip + description (Sans bold). */
 export const ASSET = {
-  bg: 'momo/howto/bg.webp',              // f 3.60 (text cleared at the cut), panel area flattened
-  sunburst: 'momo/howto/sunburst.webp',  // f 18.72, clean full-width panel (1757×970, rays centred at (905, 485))
+  bg: '/momo/howto/bg.webp',              // f 3.60 (text cleared at the cut), panel area flattened
+  sunburst: '/momo/howto/sunburst.webp',  // f 18.72, clean full-width panel (1757×970, rays centred at (905, 485))
 };
 
 /* ---------- colours (sampled) ---------- */
@@ -138,9 +140,9 @@ export const IN_D = .39, IN_LAG = .016, RISE = 40;
 export const inAt = (t: number, t0: number, d = IN_D) => IN(ph(t, t0 + IN_LAG, d));
 
 /** a text row shown at T: 40 px below, rising; pink (#FF4A9A) → black linearly over 0.27 s from T − 0.02 */
-export function rowIn(t: number, T: number, rise = RISE) {
+export function rowIn(t: number, T: number, rise = RISE, flash = FLASH) {
   if (t < T - 1e-6) return null;
-  return { dy: rise * (1 - inAt(t, T)), color: mix(FLASH, INK, clamp((t - T + .02) / .27)) };
+  return { dy: rise * (1 - inAt(t, T)), color: mix(flash, INK, clamp((t - T + .02) / .27)) };
 }
 
 /** handwritten words: wiped in left → right; the first `a` of the width shows at once, the rest over d (cubic out) —
@@ -211,10 +213,10 @@ export const illDx = (g: number) => Math.round(panelCx(g) - panelCx(0));
 /** a row on screen: baseline y, colour of its plain runs, and its handwritten runs with their wipe clip (frame coords) */
 export type RowAt = { y: number; color: string; runs: Run[]; script: Run[]; clip: string };
 /** rows shown from S + delay (rise + pink → black); handwritten runs wiped in (a, d: scriptWipe) */
-export function rowsAt(lines: Line[], t: number, S: number, wipe?: { a: number; d: number }): RowAt[] {
+export function rowsAt(lines: Line[], t: number, S: number, wipe?: { a: number; d: number }, flash = FLASH): RowAt[] {
   const out: RowAt[] = [];
   for (const l of lines) {
-    const r = rowIn(t, S + l.delay); if (!r) continue;
+    const r = rowIn(t, S + l.delay, RISE, flash); if (!r) continue;
     const y = l.base + r.dy, script = l.runs.filter(x => x.script);
     let clip = '';
     if (script.length) {       // one wipe over all the handwritten words of the row
@@ -269,3 +271,24 @@ export function endAt(t: number, v: Values) {
   const head = headAt(t, v);
   return { g, part, ill: t < END.gift ? 'visual1' : 'visual2', head };
 }
+
+/* ---------- colour set ---------- */
+/** the look in the clip's colour set: the source is green = the Lá set (its own colours and pictures, the pink bands
+    too); other sets take the palette's roles and recolour the pictures (recolor.ts: bg.webp #F2F9DB → #D5EBB8 waves →
+    bg → wave; the sunburst's rays → strong) */
+export function howtoLook(theme: string) {
+  if (!theme || theme === 'la') return { panel: PANEL_FILL, chip: '#69B437', stripe: '#407818', script: SCRIPT, flash: FLASH, solid: BAND.solid, tex: BAND.tex, bg: ASSET.bg, logo: false, sunburst: ASSET.sunburst };
+  const p = palette(theme), rgb = [1, 3, 5].map(i => parseInt(p.band.slice(i, i + 2), 16)).join(',');
+  return {
+    panel: p.wave, chip: p.chip, stripe: mix(p.chip, '#000000', .4), script: p.chip, flash: p.accent, solid: p.band, tex: `rgba(${rgb},.55)`,
+    logo: true,
+    bg: recolorUrl({ src: ASSET.bg, from: ['#F2F9DB', '#D5EBB8'], to: [p.bg, p.wave] }),
+    sunburst: recolorUrl({ src: ASSET.sunburst, from: ['#F1FADE', '#93CA4C'], to: [p.bg, p.strong] }),
+  };
+}
+export type HowtoLook = ReturnType<typeof howtoLook>;
+/** the momo logo baked into bg.webp (and the sunburst's bottom-left, 851 px down in it) — the recolour washes it out, so a
+    recoloured background gets /momo/logo.png drawn back over it */
+export const LOGO = { url: '/momo/logo.png', x: 55, y: 906, w: 128, h: 119, sunY: 851 };
+/** pictures in the colour set, for the scene loaders (`derived`) */
+export const howtoPictures = (theme: string) => { const l = howtoLook(theme); return { logo: LOGO.url, bg: l.bg, sunburst: l.sunburst }; };

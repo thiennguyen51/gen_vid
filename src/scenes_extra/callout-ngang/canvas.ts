@@ -2,10 +2,12 @@
    the zoom centre — mirrored tiles around it when smaller than the frame, averaged copies for the streaks (as Scene.tsx).
    The pieces are the same layers as Scene.tsx, numbers 1:1 with it and with scene.module.css (comments name the CSS
    rule each part mirrors). */
-import type { DrawFn, SceneImages, SceneVideos } from '../_kit/types';
-import { baselineIn, layer } from '../_kit/canvas';
+import type { DrawFn, SceneImages, SceneVideos } from '../../scenes/_kit/types';
+import { baselineIn, layer } from '../../scenes/_kit/canvas';
 import { BAND_TEX, NGANG, NGANG_BAR, PILL, PILL_FILL, WAVE, WHITE, ZOOM, layoutOf, lineBox, sansFont, tilesFor, wavesD, zoomCopies, type CardGeom, type Frame, type Piece, type pillGeom } from './shared';
-import type { Values } from './config';
+import { SET, type Values } from './config';
+import { fromSet } from '../../scenes/_banner/config';
+import { drawDim } from '../../scenes/_kit/dim';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -90,12 +92,14 @@ const hexA = (hex: string, a: number) => `rgba(${[1, 3, 5].map(i => parseInt(hex
 const { W, H } = NGANG;
 let pic: HTMLCanvasElement | null = null;
 
-export const draw: DrawFn<Values> = (ctx, t, img, v, vids) => {
+export const draw: DrawFn<Values> = (ctx, t, img, values, vids) => {
+  const v = fromSet(values, SET);
   pic ??= document.createElement('canvas');
   if (pic.width !== W || pic.height !== H) { pic.width = W; pic.height = H; }
   const g = pic.getContext('2d')!, L = layoutOf(v);
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, W, H);
   drawFootage(g, img, vids, t, W, H);
+  drawDim(g, v.dim, W, H);
   drawCard(g, L.f, NGANG_BAR, v.bar, true, img.bands);
   drawPill(g, L.pill, v.label, '#000000', img.logo);
 

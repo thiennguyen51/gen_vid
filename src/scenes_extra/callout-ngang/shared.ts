@@ -1,11 +1,11 @@
 /* Layout of the ngang callout, shared by Scene.tsx and canvas.ts: a white card with the pink "3 Bands" bar on its left
-   and bold lines of text + the "Ví Trả Sau" pill, over footage, the whole picture zooming in. Measured on 0401.mp4
+   and bold lines of text + the label pill, over footage, the whole picture zooming in. Measured on 0401.mp4
    (1920×1080, 18.4–22 s).
 
    Text syntax (every text field): one row per line; the parts between * are pink, e.g.
      "Xây *\"bức tường xanh\"*"   →  Xây (ink) + "bức tường xanh" (pink). */
-import { FS } from '../_kit/canvas';
-import { mix } from '../_kit/anim';
+import { FS } from '../../scenes/_kit/canvas';
+import { mix } from '../../scenes/_kit/anim';
 import type { Values } from './config';
 
 /* ---------- rich text ---------- */
@@ -99,7 +99,7 @@ export const WHITE = '#FFFFFF';   // card fill (also .card in scene.module.css)
 export const NGANG_COLORS = { pink: '#E83E93', ink: '#000000', bar: '#FDA7B7' };
 
 /* ---------- bar texture: one cell of /momo/bands.png at (27, 0), 27×26 ---------- */
-export const BANDS_URL = 'momo/bands.png';
+export const BANDS_URL = '/momo/bands.png';
 export const BAND_TEX = { x: 27, y: 0, w: 27, h: 26, imgW: 54, imgH: 947 };
 /** CSS background drawing that cell into a cw × ch box */
 export const texCss = (cw: number, ch: number) =>
@@ -119,14 +119,14 @@ export function wavesD(x0: number, y0: number, w: number, h: number) {
 /** fade0 → fade1: fractions of the card width; color / a / lw also in .wave, .wave0, .wave1 (scene.module.css) */
 export const WAVE = { color: '#EC78A0', a: .14, lw: 2, fade0: .55, fade1: .85 };
 
-/* ---------- "Ví Trả Sau" pill: white part with the label, pink square with the white momo logo ---------- */
+/* ---------- label pill: white part with the label, pink square with the white momo logo ---------- */
 export type PillSpec = { x: number; y: number; h: number; ink: string };
 /** proportions read on 0401 (h 102) and 0331 (h 133): label ink from 0.34 h, 0.565 h bold (ink 2.73 h wide), square 0.24 h after
     its advance; pink square 1.255 h wide; logo 0.58 h */
 export const PILL = { padL: .34, gap: .3, sq: 1.255, logo: .58, r: .12, size: .565, ring: 3 };
 /** PILL.ring and these fills also in .pill, .square (scene.module.css) */
 export const PILL_FILL = { edge: '#FCEEF3', mid: '#FFFFFF', sq0: '#EE5387', sq1: '#A41258', ring: 'rgba(255,222,236,.9)' };
-export const LOGO_WHITE = 'momo/callout/logo_white.png';
+export const LOGO_WHITE = '/momo/callout/logo_white.png';
 export function pillGeom(P: PillSpec, label: string, align: 'left' | 'right' = 'left') {
   const size = P.h * PILL.size, tw = measure(label, size, 700);
   const wWhite = P.h * PILL.padL + tw + P.h * PILL.gap, w = wWhite + P.h * PILL.sq;

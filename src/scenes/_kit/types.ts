@@ -134,7 +134,8 @@ export type SceneDef<V = Values> = {
   ai?: string;
   /** an exit for a template without its own (see leave.ts): 'text' = text rows leave as a step's + dip to black, 'fade' = dip to black */
   leave?: 'text' | 'fade';
-  isNew?: boolean;          // brought in from src/scenes_extra, not tried in real clips yet — tagged "New"
+  isNew?: boolean;          // brought in from the extra pack (src/scenes_extra), not tried in real clips yet — tagged "New"
+  beta?: boolean;           // waiting for the user's review (its inputs were reworked) — tagged "Beta" instead of "New"
   description?: string;
   width: number;            // px of the output frame (1920×1080, 1080×1920…)
   height: number;
@@ -146,9 +147,12 @@ export type SceneDef<V = Values> = {
   draw?: DrawFn<V> | null;  // null / missing = not ported yet
   fonts?: string[];         // CSS font shorthands to load before drawing, e.g. '400 105px "Momo Trust Display"'
   assets?: SceneAssets;
+  /** pictures derived from the inputs, loaded like the fixed assets (draw gets them under these names) — e.g. a fixed
+      picture recoloured to the clip's colour set (recolorUrl, recolor.ts) */
+  derived?: (values: V) => SceneAssets;
 };
 
-export type RegisteredScene = SceneDef & { id: string };
+export type RegisteredScene = SceneDef & { id: string; /** its folder under src/ */ dir: 'scenes' | 'scenes_extra' };
 
 export const defineScene = <V,>(s: SceneDef<V>) => s;
 export const durationOf = (s: SceneDef, v: Values) => typeof s.duration === 'function' ? s.duration(v) : s.duration;

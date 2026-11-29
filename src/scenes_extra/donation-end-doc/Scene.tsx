@@ -1,11 +1,12 @@
 /* Design (React) version of the donation end card (shared.ts: geometry + motion; scene.module.css: fixed styling). */
 import { useId, type CSSProperties } from 'react';
-import type { SceneProps } from '../_kit/types';
-import { mix } from '../_kit/anim';
-import { useFontsVersion } from '../_momo/Cover';
+import type { SceneProps } from '../../scenes/_kit/types';
+import { mix } from '../../scenes/_kit/anim';
+import { useFontsVersion } from '../../scenes/_momo/Cover';
 import { BAND_FADE, BANDS_D, CARD_D, CARD_STITCH, ECG_D, HEART, HEART_D, HEART_STITCH, H, PEOPLE, STITCH_D, STITCH_INK, TEXT, W,
-  ecgTrim, heartScale, lineBox, measure, peopleDx, textDy, type Fam } from './shared';
-import type { Values } from './config';
+  ecgTrim, heartScale, lineBox, measure, peopleDx, textDy, type Fam, groundOf } from './shared';
+import { SET, type Values } from './config';
+import { fromSet } from '../../scenes/_banner/config';
 import s from './scene.module.css';
 
 const CARD_PATH = `path('${CARD_D}')`;
@@ -35,7 +36,8 @@ function Donation({ t, assets, values: v }: { t: number; assets: Record<string, 
   const id = useId().replace(/:/g, ''), sc = heartScale(t), trim = ecgTrim(t), people = t >= PEOPLE.t0;
   const hx = `translate(${HEART.ax} ${HEART.ay}) scale(${sc}) translate(${-HEART.ax} ${-HEART.ay})`;     // heart group: scale about the anchor
   const lines = [v.line1, v.line2].map(l => l.trim());
-  const vars = { '--card': v.card, '--heart': v.heart, '--outline': v.outline, '--card-path': CARD_PATH,
+  const gr = groundOf(v.theme);
+  const vars = { '--outer': gr.outer, '--band': gr.band, '--card': v.card, '--heart': v.heart, '--outline': v.outline, '--card-path': CARD_PATH,
     '--card-stitch': mix(v.card, STITCH_INK, CARD_STITCH.k), '--heart-stitch': mix(v.heart, STITCH_INK, HEART_STITCH.k) } as CSSProperties;
   return (
     <div className={s.donation} style={vars}>
@@ -72,4 +74,4 @@ function Donation({ t, assets, values: v }: { t: number; assets: Record<string, 
   );
 }
 
-export const Scene = ({ t, assets, values }: SceneProps<Values>) => <div className={s.root}><Donation t={t} assets={assets} values={values} /></div>;
+export const Scene = ({ t, assets, values }: SceneProps<Values>) => <div className={s.root}><Donation t={t} assets={assets} values={fromSet(values, SET)} /></div>;

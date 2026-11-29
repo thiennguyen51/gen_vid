@@ -1,5 +1,7 @@
-import { color, defineConfig, image, text, video, type ValuesOf } from '../_kit/types';
+import { color, defineConfig, image, number, text, video, type ValuesOf } from '../../scenes/_kit/types';
+import { themeField } from '../../scenes/_banner/config';
 import { DOC_COLORS } from './shared';
+import { dimField } from '../../scenes/_kit/dim';
 
 /* Text: one row per line, the parts between * are pink (e.g. Xây *"bức tường xanh"*). */
 const footageFields = (still: string) => ({
@@ -8,19 +10,20 @@ const footageFields = (still: string) => ({
 });
 const RICH = '(mỗi dòng 1 hàng, phần trong *…* màu hồng)';
 const colorFields = (d: { pink: string; ink: string }) => ({
-  pink: color('Màu chữ hồng (*…*)', d.pink),
   ink: color('Màu chữ', d.ink),
 });
 
-/* Captions over footage (Post 2.mp4 9.6–21.6 s). Captions are separated by a blank line; times = when each one
-   appears (s, scene time); end = when the rows have slid out (the card closes in the next 0.5 s). */
+/* Captions over footage (Post 2.mp4 9.6–21.6 s). Captions are separated by a blank line, each one shown `each` s
+   (the source's own times: 0.067, 2.275, 5.108, 8.067, out at 11.4 — about 2.8 s each; see timingOf). */
 export const config = defineConfig({
+  theme: themeField('hong'),   // the accent colours follow the colour set (SET) — one set for the whole clip
   captions: text(`Chú thích ${RICH}, cách nhau 1 dòng trống`,
-    '*10.000 cây tre*\nbén rễ tại Nghệ An\n\nXây *"bức tường xanh"*\nche chở xóm làng\n\nHoàn thành gieo trồng\n*43.000 cây xanh* ở Sơn La\n\nGiúp tái sinh *72ha*\nrừng già ở Tây Bắc', true),
-  times: text('Thời điểm hiện từng chú thích (s)', '0.067, 2.275, 5.108, 8.067'),
-  end: text('Thời điểm card rời đi (s)', '11.4'),
-  ...footageFields('momo/callout/doc_footage.webp'),
+    '*Chú thích 1* dòng 1\nchú thích 1 dòng 2\n\nChú thích 2 *chữ hồng*\nchú thích 2 dòng 2\n\n*Chú thích 3*\nchú thích 3 dòng 2', true, { maxChars: 26 }),
+  each: number('Thời gian mỗi chú thích', 2.8, { min: 1, max: 10, step: .1, unit: 's' }),
+  ...footageFields('/momo/placeholder/visual_doc.svg'),
+  dim: dimField(),   // the background darkened (%) so the text over it stands out
   ...colorFields(DOC_COLORS),
-  bar: color('Màu ô đặc của thanh', DOC_COLORS.bar),
 });
-export type Values = ValuesOf<typeof config>;
+/** colours taken from the clip's colour set (palette roles), not inputs */
+export const SET = { pink: 'accent', bar: 'band' } as const;
+export type Values = ValuesOf<typeof config> & Record<keyof typeof SET, string>;

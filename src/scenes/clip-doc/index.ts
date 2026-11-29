@@ -7,10 +7,10 @@ import { DOC, durationOf, placeholderOf } from '../clip/shared';
 
 export default defineScene({
   title: 'Clip · video toàn khung (dọc)',
+  ai: 'Phát đoạn quay màn hình toàn khung dọc, không chữ — chỉ dùng khi có video quay màn hình.',
   description: 'Template rỗng khung dọc 9:16: phát một đoạn video (start → end) toàn khung, không chữ. Video quay màn hình gần như lấp kín khung, phần dư là chính video phóng to, mờ và tối.',
   kind: 'clip',
   group: 'flow-raw',
-  ai: 'Phát đoạn quay màn hình toàn khung dọc, không chữ — chỉ dùng khi có video quay màn hình.',
   width: 1080,
   height: 1920,
   duration: durationOf,

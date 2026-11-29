@@ -1,11 +1,13 @@
 /* Design version: footage + the notification stack (layout / motion: shared.ts; fixed styling: scene.module.css).
    Inline: what changes per frame (card top, layer opacity, zoom) and which fill / accent a card uses. */
 import { useLayoutEffect, useRef, type CSSProperties } from 'react';
-import type { SceneProps } from '../_kit/types';
-import { useFontsVersion } from '../_momo/Cover';
+import type { SceneProps } from '../../scenes/_kit/types';
+import { useFontsVersion } from '../../scenes/_momo/Cover';
 import { ST, bgZoom, clipTime, groupZoom, lineBox, stackFrame, type Fam, type Placed, type StackCard, type Zoom } from './shared';
-import type { Values } from './config';
+import { SET, type Values } from './config';
+import { fromSet } from '../../scenes/_banner/config';
 import s from './scene.module.css';
+import { Dim } from '../../scenes/_kit/dim';
 
 /* Background footage: a still (image field) or, when set, a clip (video field) seeked to the scene time — object-fit:
    cover in the frame, scaled about (cx, cy). The canvas twin is drawFootage (canvas.ts). Fixed styling: .footage / .media
@@ -65,12 +67,14 @@ function Card({ c, icon, above }: { c: StackCard; icon: string; above?: StackCar
   );
 }
 
-export function Scene({ t, values: v }: SceneProps<Values>) {
+export function Scene({ t, values }: SceneProps<Values>) {
+  const v = fromSet(values, SET);
   useFontsVersion();
   const cards = stackFrame(v.messages, t), g = groupZoom(t);
   return (
     <div className={s.root} style={{ '--money': v.money, '--flash': v.flash } as CSSProperties}>
       <Footage url={v.bg} video={v.bgVideo} t={t} W={ST.W} H={ST.H} z={bgZoom(t)} />
+      <Dim dim={v.dim} w={ST.W} h={ST.H} />
       <div className={s.group} style={{ transform: `scale(${g.s})` }}>
         {cards.map((c, k) => <Card key={c.i} c={c} icon={v.icon} above={cards[k + 1]} />)}
       </div>

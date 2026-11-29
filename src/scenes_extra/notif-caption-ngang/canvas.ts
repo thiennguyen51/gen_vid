@@ -1,11 +1,12 @@
 /* Render version of Scene.tsx — same layers and numbers (shared.ts); comments name the rule of scene.module.css
    each step mirrors. */
-import type { DrawFn } from '../_kit/types';
-import { layer } from '../_kit/canvas';
-import { notchD } from '../_momo/layout';
-import { BAND, BAND_SOLID, bandPattern } from '../_momo/motion';
+import type { DrawFn } from '../../scenes/_kit/types';
+import { layer } from '../../scenes/_kit/canvas';
+import { notchD } from '../../scenes/_momo/layout';
+import { BAND, BAND_SOLID, bandPattern } from '../../scenes/_momo/motion';
 import { CP, bandTick, captionFrame, clipTime, fontOf, frameSpec, notifBox, notifPop, type Fam, type Placed, type Zoom } from './shared';
 import type { Values } from './config';
+import { drawDim } from '../../scenes/_kit/dim';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -82,6 +83,7 @@ export const draw: DrawFn<Values> = (ctx, t, img, v, videos) => {
   ctx.save();
   ctx.clip(path(notchD(frameSpec(bw), CP.frameR)));                                            // .scene: clip-path var(--notch)
   drawFootage(ctx, { img: t >= CP.cut && v.bg2 ? img.bg2 : img.bg, video: v.video ? videos.video : undefined, t, W: CP.W, H: CP.H, z: { s: 1, cx: 0, cy: 0 } });
+  drawDim(ctx, v.dim, CP.W, CP.H);                                                             // inside the notch clip
   ctx.restore();
   drawBands(ctx, t, img.bands);
   ctx.drawImage(img.logo, CP.logo.x, CP.logo.y, CP.logo.w, CP.logo.h);                        // .logo

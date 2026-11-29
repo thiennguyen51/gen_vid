@@ -1,10 +1,12 @@
 /* Render (canvas) version of Scene.tsx — the same pieces in the same order. Fixed styling mirrors scene.module.css. */
-import type { DrawFn, SceneImages, SceneVideos } from '../_kit/types';
-import { drawFit } from '../_kit/canvas';
-import { stripes } from '../_momo/cover.canvas';
-import { chipStripes } from '../_momo/motion';
+import type { DrawFn, SceneImages, SceneVideos } from '../../scenes/_kit/types';
+import { drawFit } from '../../scenes/_kit/canvas';
+import { stripes } from '../../scenes/_momo/cover.canvas';
+import { chipStripes } from '../../scenes/_momo/motion';
 import { H, HL, W, chipStripe, fontOf, headlineFrame, headlineLayout, sizeOf, stepOf, type ChipPiece, type ScriptPiece } from './shared';
-import type { Values } from './config';
+import { SET, type Values } from './config';
+import { fromSet } from '../../scenes/_banner/config';
+import { drawDim } from '../../scenes/_kit/dim';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -22,6 +24,7 @@ function drawStory(ctx: Ctx, t: number, img: SceneImages, v: Values, videos: Sce
   ctx.fillStyle = '#F2F8D8'; ctx.fillRect(0, 0, W, H);
   if (v.video && videos.video) drawVideoCover(ctx, videos.video, t);
   else if (v.image && img.image) drawFit(ctx, img.image, 0, 0, W, H, 'cover');
+  drawDim(ctx, v.dim, W, H);
 
   const f = headlineFrame(headlineLayout(v.line1, v.line2, stepOf(v.step), sizeOf(v.size)), t, v.accent);   // a few measureText: no cache
 
@@ -57,4 +60,4 @@ function drawScripts(ctx: Ctx, scripts: ScriptPiece[], accent: string) {
   }
 }
 
-export const draw: DrawFn<Values> = (ctx, t, img, v, videos) => drawStory(ctx, t, img, v, videos);
+export const draw: DrawFn<Values> = (ctx, t, img, values, videos) => drawStory(ctx, t, img, fromSet(values, SET), videos);

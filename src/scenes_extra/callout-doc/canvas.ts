@@ -1,9 +1,11 @@
 /* Render version: the callout card in the dọc frame — the same layers as Scene.tsx, numbers 1:1 with it and with
    scene.module.css (comments name the CSS rule each part mirrors). */
-import type { DrawFn, SceneImages, SceneVideos } from '../_kit/types';
-import { baselineIn, layer } from '../_kit/canvas';
-import { BAND_TEX, DOC, WAVE, WHITE, barSolid, calloutFrame, lineBox, planOf, sansFont, wavesD, type CardGeom, type Frame, type Piece } from './shared';
-import type { Values } from './config';
+import type { DrawFn, SceneImages, SceneVideos } from '../../scenes/_kit/types';
+import { baselineIn, layer } from '../../scenes/_kit/canvas';
+import { BAND_TEX, DOC, WAVE, WHITE, barSolid, calloutFrame, lineBox, planOf, timingOf, sansFont, wavesD, type CardGeom, type Frame, type Piece } from './shared';
+import { SET, type Values } from './config';
+import { fromSet } from '../../scenes/_banner/config';
+import { drawDim } from '../../scenes/_kit/dim';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -65,9 +67,11 @@ function drawCard(ctx: Ctx, f: Frame, solid: boolean[], barColor: string, waves:
 
 const hexA = (hex: string, a: number) => `rgba(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(',')},${a})`;
 
-export const draw: DrawFn<Values> = (ctx, t, img, v, vids) => {
-  const plan = planOf(DOC, v.captions, v.times, v.end), f = calloutFrame(plan, t, v);
+export const draw: DrawFn<Values> = (ctx, t, img, values, vids) => {
+  const v = fromSet(values, SET);
+  const plan = planOf(DOC, v.captions, ...timingOf(v.captions, v.each)), f = calloutFrame(plan, t, v);
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, DOC.W, DOC.H);                 // .root background
   drawFootage(ctx, img, vids, t, DOC.W, DOC.H);
+  drawDim(ctx, v.dim, DOC.W, DOC.H);
   drawCard(ctx, f, f.bar ? barSolid(f.tick, f.bar.rows) : [], v.bar, false, img.bands);
 };

@@ -1,4 +1,5 @@
 import { data, defineConfig, images, text, video, type ValuesOf } from '../_kit/types';
+import { badgeField, themeField } from '../_banner/config';
 
 /* Bước (legacy/design/Step.png). Điện thoại lấy nội dung theo thứ tự ưu tiên:
    1) đoạn clip: `video` + `subs` (các màn của bước — mốc thời gian, highlight, popup — do trang Tách bước truyền vào)
@@ -7,6 +8,8 @@ import { data, defineConfig, images, text, video, type ValuesOf } from '../_kit/
    Headline: mỗi dòng 1 hàng, chữ highlight trong "…". Headline 2 (không bắt buộc) thay headline khi tới lần bấm thứ 2.
    Mặc định: không có clip, 2 màn placeholder, chữ placeholder (vị trí highlight theo bước 3 của clip mẫu). */
 export const config = defineConfig({
+  theme: themeField('hong'),   // background, card, bands, chips in the colour set (_momo/look.ts) — one set for the whole clip
+  badge: badgeField(),         // beside the momo logo (logo row) — one for the whole clip
   label: text('Nhãn bước', 'Bước 1', false, { maxChars: 20 }),
   headline: text('Headline (mỗi dòng 1 hàng, highlight trong "…")', 'Tiêu đề có "chữ chip"\ndòng thứ hai', true, { maxChars: 26, maxLines: 3 }),
   headline2: text('Headline 2 — cho lần bấm thứ 2 (để trống = giữ)', 'Tiêu đề lần bấm "thứ 2"', true, { maxChars: 26, maxLines: 3 }),

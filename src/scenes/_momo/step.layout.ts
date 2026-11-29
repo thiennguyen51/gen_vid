@@ -2,7 +2,7 @@
    (drawPhoneFrame, contentGeom, hlRect, drawDim, drawTap, build → _hl0). Shared by the Design and Render versions. */
 import { clamp, eBack, eIn, eIO, eOut, lerp, ph } from '../_kit/anim';
 import type { Box } from '../_kit/types';
-import { CARD, measure, type Row } from './layout';
+import { CARD, fitRows, measure, type Row } from './layout';
 
 /* ---------- text ---------- */
 // "Bước N" Sans 58; headline Display 86 (PSD line spacing 114 then 103.5; later lines +109).
@@ -13,6 +13,7 @@ export const STEP_TEXT = {
   label: { size: 58, base: 259.1 },
   head: { size: 86, bases: [393.6, 507.7, 611.2], lh: 109 },
   chip: { size: 87.4, h: 108, pad: 11.5, gap: 13.3, dBase: 4.5, top: 86.1 },
+  maxRight: 960,   // clear of the phone (PHONE.x 1057, more when the camera zooms in): longer rows shrink (fitRows)
 };
 const QUOTED = /^(.*?)["“”]([^"“”]*)["“”](.*)$/;    // only the first "…" is a chip
 
@@ -30,7 +31,7 @@ export function stepRows(label: string, headline: string): Row[] {
     }
     rows.push(row);
   });
-  return rows;
+  return fitRows(rows, T.maxRight);
 }
 
 /* ---------- phone (PSD size: 675×1404 at (1057, 191), screen hole 630×1361 r85) ---------- */

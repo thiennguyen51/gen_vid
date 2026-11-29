@@ -1,9 +1,9 @@
 /* Canvas port of Scene.tsx + scene.module.css (same pieces, same order; numbers from shared.ts; the CSS rule each piece
    mirrors is named next to it). */
-import type { DrawFn } from '../_kit/types';
-import { mix } from '../_kit/anim';
-import { drawFit } from '../_kit/canvas';
-import { fontStr, measureW, type Run, BTN, BULBS, COINS, F, HEAD, SIGN, VL, blockT, btnY, bulbLit, coinDx, coinsVis, confetti, dividerDots, dividerK, headLayout, jackpotNumber, signT, sizeFor, subA, subDy, wordT } from './shared';
+import type { DrawFn } from '../../scenes/_kit/types';
+import { mix } from '../../scenes/_kit/anim';
+import { drawFit } from '../../scenes/_kit/canvas';
+import { fontStr, measureW, type Run, BTN, BULBS, COINS, F, HEAD, SIGN, VL, blockT, btnY, bulbLit, coinDx, coinsVis, confetti, dividerDots, dividerK, headLayout, jackpotNumber, signT, sizeFor, subA, subDy, wordT, endBgOf } from './shared';
 import type { Values } from './config';
 
 type Ctx = CanvasRenderingContext2D;
@@ -62,7 +62,7 @@ function drawSign(ctx: Ctx, t: number, img: Parameters<DrawFn<Values>>[2], v: Va
 }
 
 export const draw: DrawFn<Values> = (ctx, t, img, v) => {
-  ctx.fillStyle = v.endBg; ctx.fillRect(0, 0, VL.W, VL.H);     // .root (--endBg)
+  ctx.fillStyle = endBgOf(v.theme); ctx.fillRect(0, 0, VL.W, VL.H);     // .root (--endBg)
   if (t >= VL.END) {
     if (v.endLogo && img.endLogo) drawFit(ctx, img.endLogo, END_LOGO.x, END_LOGO.y, END_LOGO.w, END_LOGO.h);   // .endLogo
     return;

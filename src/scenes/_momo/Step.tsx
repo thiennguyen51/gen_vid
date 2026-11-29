@@ -1,6 +1,8 @@
 /* Design (React) building blocks of the MoMo step: card, phone with screen, highlight, tap. */
-import { useId, type CSSProperties } from 'react';
-import { ASSET, CARD, W, H, notchD } from './layout';
+import { useContext, useId, type CSSProperties } from 'react';
+import { CARD, W, H, notchD } from './layout';
+import { MomoLookContext } from './look';
+import { useImageUrl } from '../_kit/recolor';
 import { FRAME, PHONE, STEP_CARD } from './step.layout';
 
 export const CARD_D = notchD(CARD);
@@ -9,11 +11,12 @@ const full: CSSProperties = { position: 'absolute', left: 0, top: 0, width: W, h
 const svgFull: CSSProperties = { ...full, overflow: 'visible' };
 
 export function StepCard({ a = 1, s = 1 }: { a?: number; s?: number }) {
+  const look = useContext(MomoLookContext), tex = useImageUrl(look.stepTex);
   if (a <= 0) return null;
   return (
     <div style={{ ...full, opacity: a, transform: `scale(${s})`, transformOrigin: `${(CARD.x0 + CARD.x1) / 2}px ${(CARD.y0 + CARD.y1) / 2}px`,
-      clipPath: `path('${CARD_D}')`, background: STEP_CARD.base }}>
-      <img src={ASSET.card} alt="" style={{ ...full, opacity: STEP_CARD.alpha }} />
+      clipPath: `path('${CARD_D}')`, background: look.stepBase }}>
+      {tex && <img src={tex} alt="" style={{ ...full, opacity: STEP_CARD.alpha }} />}
     </div>
   );
 }

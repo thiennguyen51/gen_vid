@@ -2,12 +2,12 @@
    by the builders below on the shared.ts geometry, then drawn op by op. The Design version (Scene.tsx +
    scene.module.css) renders the same geometry as JSX, element for element; each op names the CSS rule it mirrors, and
    each op kind does here what its CSS does there. */
-import type { DrawFn, SceneImages, Values as KitValues } from '../_kit/types';
-import { layer } from '../_kit/canvas';
+import type { DrawFn, SceneImages, Values as KitValues } from '../../scenes/_kit/types';
+import { layer } from '../../scenes/_kit/canvas';
 import { IMAGE_FIELDS, type Values } from './config';
 import {
-  BAND, CHIP, ILL, PANEL, PANEL_FILL, Q_END, Q_WIPE, SCRIPT, bandCellsAt, chipAt, coverAt, illDx, panelD, rowsAt,
-  type ChipBlock, type Line, type Sizes,
+  ILL, PANEL, Q_END, Q_WIPE, bandCellsAt, chipAt, coverAt, illDx, panelD, rowsAt,
+  type ChipBlock, type Line, type Sizes, howtoLook, LOGO, type HowtoLook,
 } from './shared';
 
 /* ---------- the op list ---------- */
@@ -42,39 +42,42 @@ const keep = (ops: (Op | null | false | undefined)[]) => ops.filter(Boolean) as 
 const bgOp: Op = { k: 'img', key: 'bg', x: 0, y: 0, w: 1920, h: 1080 };     // .bg
 
 /** panel (grow fraction g) clipping its content, over the panel fill — .panel (clip-path: panelD(g)) > .panelFill */
-const panelOp = (g: number, content: Op[]): Op =>
-  ({ k: 'group', clip: panelD(g), ops: [{ k: 'rect', x: 0, y: PANEL.top, w: 1920, h: PANEL.bottom - PANEL.top, fill: PANEL_FILL }, ...content] });
+const panelOp = (g: number, content: Op[], L: HowtoLook): Op =>
+  ({ k: 'group', clip: panelD(g), ops: [{ k: 'rect', x: 0, y: PANEL.top, w: 1920, h: PANEL.bottom - PANEL.top, fill: L.panel }, ...content] });
+
+/** the logo back over a recoloured background — .logo */
+const logoOps = (L: HowtoLook, x = 0, y = 0): Op[] => (L.logo ? [{ k: 'img', key: 'logo', x: LOGO.x + x, y: LOGO.y + y, w: LOGO.w, h: LOGO.h }] : []);
 
 /** .cell.solid / .cell.tex */
-const bandOps = (tSrc: number): Op[] =>
-  bandCellsAt(tSrc).map(c => ({ k: 'rect', x: c.x, y: c.y, w: c.w, h: c.h, fill: c.solid ? BAND.solid : BAND.tex }));
+const bandOps = (tSrc: number, L: HowtoLook): Op[] =>
+  bandCellsAt(tSrc).map(c => ({ k: 'rect', x: c.x, y: c.y, w: c.w, h: c.h, fill: c.solid ? L.solid : L.tex }));
 
 /** illustration in the narrow panel — .ill (object-fit: cover) */
 const illOp = (key: string, size: Sizes, g = 0) => cover(key, size, { x: ILL.x + illDx(g), y: ILL.y, w: ILL.w, h: ILL.h });
 
 /** .text (.display / .sans) per run, then .wipe (clip-path) > .text.script */
-function rowsOps(lines: Line[], t: number, S: number, wipe?: { a: number; d: number }): Op[] {
+function rowsOps(lines: Line[], t: number, S: number, L: HowtoLook, wipe?: { a: number; d: number }): Op[] {
   const out: Op[] = [];
-  for (const r of rowsAt(lines, t, S, wipe)) {
+  for (const r of rowsAt(lines, t, S, wipe, L.flash)) {
     for (const run of r.runs) out.push({ k: 'text', text: run.text, font: run.font, x: run.x, y: r.y, color: r.color });
-    if (r.script.length) out.push({ k: 'group', clip: r.clip, ops: r.script.map(run => ({ k: 'text', text: run.text, font: run.font, x: run.x, y: r.y, color: SCRIPT }) as Op) });
+    if (r.script.length) out.push({ k: 'group', clip: r.clip, ops: r.script.map(run => ({ k: 'text', text: run.text, font: run.font, x: run.x, y: r.y, color: L.script }) as Op) });
   }
   return out;
 }
 
 /** .chipOpen > (.chipShape > .chip + .stripes) + .text.chipText; then the description rows */
-function chipOps(b: ChipBlock, t: number, S: number, rise: boolean): Op[] {
+function chipOps(b: ChipBlock, t: number, S: number, rise: boolean, L: HowtoLook): Op[] {
   const out: Op[] = [], c = chipAt(b, t, S, rise);
   if (c) {
     out.push({ k: 'group', clip: c.open, ops: [
       { k: 'group', clip: c.shape, ops: [
-        { k: 'rect', x: c.x, y: c.top, w: c.w, h: c.h, fill: CHIP.base },
-        { k: 'path', d: c.stripes, fill: CHIP.stripe },
+        { k: 'rect', x: c.x, y: c.top, w: c.w, h: c.h, fill: L.chip },
+        { k: 'path', d: c.stripes, fill: L.stripe },
       ] },
       { k: 'text', text: c.text, font: c.font, x: c.tx, y: c.base, color: '#FFFFFF' },
     ] });
   }
-  return out.concat(rowsOps(b.rows, t, S));
+  return out.concat(rowsOps(b.rows, t, S, L));
 }
 
 /* ---------- drawing the op list ---------- */
@@ -161,10 +164,10 @@ function canvasDraw<V extends KitValues>(build: Build<V>, imageFields: (keyof V 
 }
 
 function coverOps(t: number, v: Values, size: Sizes): Op[] {
-  const c = coverAt(t, v);
-  const ops: Op[] = [bgOp, panelOp(0, keep([illOp(c.ill, size)])), ...bandOps(t)];
-  if (c.question) ops.push(...rowsOps(c.question, t, 0, Q_WIPE));
-  if (c.chip) ops.push(...chipOps(c.chip, t, Q_END, false));
+  const c = coverAt(t, v), L = howtoLook(v.theme);
+  const ops: Op[] = [bgOp, ...logoOps(L), panelOp(0, keep([illOp(c.ill, size)]), L), ...bandOps(t, L)];
+  if (c.question) ops.push(...rowsOps(c.question, t, 0, L, Q_WIPE));
+  if (c.chip) ops.push(...chipOps(c.chip, t, Q_END, false, L));
   return ops;
 }
 

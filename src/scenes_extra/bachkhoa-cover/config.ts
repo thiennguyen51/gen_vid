@@ -1,8 +1,12 @@
-import { color, defineConfig, text, type ValuesOf } from '../_kit/types';
+import { defineConfig, text, type ValuesOf } from '../../scenes/_kit/types';
+import { badgeField, themeField } from '../../scenes/_banner/config';
 
 export const config = defineConfig({
-  title: text('Tiêu đề (mỗi dòng 1 hàng; chữ viết tay màu hồng trong *…*)', 'Hủy đăng ký\n*không lo* mất quyền lợi dùng thử', true),
-  sub: text('Dòng phụ (chữ đậm trong **…**)', 'Bách khoa Toàn Thư **Xài App Thời Nay** (Tập 1)'),
-  accent: color('Màu hồng (chữ viết tay, chữ mới hiện)', '#EA3C95'),
+  theme: themeField('hong'),   // the accent colours follow the colour set (SET) — one set for the whole clip
+  badge: badgeField(),         // the service badge beside the logo — one for the whole clip, with the colour set
+  title: text('Tiêu đề (mỗi dòng 1 hàng; chữ viết tay màu hồng trong *…*)', 'Tiêu đề dòng 1\n*Chữ viết tay* tiêu đề dòng 2', true, { maxChars: 32, maxLines: 3 }),
+  sub: text('Dòng phụ (chữ đậm trong **…**)', 'Dòng phụ có **chữ đậm** ở giữa', false, { maxChars: 70 }),
 });
-export type Values = ValuesOf<typeof config>;
+/** colours taken from the clip's colour set (palette roles), not inputs */
+export const SET = { accent: 'accent' } as const;
+export type Values = ValuesOf<typeof config> & Record<keyof typeof SET, string>;

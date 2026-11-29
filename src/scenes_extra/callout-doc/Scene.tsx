@@ -1,11 +1,13 @@
 /* Design version: footage + caption card. Fixed styling: scene.module.css; positions / motion: shared.ts. canvas.ts
    draws the same things. */
 import { useId, useLayoutEffect, useRef, type CSSProperties } from 'react';
-import type { SceneProps } from '../_kit/types';
-import { useFontsVersion } from '../_momo/Cover';
-import { DOC, WAVE, barSolid, calloutFrame, lineBox, planOf, texCss, wavesD, type CardGeom, type Frame, type Piece } from './shared';
-import type { Values } from './config';
+import type { SceneProps } from '../../scenes/_kit/types';
+import { useFontsVersion } from '../../scenes/_momo/Cover';
+import { DOC, WAVE, barSolid, calloutFrame, lineBox, planOf, timingOf, texCss, wavesD, type CardGeom, type Frame, type Piece } from './shared';
+import { SET, type Values } from './config';
+import { fromSet } from '../../scenes/_banner/config';
 import s from './scene.module.css';
+import { Dim } from '../../scenes/_kit/dim';
 
 const rect = (x: number, y: number, w: number, h: number): CSSProperties => ({ left: x, top: y, width: w, height: h });
 /** the frame size, read by the CSS as --fw / --fh */
@@ -67,12 +69,14 @@ function Card({ f, solid, barColor, waves, W, H }: { f: Frame; solid: boolean[];
   );
 }
 
-export function Scene({ t, values: v }: SceneProps<Values>) {
+export function Scene({ t, values }: SceneProps<Values>) {
+  const v = fromSet(values, SET);
   useFontsVersion();
-  const plan = planOf(DOC, v.captions, v.times, v.end), f = calloutFrame(plan, t, v);
+  const plan = planOf(DOC, v.captions, ...timingOf(v.captions, v.each)), f = calloutFrame(plan, t, v);
   return (
     <div className={s.root}>
       <Footage img={v.footage} video={v.video} vt={t} W={DOC.W} H={DOC.H} />
+      <Dim dim={v.dim} w={DOC.W} h={DOC.H} />
       <Card f={f} solid={f.bar ? barSolid(f.tick, f.bar.rows) : []} barColor={v.bar} waves={false} W={DOC.W} H={DOC.H} />
     </div>
   );

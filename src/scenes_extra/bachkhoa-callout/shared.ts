@@ -7,18 +7,18 @@
    white momo logo + "An toàn Bảo mật" badge in the bottom-left notch. Text: Display / Sans + pink handwritten words
    (Momo Signature). Shared by the Design and Render versions; the Design version's fixed numbers are mirrored in
    scene.module.css (change both). */
-import { FS } from '../_kit/canvas';
-import { clamp, ph } from '../_kit/anim';
-import { notchD, type Notched } from '../_momo/layout';
+import { FS } from '../../scenes/_kit/canvas';
+import { clamp, ph } from '../../scenes/_kit/anim';
+import { notchD, type Notched } from '../../scenes/_momo/layout';
 import type { Values } from './config';
 
 export const W = 1920, H = 1080;
 export const BLACK = '#000000', CARD_BG = '#FDEBF4', PINK = '#EA3C95';
 
 export const ASSET = {
-  logo: 'momo/bachkhoa/logo.png',        // white momo logo on black, cropped 102×94 at (69, 924)
-  badge: 'momo/bachkhoa/badge.png',      // "An toàn Bảo mật" badge, cropped 238×94 at (206, 924)
-  bandTex: 'momo/bachkhoa/band_tex.png', // one texture cell of /momo/bands.png (27×26) recoloured #EA3C95, alpha ×1.45
+  logo: '/momo/bachkhoa/logo.png',        // white momo logo on black, cropped 102×94 at (69, 924)
+  badge: '/momo/bachkhoa/badge.png',      // the source's "An toàn Bảo mật" badge, cropped 238×94 at (206, 924) — now the badge input (placeholder default)
+  bandTex: '/momo/bachkhoa/band_tex.png', // one texture cell of /momo/bands.png (27×26) recoloured #EA3C95, alpha ×1.45
 };
 
 /* ---------- card: x 68–1858, y 62–1019; notches 40×90 (top-left), 92×90 (top-right, under the bands), 401×125
@@ -31,6 +31,20 @@ export type Rect = { x: number; y: number; w: number; h: number };
 export const FOOTER = {
   card: { logo: { x: 69, y: 924, w: 102, h: 94 }, badge: { x: 206, y: 924, w: 238, h: 94 } },
 } satisfies Record<string, { logo: Rect; badge: Rect }>;
+
+/** the badge input's width at the logo row's height (null: no picture / not loaded) */
+export const badgeW = (im: { naturalWidth: number; naturalHeight: number } | null | undefined) =>
+  im && im.naturalHeight ? im.naturalWidth * FOOTER.card.badge.h / im.naturalHeight : null;
+/** the card with its bottom-left notch wide enough for the badge: the source's 401 px, or to the badge's right edge +
+    the source's margin (25 px) when the badge is wider — CARD_D for the source's badge / none */
+const NOTCH_PAD = CARD.x0 + CARD.bl[0] - (FOOTER.card.badge.x + FOOTER.card.badge.w);
+const cardDs = new Map<number, string>([[CARD.bl[0], CARD_D]]);
+export function cardD(badge: number | null) {
+  const w = Math.max(CARD.bl[0], badge == null ? 0 : Math.ceil(FOOTER.card.badge.x + badge + NOTCH_PAD - CARD.x0));
+  let d = cardDs.get(w);
+  if (!d) { d = notchD({ ...CARD, bl: [w, CARD.bl[1]] }, 5); cardDs.set(w, d); }
+  return d;
+}
 
 /* ---------- bands: 2 columns × 8 rows of 26.9 × 27.2 cells, 3 groups (tops 50.8 / 427 / 805.3), clipped to
    y 62–1020.3. All groups show the same state; 32 states, one every 0.1875 s (6 s loop, same in the 3 clips:
@@ -137,3 +151,6 @@ export function calloutFrame(t: number, v: Values) {
     tick: ph(t, TICK.t0, TICK.d),
   };
 }
+
+/** what the icon box shows: check / clock, or the text typed for it */
+export const iconOf = (v: { icon: string; iconText: string }) => v.icon === 'text' ? v.iconText : v.icon;

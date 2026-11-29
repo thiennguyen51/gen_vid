@@ -4,8 +4,8 @@
 
    Text syntax (every text field): one row per line; the parts between * are pink, e.g.
      "Xây *\"bức tường xanh\"*"   →  Xây (ink) + "bức tường xanh" (pink).   Captions are separated by a blank line. */
-import { FS } from '../_kit/canvas';
-import { clamp, cubicBezier, lerp, mix, ph } from '../_kit/anim';
+import { FS } from '../../scenes/_kit/canvas';
+import { clamp, cubicBezier, lerp, mix, ph } from '../../scenes/_kit/anim';
 
 /* ---------- rich text ---------- */
 export type Run = { text: string; pink: boolean };
@@ -102,7 +102,7 @@ export const WHITE = '#FFFFFF';   // card fill (also .card in scene.module.css)
 export const DOC_COLORS = { pink: '#E83E93', ink: '#000000', bar: '#F78FBC' };
 
 /* ---------- bar texture: one cell of /momo/bands.png at (27, 0), 27×26 ---------- */
-export const BANDS_URL = 'momo/bands.png';
+export const BANDS_URL = '/momo/bands.png';
 export const BAND_TEX = { x: 27, y: 0, w: 27, h: 26, imgW: 54, imgH: 947 };
 /** CSS background drawing that cell into a cw × ch box */
 export const texCss = (cw: number, ch: number) =>
@@ -235,4 +235,10 @@ export function barSolid(tick: number, rows: number): boolean[] {
     on.push(s);
   }
   return on;
+}
+
+/** captions shown one after another, `each` s apiece (from 0.067 s, as the source): the times / end planOf takes */
+export function timingOf(captions: string, each: string): [string, string] {
+  const n = Math.max(1, captionsOf(captions).length), e = Math.max(.5, Number(each) || 2.8), t0 = .067;
+  return [Array.from({ length: n }, (_, i) => (t0 + i * e).toFixed(3)).join(','), (t0 + n * e).toFixed(3)];
 }

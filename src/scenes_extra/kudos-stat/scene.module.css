@@ -8,8 +8,8 @@
 .bg{position:absolute;left:0;top:0;width:1920px;height:1080px;background:#FDEBF4}   /* W × H, = BG */
 .plate{position:absolute;left:1200px;top:0;width:720px;height:1080px}               /* = PLATE: cropped from the clip, left of it the bg is flat */
 
-/* footer: momo logo + "Kudos" badge, 430×114 at (95, 908) = FOOTER */
-.footer{position:absolute;left:95px;top:908px;width:430px;height:114px}
+/* footer: the footer input (source: momo logo + "Kudos" badge), contained in 430×114 at (95, 908) = FOOTER */
+.footer{position:absolute;left:95px;top:908px;width:430px;height:114px;object-fit:contain;object-position:left center}   /* the footer input */
 
 /* ---------- "3 Bands" strip on the right edge: 54×947 at (1805, 69) = BANDS.x / .y ----------
    3 groups (top 0 / 368 / 736 = BANDS.groups) of 2 × 8 cells 27 × 26.375 (BANDS.cw / .ch), each drawn .5 px taller to
