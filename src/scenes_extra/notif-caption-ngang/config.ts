@@ -8,6 +8,6 @@ export const config = defineConfig({
   bg: image('Cảnh 1 (ảnh)', '/momo/placeholder/clip_ngang.svg'),
   bg2: image('Cảnh 2 từ 2.16 s (ảnh, trống = giữ cảnh 1)', '/momo/placeholder/visual_ngang.svg'),
   video: video('Cảnh (video, thay cả 2 ảnh)', ''),
-  badge: image('Huy hiệu cạnh logo (vd. momo/notif/badge_antoan.png)', ''),
+  badge: image('Huy hiệu cạnh logo (vd. momo/notif/badge_antoan.png)', '/momo/placeholder/badge.svg'),
 });
 export type Values = ValuesOf<typeof config>;

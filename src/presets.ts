@@ -30,7 +30,7 @@ const LIST: Preset[] = [
     blocks: [
       { template: 'cover-icon3d', title: 'Làm nhanh\ntrong 30 giây', inputs: { chip: 'Mẹo hay', sub: 'Thao tác ngay trên app MoMo' } },
       { template: 'clip' }, { template: 'clip' }, { template: 'clip' },
-      { template: 'callout-ngang', transition: true, inputs: { headline: '*Lưu ý* khi\nthực hiện', sub: 'Kiểm tra kỹ thông tin\ntrước khi xác nhận', label: 'Tìm hiểu thêm' } },
+      { template: 'callout-ngang', inputs: { headline: '*Lưu ý* khi\nthực hiện', sub: 'Kiểm tra kỹ thông tin\ntrước khi xác nhận', label: 'Tìm hiểu thêm' } },
       { template: 'end' },
     ],
   },
@@ -39,7 +39,7 @@ const LIST: Preset[] = [
     title: 'Hướng dẫn kiểu Góp ý',
     description: 'Mở đầu và kết theo bộ "Góp ý" (nền tia xanh, minh hoạ), giữa là các bước điện thoại + highlight.',
     blocks: [
-      { template: 'howto-cover', transition: true },
+      { template: 'howto-cover' },
       { template: 'step', title: 'Bước đầu tiên' },
       { template: 'step', title: 'Bước tiếp theo' },
       { template: 'howto-end' },
@@ -50,8 +50,8 @@ const LIST: Preset[] = [
     title: 'Kudos vinh danh',
     description: 'Ảnh tập thể + lời chào, một con số nổi bật, danh sách người được vinh danh (lật trang), logo kết. Theo bộ Mo Kudos.',
     blocks: [
-      { template: 'kudos-photo', transition: true },
-      { template: 'kudos-stat', transition: true },
+      { template: 'kudos-photo' },
+      { template: 'kudos-stat' },
       { template: 'kudos-list' },
       { template: 'end' },
     ],
@@ -61,7 +61,7 @@ const LIST: Preset[] = [
     title: 'Bách khoa · mẹo dùng app',
     description: 'Bìa Bách khoa, 2 bước thao tác, khung thông báo kết quả (dấu tích), màn kết có highlight trên ảnh app.',
     blocks: [
-      { template: 'bachkhoa-cover', transition: true, title: 'Tên mẹo\n*cực tiện* trên MoMo' },
+      { template: 'bachkhoa-cover', title: 'Tên mẹo\n*cực tiện* trên MoMo' },
       { template: 'step', title: 'Mở tính năng trên app' },
       { template: 'step', title: 'Làm theo hướng dẫn' },
       { template: 'bachkhoa-callout', inputs: { text: 'Hoàn tất\n**thành công**' } },
@@ -73,9 +73,9 @@ const LIST: Preset[] = [
     title: 'Thông báo · an toàn bảo mật',
     description: 'Khung thông báo có các gạch đầu dòng, cảnh minh hoạ kèm thông báo điện thoại, khung lời khuyên, logo kết.',
     blocks: [
-      { template: 'notice-ngang', transition: true },
-      { template: 'notif-caption-ngang', transition: true },
-      { template: 'callout-ngang', transition: true, inputs: { headline: 'Không chia sẻ\n*mã OTP*', sub: 'MoMo không bao giờ\nhỏi mã OTP của bạn', label: 'An toàn bảo mật' } },
+      { template: 'notice-ngang' },
+      { template: 'notif-caption-ngang' },
+      { template: 'callout-ngang', inputs: { headline: 'Không chia sẻ\n*mã OTP*', sub: 'MoMo không bao giờ\nhỏi mã OTP của bạn', label: 'An toàn bảo mật' } },
       { template: 'end' },
     ],
   },
@@ -85,7 +85,7 @@ const LIST: Preset[] = [
     description: 'Logo mở đầu với icon dịch vụ, chip giới thiệu, 2 đoạn video toàn khung dọc, chú thích nối tiếp, logo kết. Cho Reels / TikTok / Story.',
     blocks: [
       { template: 'logo-intro-doc' },
-      { template: 'story-chip-doc', transition: true },
+      { template: 'story-chip-doc' },
       { template: 'clip-doc' }, { template: 'clip-doc' },
       { template: 'callout-doc' },
       { template: 'logo-end-doc' },
@@ -96,7 +96,7 @@ const LIST: Preset[] = [
     title: 'Quảng cáo performance',
     description: 'Một khung quảng cáo performance (headline có chip, CTA, key visual) rồi end card có nút. Thay key visual và chữ là chạy được.',
     blocks: [
-      { template: 'perf-ngang', transition: true },
+      { template: 'perf-ngang' },
       { template: 'ai-endcard-ngang' },
     ],
   },

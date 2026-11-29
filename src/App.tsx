@@ -496,7 +496,6 @@ export default function App() {
         onSpeed={(key, speed) => patch(key, { speed })}
         onTransition={(key, on) => patch(key, { transition: on })}
         assets={assetRefs}
-        onAsset={(key, asset) => patch(key, { asset })}
         onDropAsset={(asset, index) => asset.startsWith(LIB_ID) ? addBlock('step', libraryAsset(asset.slice(LIB_ID.length)), index)
           : addBlock(assets.find(a => a.id === asset)?.kind === 'clip' ? clipKind : 'step', asset, index)}
         onLibrary={(url, name) => addBlock('step', libraryAsset(url, name))}

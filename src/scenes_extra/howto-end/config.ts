@@ -12,7 +12,7 @@ export const config = defineConfig({
   sub1: text('Dòng phụ 1', 'Dòng phụ 1', false, { maxChars: 28 }),
   visual1: image('Minh hoạ 1', '/momo/placeholder/illustration.svg'),
   headline2: text('Headline 2 (mỗi dòng 1 hàng, chữ viết tay trong *…*)', '*Chữ viết tay*\nTiêu đề dòng 2\nTiêu đề dòng 3', true, { maxChars: 18, maxLines: 4 }),
-  sub2: text('Dòng phụ 2', '', false, { maxChars: 28 }),
+  sub2: text('Dòng phụ 2', 'Dòng phụ 2', false, { maxChars: 28 }),
   visual2: image('Minh hoạ 2', '/momo/placeholder/illustration.svg'),
 });
 export type Values = ValuesOf<typeof config>;

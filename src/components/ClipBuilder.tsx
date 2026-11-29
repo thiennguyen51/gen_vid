@@ -1,6 +1,6 @@
 /* The studio (the whole page): the final clip as blocks of templates the user puts together, plus an audio track.
-   Top bar: frame of the clip, export · left, Resources: tab Preset (ready-made timelines by kind of content,
-   PresetPanel), tab Template (names; click → preview under the list, drag /
+   Top bar: frame of the clip, export · left, Resources: tab Preset (ready-made timelines by kind of content: names as
+   in the Template tab, the picked one played whole under the list — PresetList / PresetBox), tab Template (names; click → preview under the list, drag /
    double-click → add), tab Asset (`assetPanel`, from App: drop files, split recordings, the asset list) and tab Library
    (the pictures of public/library: drag onto an image input or the video track) ·
    centre, Preview: the whole clip played block after block (canvas versions, as exported) with the audio ·
@@ -11,7 +11,7 @@
      speed in the Inspector
    Values of a block = template defaults < what the page passes (`auto`) < the user's edits < the clip-wide fields
    (`shared` fields: logo, colour set… — one value for every block). */
-import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { sceneById, scenesOfKind, tagOf } from '../scenes/_kit/registry';
 import { CanvasStage, Fit, useClock, useSceneResources } from '../scenes/_kit/stage';
 import { accepts, defaultValues, durationOf, posterOf, type RegisteredScene, type SceneKind, type Values } from '../scenes/_kit/types';
@@ -20,7 +20,8 @@ import { saveBlob } from '../lib/screenshots';
 import { TemplateInputs, autoValues, editedFields } from './TemplateInputs';
 import { TemplateSelect } from './TemplatePreview';
 import { LibraryPanel } from './LibraryPanel';
-import { PresetPanel } from './PresetPanel';
+import { KIND_VI, PresetList, presetRows, usePresetApply } from './PresetPanel';
+import { PRESETS, type Preset } from '../presets';
 import { AskAI } from './AskAI';
 import { LEAVE_KEY } from '../scenes/_kit/leave';
 import { GroupHead, useCollapsed } from './Collapse';
@@ -72,7 +73,6 @@ type Props = {
   onTransition: (key: string, on: boolean) => void;
   /** clip / image assets a step block can take */
   assets: AssetRef[];
-  onAsset: (key: string, asset: string | null) => void;
   /** a clip / image asset dropped on the video track at block position `index` */
   onDropAsset: (asset: string, index: number) => void;
   audio: AudioClip[];
@@ -181,6 +181,45 @@ function TemplateBox({ scene, kind, wide, onAdd, onClose }: { scene: RegisteredS
   );
 }
 
+/** the preview at the bottom of the Preset tab: the preset's whole timeline played in a loop, block after block (one
+    canvas per block, only the one under the playhead drawn — as the clip preview), in the clip's colour set; its
+    blocks in order with the playhead; "Dùng" / "Nối thêm" */
+function PresetBox({ preset, shared, frame, count, onClose }: { preset: Preset; shared: Values; frame: FrameId; count: number; onClose: () => void }) {
+  const key = JSON.stringify(shared), rows = useMemo(() => presetRows(preset, shared), [preset, key]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const F = FRAMES[preset.frame], total = rows.reduce((s, r) => s + r.dur, 0) || 1;
+  const { t, playing, setPlaying } = useClock(total, true);
+  useEffect(() => setPlaying(true), []);   // one box per preset (keyed): the resources of its blocks only
+  const atRaw = rows.findIndex(r => t < r.start + r.dur), at = atRaw < 0 ? rows.length - 1 : atRaw;
+  const { apply, busy, msg } = usePresetApply(count), other = preset.frame !== frame;
+  return (
+    <div className="cb-tbox">
+      <div className={'cb-tbox-pv' + (preset.frame === 'doc' ? ' doc' : '')} onClick={() => setPlaying(!playing)} title="Bấm để phát / dừng">
+        <Fit w={F.w} h={F.h}>
+          {rows.map((r, i) => (
+            <SegStage key={i + '|' + r.scene.id} scene={r.scene} values={r.values} t={i === at ? Math.min(r.natural, (t - r.start) * r.speed) : 0} active={i === at} frame={F} />
+          ))}
+        </Fit>
+      </div>
+      <div className="pre-seq">
+        {rows.map((r, i) => {
+          const kind = r.scene.kind ?? 'content';
+          return <i key={i} className={`k-${kind}${i === at ? ' on' : ''}`} style={{ flexGrow: Math.max(1, r.dur) }} title={`${KIND_VI[kind] ?? kind}: ${r.scene.title} · ${r.dur.toFixed(1)}s`} />;
+        })}
+        <b className="pre-head" style={{ left: `${(t / total) * 100}%` }} />
+      </div>
+      <div className="cb-tbox-i">
+        <b>{preset.title}<em className="pre-frame">{F.label}</em><button className="lnk asset-x" onClick={onClose} title="Đóng xem thử">✕</button></b>
+        <span>{rows.length} block · {total.toFixed(1)}s</span>
+      </div>
+      <div className="pre-act">
+        <button className="btn pri sm" disabled={!!busy} onClick={() => apply(preset, 'replace')} title={`Sao chép preset thành timeline (thay timeline hiện có)${other ? `, đổi khung clip sang ${F.label}` : ''}`}>{busy ? 'Đang đặt…' : 'Dùng'}</button>
+        <button className="btn sec sm" disabled={!!busy || other} onClick={() => apply(preset, 'append')} title={other ? `Preset khung ${F.label} — chỉ nối thêm vào clip cùng khung` : 'Sao chép các block của preset vào cuối timeline (trước block end)'}>Nối thêm</button>
+      </div>
+      {msg?.id === preset.id && <div className={'hint pre-msg' + (msg.error ? ' err' : '')}>{msg.text}</div>}
+    </div>
+  );
+}
+
 /** the audio track during preview: each item plays while the playhead is inside it, through a gain node (its volume,
     above 1 too — an <audio> element stops at 1) */
 function useAudioPlayback(audio: AudioClip[], t: number, playing: boolean) {
@@ -224,6 +263,7 @@ export function ClipBuilder(p: Props) {
   const [sel, setSel] = useState<string | null>(null), [selAud, setSelAud] = useState<string | null>(null);   // a block · an audio item
   /** template picked in the browser: shown in the preview under the list */
   const [tpl, setTpl] = useState<{ kind: SceneKind; id: string } | null>(null);
+  const [preset, setPreset] = useState<string | null>(null), presetDef = PRESETS.find(x => x.id === preset) ?? null;   // preset picked: plays under the list
   const tplScene = tpl && fitsFrame(sceneById(tpl.id), p.frame) ? sceneById(tpl.id)! : null;
   const cur = all.find(g => g.b.key === sel) ?? null;     // null: the template browser
   const curSeg = cur ? segs.find(g => g.b.key === cur.b.key) ?? null : null;
@@ -413,7 +453,10 @@ export function ClipBuilder(p: Props) {
           : <div className="cb-tbox empty"><span className="hint">Bấm tên một template để xem trước ở đây.</span></div>)}
         {tab === 'asset' && <div className="st-panel-b">{p.assetPanel}</div>}
         {tab === 'library' && <div className="st-panel-b"><LibraryPanel onAdd={p.onLibrary} /></div>}
-        {tab === 'preset' && <div className="st-panel-b"><PresetPanel frame={p.frame} count={p.blocks.length} /></div>}
+        {tab === 'preset' && <div className="st-panel-b cb-browser"><PresetList frame={p.frame} selected={preset} onPick={setPreset} /></div>}
+        {tab === 'preset' && (presetDef
+          ? <PresetBox key={presetDef.id} preset={presetDef} shared={p.shared} frame={p.frame} count={p.blocks.length} onClose={() => setPreset(null)} />
+          : <div className="cb-tbox empty"><span className="hint">Bấm tên một preset để xem thử cả timeline ở đây.</span></div>)}
       </aside>
 
       {/* preview: the whole clip, as exported */}
@@ -499,18 +542,6 @@ export function ClipBuilder(p: Props) {
                 <span>Template</span>
                 <TemplateSelect kind={cur.b.kind} value={cur.b.sceneId} size={F} onChange={id => p.onTemplate(cur.b.key, id)} />
               </label>
-              {(cur.b.kind === 'step' || cur.b.kind === 'clip') && (
-                <label className="cb-asset">
-                  <span>Asset</span>
-                  <select className="sel tpl" value={cur.b.asset ?? ''} onChange={e => p.onAsset(cur.b.key, e.target.value || null)}>
-                    <option value="">{cur.b.kind === 'clip' ? 'Không dùng asset (placeholder)' : 'Không dùng asset (chỉ chữ)'}</option>
-                    {(cur.b.kind === 'clip' ? ['clip'] as const : ['clip', 'image'] as const).map(k => {
-                      const list = assets.filter(a => a.kind === k);
-                      return list.length ? <optgroup key={k} label={k === 'clip' ? 'Đoạn clip' : 'Hình ảnh'}>{list.map(a => <option key={a.id} value={a.id}>{a.label}</option>)}</optgroup> : null;
-                    })}
-                  </select>
-                </label>
-              )}
               <label className="cb-asset cb-speedrow">
                 <span>Tốc độ</span>
                 <input type="range" min={Math.log2(SPEED.min)} max={Math.log2(SPEED.max)} step={.01} value={Math.log2(cur.speed)}
