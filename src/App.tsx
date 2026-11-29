@@ -491,7 +491,7 @@ export default function App() {
         frame={frame} onFrame={changeFrame}
         onEdits={(key, e) => setEdits(m => ({ ...m, [key]: e }))}
         shared={shared} onShared={setShared}
-        onTemplate={(key, id) => patch(key, { sceneId: id })}
+        onTemplate={(key, id) => patch(key, { sceneId: id, ...(sceneById(id)?.kind ? { kind: sceneById(id)!.kind } : {}) })}   // any kind: the block becomes one of the template's (its asset is kept)
         onAdd={(kind, id, index) => addBlock(kind, null, index, id)}
         onRemove={key => { setSpecs(list => list.filter(b => b.key !== key)); setEdits(m => { const { [key]: _, ...rest } = m; return rest; }); }}
         onReorder={reorder}

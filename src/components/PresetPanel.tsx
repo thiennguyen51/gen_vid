@@ -29,8 +29,8 @@ export function PresetList({ frame, selected, onPick }: { frame: FrameId; select
         <div key={g} className="cb-tgroup">
           <GroupHead label={g} count={list.length} open={groupOpen.isOpen(g)} onToggle={() => groupOpen.toggle(g)} />
           {groupOpen.isOpen(g) && <div className="cb-tnames">{list.map(p => (
-            <button key={p.id} className={selected === p.id ? 'on' : ''} title={p.description} onClick={() => onPick(p.id)}>
-              {p.title}{p.frame !== frame && <em className="pre-frame">{FRAMES[p.frame].label}</em>}
+            <button key={p.id} className={selected === p.id ? 'on' : ''} title={`${p.title}${p.description ? ' — ' + p.description : ''}`} onClick={() => onPick(p.id)}>
+              <span className="nm">{p.title}</span>{p.frame !== frame && <em className="pre-frame">{FRAMES[p.frame].label}</em>}
             </button>
           ))}</div>}
         </div>

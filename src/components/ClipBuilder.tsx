@@ -17,8 +17,7 @@ import { CanvasStage, Fit, useClock, useSceneResources } from '../scenes/_kit/st
 import { accepts, defaultValues, durationOf, posterOf, type RegisteredScene, type SceneKind, type Values } from '../scenes/_kit/types';
 import { AUDIO_SPEED, FPS, VOLUME, canExportVideo, clampAudioSpeed, clampVolume, exportClip, type ClipSegment } from '../lib/exportVideo';
 import { saveBlob } from '../lib/screenshots';
-import { TemplateInputs, autoValues, editedFields } from './TemplateInputs';
-import { TemplateSelect } from './TemplatePreview';
+import { TemplateInputs, autoValues } from './TemplateInputs';
 import { LibraryPanel, setLibraryFilter } from './LibraryPanel';
 import { KIND_VI, PresetList, presetRows, usePresetApply } from './PresetPanel';
 import { PRESETS, type Preset } from '../presets';
@@ -53,6 +52,7 @@ export const firstFor = <S extends { id: string; width: number; height: number }
   return [...ok].sort((a, b) => rank(a) - rank(b))[0]?.id ?? null;
 };
 const KINDS: [SceneKind, string][] = [['cover', 'Cover · mở đầu'], ['clip', 'Clip · video toàn khung'], ['step', 'Bước'], ['content', 'Nội dung · cảnh riêng'], ['end', 'End · kết']];
+const KIND_LABEL: Record<SceneKind, string> = { cover: 'Cover', clip: 'Clip', step: 'Bước', content: 'Nội dung', end: 'End' };
 const BLOCK_MIME = 'application/x-momo-block';
 
 type Props = {
@@ -163,7 +163,10 @@ const SegStage = memo(function SegStage({ scene, values, t, active, frame }: { s
 });
 
 /** the preview at the bottom of the Template tab (under the list, never over it): the template played in a loop with its own sample inputs (+ the clip's logo / colour set) */
-function TemplateBox({ scene, kind, wide, onAdd, onClose }: { scene: RegisteredScene; kind: SceneKind; wide: Values; onAdd: () => void; onClose: () => void }) {
+/** target: the block selected on the timeline — "Áp dụng cho block" makes this template its template (any kind: the block
+    becomes one of this kind — "Bước n" / "Clip n" / "Cảnh n"…) */
+function TemplateBox({ scene, kind, wide, onAdd, onClose, target, onApply }: { scene: RegisteredScene; kind: SceneKind; wide: Values; onAdd: () => void; onClose: () => void;
+  target: { label: string; kind: SceneKind; sceneId: string } | null; onApply: () => void }) {
   const values = { ...defaultValues(scene.config), ...sharedOf(scene.id, wide) }, key = JSON.stringify(values);
   const stable = useRef({ key, values }); if (stable.current.key !== key) stable.current = { key, values };
   const v = stable.current.values, res = useSceneResources(scene, v), dur = durationOf(scene, v);
@@ -178,10 +181,18 @@ function TemplateBox({ scene, kind, wide, onAdd, onClose }: { scene: RegisteredS
         </Fit>
       </div>
       <div className="cb-tbox-i">
-        <b>{scene.title}{tagOf(scene) && <em className={scene.beta ? 'tag-new tag-beta' : 'tag-new'}>{tagOf(scene)}</em>}<button className="lnk asset-x" onClick={onClose} title="Đóng xem trước">✕</button></b>
+        <b title={scene.title}><span className="nm">{scene.title}</span>{tagOf(scene) && <em className={scene.beta ? 'tag-new tag-beta' : 'tag-new'}>{tagOf(scene)}</em>}<button className="lnk asset-x" onClick={onClose} title="Đóng xem trước">✕</button></b>
         <span>{dur.toFixed(1)}s</span>
       </div>
-      <button className="btn pri sm" data-coach="tpl-add" onClick={onAdd}>+ Thêm vào timeline</button>
+      <div className="cb-tbox-acts">
+        <button className="btn pri sm" data-coach="tpl-add" onClick={onAdd}>+ Thêm vào timeline</button>
+        {(() => {
+          const why = !target ? 'Chọn một block trên timeline trước' : target.sceneId === scene.id ? `${target.label} đang dùng template này` : '';
+          return <button className="btn sm" data-coach="tpl-apply" disabled={!!why} onClick={onApply}
+            title={why || `Đổi template của ${target!.label} sang template này (giữ chữ, hình đã nhập ở các ô trùng tên${target!.kind !== kind ? ` · block thành loại ${KIND_LABEL[kind]}, asset của nó vẫn giữ: đổi lại là có lại` : ''})`}>
+            Áp dụng cho {target ? target.label : 'block'}</button>;
+        })()}
+      </div>
     </div>
   );
 }
@@ -213,7 +224,7 @@ function PresetBox({ preset, shared, frame, count, onClose }: { preset: Preset; 
         <b className="pre-head" style={{ left: `${(t / total) * 100}%` }} />
       </div>
       <div className="cb-tbox-i">
-        <b>{preset.title}<em className="pre-frame">{F.label}</em><button className="lnk asset-x" onClick={onClose} title="Đóng xem thử">✕</button></b>
+        <b title={preset.title}><span className="nm">{preset.title}</span><em className="pre-frame">{F.label}</em><button className="lnk asset-x" onClick={onClose} title="Đóng xem thử">✕</button></b>
         <span>{rows.length} block · {total.toFixed(1)}s</span>
       </div>
       <div className="pre-act">
@@ -325,13 +336,16 @@ export function ClipBuilder(p: Props) {
   /* ---------- timeline: video track drag & drop ---------- */
   const blocksEl = useRef<HTMLDivElement>(null);
   const [dropAt, setDropAt] = useState<number | null>(null), [dragging, setDragging] = useState<string | null>(null);
-  const [dropOn, setDropOn] = useState<string | null>(null);   // a step / clip block an asset would go into
-  /** an asset over the middle of a step / clip block: into that block (its edges: a new block there) */
+  const [dropOn, setDropOn] = useState<string | null>(null);   // a block an asset / a template would go into
+  /** over the middle of a block: an asset into a step / clip block, a template (any kind) becomes its template
+      (the edges: a new block there) */
   const blockAt = (e: React.DragEvent) => {
-    const el = (e.target as HTMLElement).closest<HTMLElement>('.cb-blk'), key = el?.dataset.key;
-    if (!el || !key || !e.dataTransfer.types.includes(ASSET_MIME)) return null;
-    const b = blocks.find(x => x.key === key), r = el.getBoundingClientRect();
-    return b && (b.kind === 'step' || b.kind === 'clip') && Math.abs(e.clientX - (r.left + r.width / 2)) < r.width * .3 ? key : null;
+    const el = (e.target as HTMLElement).closest<HTMLElement>('.cb-blk'), key = el?.dataset.key, types = e.dataTransfer.types;
+    const b = key ? blocks.find(x => x.key === key) : null;
+    if (!el || !b) return null;
+    const fits = types.includes(ASSET_MIME) ? b.kind === 'step' || b.kind === 'clip' : types.includes(TEMPLATE_MIME);
+    const r = el.getBoundingClientRect();
+    return fits && Math.abs(e.clientX - (r.left + r.width / 2)) < r.width * .3 ? b.key : null;
   };
   /** insertion index from the pointer: before the first block whose middle is right of it */
   const indexAt = (clientX: number) => {
@@ -362,7 +376,7 @@ export function ClipBuilder(p: Props) {
       return;
     }
     const tpl = e.dataTransfer.getData(TEMPLATE_MIME);
-    if (tpl) { const [k, id] = tpl.split('|'); p.onAdd(k as SceneKind, id, i); return; }
+    if (tpl) { const [k, id] = tpl.split('|'); if (on) p.onTemplate(on, id); else p.onAdd(k as SceneKind, id, i); return; }
     const a = parseDrag(e.dataTransfer), into = on ? blocks.find(b => b.key === on) : null;
     if (a && into && (a.kind === 'clip' || into.kind === 'step')) p.onSetAsset(into.key, a.id);   // a picture fits a step block only
     else if (a && a.kind !== 'audio') p.onDropAsset(a.id, i);
@@ -471,10 +485,10 @@ export function ClipBuilder(p: Props) {
                 <div key={k} className="cb-tgroup">
                   <GroupHead label={label} count={list.length} open={groupOpen.isOpen(k)} onToggle={() => groupOpen.toggle(k)} />
                   {groupOpen.isOpen(k) && <div className="cb-tnames">{list.map(sc => (
-                    <button key={sc.id} className={tplScene?.id === sc.id ? 'on' : ''} draggable title={sc.description?.split('. ')[0]}
+                    <button key={sc.id} className={tplScene?.id === sc.id ? 'on' : ''} draggable title={`${sc.title}${sc.description ? ' — ' + sc.description.split('. ')[0] : ''}`}
                       onClick={() => setTpl({ kind: k, id: sc.id })}
                       onDoubleClick={() => p.onAdd(k, sc.id)}
-                      onDragStart={e => { e.dataTransfer.setData(TEMPLATE_MIME, `${k}|${sc.id}`); e.dataTransfer.effectAllowed = 'copy'; }}>{sc.title}{tagOf(sc) && <em className={sc.beta ? 'tag-new tag-beta' : 'tag-new'}>{tagOf(sc)}</em>}</button>
+                      onDragStart={e => { e.dataTransfer.setData(TEMPLATE_MIME, `${k}|${sc.id}`); e.dataTransfer.effectAllowed = 'copy'; }}><span className="nm">{sc.title}</span>{tagOf(sc) && <em className={sc.beta ? 'tag-new tag-beta' : 'tag-new'}>{tagOf(sc)}</em>}</button>
                   ))}</div>}
                 </div>
               ) : null;
@@ -483,7 +497,8 @@ export function ClipBuilder(p: Props) {
         )}
         {/* the preview area is always there (fixed height): opening a preview never moves the list under the pointer */}
         {tab === 'template' && (tplScene && tpl
-          ? <TemplateBox key={tplScene.id} scene={tplScene} kind={tpl.kind} wide={wide} onAdd={() => p.onAdd(tpl.kind, tplScene.id)} onClose={() => setTpl(null)} />
+          ? <TemplateBox key={tplScene.id} scene={tplScene} kind={tpl.kind} wide={wide} onAdd={() => p.onAdd(tpl.kind, tplScene.id)} onClose={() => setTpl(null)}
+              target={cur && { label: cur.b.label, kind: cur.b.kind, sceneId: cur.b.sceneId }} onApply={() => cur && p.onTemplate(cur.b.key, tplScene.id)} />
           : <div className="cb-tbox empty"><span className="hint">Bấm tên một template để xem trước ở đây.</span></div>)}
         {tab === 'asset' && <div className="st-panel-b">{p.assetPanel}</div>}
         {tab === 'library' && <div className="st-panel-b"><LibraryPanel onAdd={p.onLibrary} /></div>}
@@ -509,7 +524,7 @@ export function ClipBuilder(p: Props) {
             </div>
           )}
         </div>
-        {cur && !curSeg && <div className="notice">Template của block này là khung {cur.scene.width}×{cur.scene.height}, không hợp khung {F.label} — block bị bỏ qua khi phát và xuất. Đổi template ở Inspector.</div>}
+        {cur && !curSeg && <div className="notice">Template của block này là khung {cur.scene.width}×{cur.scene.height}, không hợp khung {F.label} — block bị bỏ qua khi phát và xuất. Đổi template: chọn một template khung {F.label} ở tab Template rồi bấm Áp dụng (hoặc kéo thả vào giữa block).</div>}
         {err && <div className="notice">{err}</div>}
         {!canExportVideo() && <div className="hint">Trình duyệt này chưa xuất được video (cần WebCodecs) — dùng Chrome hoặc Edge bản mới.</div>}
         <div className="cb-ctl">
@@ -569,37 +584,30 @@ export function ClipBuilder(p: Props) {
           <>
             <div className="st-panel-h">
               <b>{cur.b.label}</b>
+              <span className="cb-insp-tpl" data-coach="insp-template" title={`${cur.scene.title} · ${cur.dur.toFixed(1)}s — đổi template: chọn template ở tab Template rồi bấm Áp dụng, hoặc kéo template thả vào giữa block`}>{cur.scene.title}</span>
               <span className="cb-acts">
                 <button className="lnk" onClick={() => p.onRemove(cur.b.key)}>Bỏ block</button>
                 <button className="lnk" onClick={() => setSel(null)} title="Bỏ chọn block">✕</button>
               </span>
             </div>
-            <div className="st-panel-b">
-              <label className="cb-asset" data-coach="insp-template">
-                <span>Template</span>
-                <TemplateSelect kind={cur.b.kind} value={cur.b.sceneId} size={F} onChange={id => p.onTemplate(cur.b.key, id)} />
-              </label>
-              <label className="cb-asset cb-speedrow">
-                <span>Tốc độ</span>
-                <input type="range" min={Math.log2(SPEED.min)} max={Math.log2(SPEED.max)} step={.01} value={Math.log2(cur.speed)}
-                  onChange={e => p.onSpeed(cur.b.key, clampSpeed(2 ** Number(e.target.value)))} />
-                <b>×{cur.speed}</b>
-                {cur.speed !== 1 && <button className="lnk" onClick={() => p.onSpeed(cur.b.key, 1)}>×1</button>}
-              </label>
-              {cur.scene.leave && (
-                <label className="cb-asset cb-check">
-                  <span>Chuyển cảnh</span>
-                  <input type="checkbox" checked={!!cur.b.transition} onChange={e => p.onTransition(cur.b.key, e.target.checked)} />
-                  <em>{cur.scene.leave === 'text' ? 'chữ rời đi rồi tối dần ở cuối' : 'tối dần ở cuối'}</em>
-                </label>
-              )}
-              <div className="hint" style={{ margin: '4px 0 8px' }}>
-                {cur.scene.description?.split('. ')[0]} · {cur.dur.toFixed(1)}s{cur.speed !== 1 ? ` (gốc ${cur.natural.toFixed(1)}s)` : ''}
-                {(() => { const n = editedFields(cur.b.sceneId, cur.b.auto, edits[cur.b.key] ?? {}).size; return n ? ` · ${n} input đã sửa` : ''; })()}
-              </div>
-              {sharedL.length > 0 && <div className="hint" style={{ margin: '0 0 8px' }}>{sharedL.join(', ')}: dùng chung cả clip — đổi ở đây thì mọi block đổi theo.</div>}
-              <div data-coach="insp-inputs"><TemplateInputs sceneId={cur.b.sceneId} auto={cur.b.auto} edits={{ ...edits[cur.b.key], ...sharedOf(cur.b.sceneId, wide) }} onChange={e => setInputs(cur.b, e)} /></div>
-            </div>
+            <TemplateInputs sceneId={cur.b.sceneId} auto={cur.b.auto} edits={{ ...edits[cur.b.key], ...sharedOf(cur.b.sceneId, wide) }} onChange={e => setInputs(cur.b, e)}
+                overall={<div className="insp-overall">
+                  <label className="cb-asset cb-speedrow">
+                    <span>Tốc độ</span>
+                    <input type="range" min={Math.log2(SPEED.min)} max={Math.log2(SPEED.max)} step={.01} value={Math.log2(cur.speed)}
+                      onChange={e => p.onSpeed(cur.b.key, clampSpeed(2 ** Number(e.target.value)))} />
+                    <b>×{cur.speed}</b>
+                    {cur.speed !== 1 && <button className="lnk" onClick={() => p.onSpeed(cur.b.key, 1)}>×1</button>}
+                  </label>
+                  {cur.scene.leave && (
+                    <label className="cb-asset cb-check">
+                      <span>Chuyển cảnh</span>
+                      <input type="checkbox" checked={!!cur.b.transition} onChange={e => p.onTransition(cur.b.key, e.target.checked)} />
+                      <em>{cur.scene.leave === 'text' ? 'chữ rời đi rồi tối dần ở cuối' : 'tối dần ở cuối'}</em>
+                    </label>
+                  )}
+                  {sharedL.length > 0 && <div className="hint" style={{ margin: 0 }}>{sharedL.join(', ')}: dùng chung cả clip — đổi ở đây thì mọi block đổi theo.</div>}
+                </div>} />
           </>
         )}
       </aside>

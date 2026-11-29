@@ -9,6 +9,7 @@
 import { useSyncExternalStore } from 'react';
 import type { Field, RegisteredScene, SceneKind, Values } from './scenes/_kit/types';
 import { TEMP_TITLE } from './components/TemplatePreview';
+import { showInputField } from './components/TemplateInputs';
 import { topics as libraryTopics } from 'virtual:library';
 
 export type CoachTab = 'preset' | 'template' | 'asset' | 'library';
@@ -112,9 +113,8 @@ export function coachTips(s: CoachState): Tip[] {
   const open = (b: CoachBlock, inInspector: Omit<Tip, 'id'>, first: string): Omit<Tip, 'id'> => s.selected === b.key ? inInspector
     : { ...inInspector, text: `${first} Bấm block **${b.label}** trên timeline để mở nó ở Inspector.`, target: `block:${b.key}` };
   for (const b of s.blocks) if (!b.fits)
-    tips.push({ id: `frame:${b.key}`, done: `Đã sửa ${b.label}`, ...open(b,
-      { text: `Đổi **Template** của **${b.label}** ở Inspector sang một template khung ${s.frameLabel}, hoặc bấm **Bỏ block**.`, target: 'insp-template' },
-      `**${b.label}** không hợp khung ${s.frameLabel} nên bị bỏ qua khi phát và xuất.`) });
+    tips.push({ id: `frame:${b.key}`, done: `Đã sửa ${b.label}`, text: `**${b.label}** không hợp khung ${s.frameLabel} nên bị bỏ qua khi phát và xuất. Chọn block, chọn một template khung ${s.frameLabel} ở tab **Template** rồi bấm **Áp dụng** (hoặc kéo thả vào giữa block), hoặc bấm **Bỏ block**.`,
+      target: `block:${b.key}`, show: { tab: 'template' } });
   const ok = s.blocks.filter(b => b.fits);
   const used = new Set(ok.map(b => b.asset));
   const free = s.clips.filter(c => !used.has(c.id));
@@ -216,6 +216,7 @@ export function onCoachShow(f: typeof opener) { opener = f; return () => { if (o
 export function openPlace(s: NonNullable<Tip['show']>) { opener?.(s); }
 export function showTip(tip: Tip) {
   if (tip.show) opener?.(tip.show);
+  if (tip.target?.startsWith('field:')) showInputField(tip.target.slice(6));   // its tab of the Inspector
   // after the tab / block has rendered: outline the place (restarting the animation) and scroll it into view; what
   // an earlier "Chỉ cho tôi" still outlines stops
   requestAnimationFrame(() => requestAnimationFrame(() => {

@@ -207,8 +207,12 @@ figcaption{font-size:11px;color:var(--mute);text-align:center;margin-top:3px}
 .cb-browser{display:flex;flex-direction:column;gap:10px}
 .cb-tgroup .cb-pick-h{padding:2px 0 6px}
 .cb-tnames{display:flex;flex-wrap:wrap;gap:6px}
-.cb-tnames button{padding:6px 11px;border:1px solid var(--line);border-radius:9px;background:#fff;font:400 12.5px var(--fd);cursor:pointer;transition:.12s}
+.cb-tnames button{display:inline-flex;align-items:center;max-width:100%;min-width:0;padding:6px 11px;border:1px solid var(--line);border-radius:9px;background:#fff;font:400 12.5px var(--fd);cursor:pointer;transition:.12s}
 .cb-tnames button:hover{border-color:var(--mm2)}
+/* names on one line, cut with … (the full name in the tooltip); the New / frame tag stays whole */
+.cb-tnames .nm,.cb-tbox-i b .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cb-tnames button em,.cb-tbox-i b em,.cb-tbox-i b .asset-x{flex:none}
+.cb-tbox-i b{min-width:0}
 .cb-tnames button.on{border-color:var(--mm);background:var(--pink2);color:var(--mm)}
 .cb-tbox{flex:0 0 46%;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:12px;border-top:1px solid var(--line);background:#fffafc}
 .cb-tbox-pv{cursor:grab;max-width:100%}
@@ -219,6 +223,9 @@ figcaption{font-size:11px;color:var(--mute);text-align:center;margin-top:3px}
 .cb-tbox-i b{display:flex;align-items:center;gap:8px;font:400 14px var(--fd)}
 .cb-tbox-i span{font-size:11.5px;color:var(--mute)}
 .cb-tbox .btn{align-self:flex-start}
+.cb-tbox-acts{display:flex;flex-wrap:wrap;gap:6px}
+.cb-tbox-acts .btn:disabled{opacity:.45;cursor:default}
+.cb-insp-tpl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--mute)}
 .cb-blk.k-clip{background:#2B2530;color:#fff}
 .cb-frame{width:auto;flex:none}
 .cb-frame button{flex:none;padding:6px 10px;font-size:12px}
@@ -306,6 +313,12 @@ figcaption{font-size:11px;color:var(--mute);text-align:center;margin-top:3px}
 .st-insp-empty b{font:400 15px var(--fd)}
 .st-insp-empty .hint{margin:0}
 .st-insp .tplin{grid-template-columns:1fr;margin:0;padding:0;border:0}
+/* Inspector tabs (TemplateInputs): Overall · Text · Stock */
+.insp-overall{display:flex;flex-direction:column;gap:2px}
+.insp-overall .cb-asset{margin:0 0 6px}
+.st-insp .st-tabs button{position:relative}
+.st-insp .sc-cfg-h{justify-content:flex-end}
+.insp-tab-ed{position:absolute;top:3px;right:3px;width:6px;height:6px;border-radius:50%;background:var(--mm)}
 .st-insp .cb-asset{margin:0 0 8px}
 .st-insp .cb-asset > span{width:62px;flex:none}
 .st-insp .cb-asset .sel{flex:1;min-width:0;max-width:none}

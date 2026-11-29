@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { accepts, formatBox, overLimit, parseBox, textSize, type TextLimit, parseBoxes, parseImages, parseShots, type ShotItem, type ShotsField, type ColorField, type Field, type ImageField, type ImageItem, type ImagesField, type NumberField, type SceneConfig, type Values, type VideoField } from './types';
 import { HighlightEditor, boxStyle } from '../../components/HighlightEditor';
 import { LibraryPanel } from '../../components/LibraryPanel';
@@ -10,16 +10,21 @@ type Props = {
   defaults?: Values;
   /** fields changed by the user — tagged "đã sửa" */
   edited?: Set<string>;
+  /** only these fields (default: all of the config) — e.g. one tab of the Inspector */
+  only?: (name: string, f: Field) => boolean;
+  /** above the fields, under the header (e.g. the Inspector's tabs) */
+  head?: ReactNode;
 };
 
 /** One input per config field: text → ô chữ, color → bảng màu + mã hex, choice → nút chọn trong các lựa chọn có sẵn, image → tải ảnh / mặc định / bỏ,
     box → vùng trên ảnh của trường ảnh đi kèm (khung chọn highlight), boxes → danh sách vùng trên ảnh đó (1 hoặc nhiều, theo thứ tự),
     shots → danh sách cảnh (mỗi cảnh: ảnh hoặc clip + chữ, theo thứ tự), images → danh sách ảnh, mỗi ảnh có các vùng riêng. */
-export function ConfigPanel({ config, values, onChange, onReset, title = 'Config', resetLabel = 'Đặt lại mặc định', className = 'sc-cfg', defaults, edited }: Props) {
+export function ConfigPanel({ config, values, onChange, onReset, title = 'Config', resetLabel = 'Đặt lại mặc định', className = 'sc-cfg', defaults, edited, only, head }: Props) {
   return (
     <aside className={className}>
       <div className="sc-cfg-h"><b>{title}</b><button className="lnk" onClick={onReset} disabled={edited && !edited.size}>{resetLabel}</button></div>
-      {Object.entries(config).map(([k, f0]) => {
+      {head}
+      {Object.entries(config).filter(([k, f]) => !only || only(k, f)).map(([k, f0]) => {
         const f = defaults && k in defaults ? { ...f0, default: defaults[k] } as Field : f0;
         return (
           <div key={k} data-coach={`field:${k}`} className={'sc-field' + (f.type === 'images' || f.type === 'boxes' || f.type === 'shots' || f.type === 'data' ? ' wide' : '')}>
