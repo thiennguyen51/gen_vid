@@ -57,6 +57,8 @@ const KINDS: [SceneKind, string][] = [['cover', 'Cover · mở đầu'], ['clip'
 const BLOCK_MIME = 'application/x-momo-block';
 /** the frame picker of the top bar is hidden for now: the frame comes from the brief ("Kích thước", BriefPanel) */
 const SHOW_FRAME_BAR = false;
+/** the Preset tab of the Resources panel is hidden for now (the presets stay for Ask AI / MCP) */
+const SHOW_PRESET_TAB = false;
 
 type Props = {
   blocks: ClipBlock[];
@@ -432,7 +434,7 @@ export function ClipBuilder(p: Props) {
   useEffect(() => publishTips(tips), [tipsKey]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => onCoachShow(s => {
     if (s.library) { setLibraryFilter({ q: s.library.q ?? '', topic: s.library.topic ?? '' }); setTab('library'); }
-    if (s.tab) setTab(s.tab);
+    if (s.tab && (s.tab !== 'preset' || SHOW_PRESET_TAB)) setTab(s.tab);
     if (s.select) { setSel(s.select); setSelAud(null); }
   }), []);
 
@@ -464,7 +466,7 @@ export function ClipBuilder(p: Props) {
       {/* resources: templates · assets */}
       {briefDone && <aside className="st-panel st-res">
         <div className="st-tabs">
-          <button data-coach="tab-preset" className={tab === 'preset' ? 'on' : ''} onClick={() => setTab('preset')} title="Bộ timeline dựng sẵn theo loại nội dung">Preset</button>
+          {SHOW_PRESET_TAB && <button data-coach="tab-preset" className={tab === 'preset' ? 'on' : ''} onClick={() => setTab('preset')} title="Bộ timeline dựng sẵn theo loại nội dung">Preset</button>}
           <button data-coach="tab-template" className={tab === 'template' ? 'on' : ''} onClick={() => setTab('template')}>Template</button>
           <button data-coach="tab-asset" className={tab === 'asset' ? 'on' : ''} onClick={() => setTab('asset')}>Asset{p.assetCount ? <em>{p.assetCount}</em> : null}</button>
           <button data-coach="tab-library" className={tab === 'library' ? 'on' : ''} onClick={() => setTab('library')}>Library</button>
@@ -494,8 +496,8 @@ export function ClipBuilder(p: Props) {
           : <div className="cb-tbox empty"><span className="hint">Bấm tên một template để xem trước ở đây.</span></div>)}
         {tab === 'asset' && <div className="st-panel-b">{p.assetPanel}</div>}
         {tab === 'library' && <div className="st-panel-b"><LibraryPanel onAdd={p.onLibrary} /></div>}
-        {tab === 'preset' && <div className="st-panel-b cb-browser" data-coach="preset-list"><PresetList frame={p.frame} selected={preset} onPick={setPreset} /></div>}
-        {tab === 'preset' && (presetDef
+        {SHOW_PRESET_TAB && tab === 'preset' && <div className="st-panel-b cb-browser" data-coach="preset-list"><PresetList frame={p.frame} selected={preset} onPick={setPreset} /></div>}
+        {SHOW_PRESET_TAB && tab === 'preset' && (presetDef
           ? <PresetBox key={presetDef.id} preset={presetDef} shared={p.shared} frame={p.frame} count={p.blocks.length} onClose={() => setPreset(null)} />
           : <div className="cb-tbox empty"><span className="hint">Bấm tên một preset để xem thử cả timeline ở đây.</span></div>)}
       </aside>}
