@@ -1,4 +1,4 @@
-/* Design version: footage, text rows, "Ví Trả Sau" pill. Fixed styling: scene.module.css; positions: shared.ts.
+/* Design version: footage, text rows, label pill. Fixed styling: scene.module.css; positions: shared.ts.
    canvas.ts draws the same things. */
 import { useLayoutEffect, useRef, type CSSProperties } from 'react';
 import type { SceneProps } from '../../scenes/_kit/types';
@@ -30,7 +30,7 @@ function Text({ p }: { p: Piece & { a?: number } }) {
   return <span className={s.text} style={{ left: p.x, top: p.base - lb.asc, lineHeight: `${lb.h}px`, fontSize: p.size, fontWeight: p.weight, color: p.color, opacity: p.a ?? 1 }}>{p.text}</span>;
 }
 
-/** "Ví Trả Sau" pill: white part (soft pink edges) with the label, pink square with the white momo logo, light ring */
+/** label pill: white part (soft pink edges) with the label, pink square with the white momo logo, light ring */
 function Pill({ g, label, ink, logo, a, k }: { g: ReturnType<typeof pillGeom>; label: string; ink: string; logo: string; a: number; k: number }) {
   const lb = lineBox(g.size, 700);
   if (a <= 0) return null;

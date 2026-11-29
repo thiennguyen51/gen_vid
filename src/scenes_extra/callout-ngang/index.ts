@@ -5,8 +5,8 @@ import { draw } from './canvas';
 import { config } from './config';
 
 export default defineScene({
-  title: 'Chú thích · card trắng ngang + nút Ví Trả Sau',
-  description: 'Theo 0401.mp4 (1920×1080, 18.37–22 s): card trắng bên phải (thanh "3 Bands", 3 dòng đậm + 1 dòng thường, vân sóng hồng nhạt), nút "Ví Trả Sau" + logo MoMo góc dưới phải. Vào cảnh bằng zoom: cả khung (footage + card + nút) từ ×2 → ×0.76 rồi về ×1 trong 0.33 s, có vệt mờ zoom và mép phản chiếu. Footage: ảnh tĩnh hoặc video.',
+  title: 'Chú thích · card trắng ngang + nút nhãn',
+  description: 'Theo 0401.mp4 (1920×1080, 18.37–22 s): card trắng bên phải (thanh "3 Bands", 3 dòng đậm + 1 dòng thường, vân sóng hồng nhạt), nút nhãn (chữ tuỳ chỉnh, vd. "An toàn bảo mật") + logo MoMo góc dưới phải. Vào cảnh bằng zoom: cả khung (footage + card + nút) từ ×2 → ×0.76 rồi về ×1 trong 0.33 s, có vệt mờ zoom và mép phản chiếu. Footage: ảnh tĩnh hoặc video.',
   kind: 'content',
   isNew: true,             // from src/scenes_extra
   leave: 'fade',         // exit: dip to black (leave.ts)

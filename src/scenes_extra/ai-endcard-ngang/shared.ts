@@ -1,5 +1,5 @@
 /* Layout of the end card, shared by Scene.tsx and canvas.ts: pink bold headline rows + a regular row and the
-   "Ví Trả Sau" pill, over footage. Measured on the end card of 0331 Demo AI.mp4 (15.5–18 s, 2560×1440 read ×0.75).
+   label pill, over footage. Measured on the end card of 0331 Demo AI.mp4 (15.5–18 s, 2560×1440 read ×0.75).
 
    Text syntax (every text field): one row per line; the parts between * are pink, e.g.
      "Xây *\"bức tường xanh\"*"   →  Xây (ink) + "bức tường xanh" (pink). */
@@ -54,7 +54,7 @@ export function endRows(head: string[], sub: string[]): Row[] {
 /** 0331 end card: headline pink #FD6594, row ink #000 */
 export const END_COLORS = { pink: '#FD6594', ink: '#000000' };
 
-/* ---------- "Ví Trả Sau" pill: white part with the label, pink square with the white momo logo ---------- */
+/* ---------- label pill: white part with the label, pink square with the white momo logo ---------- */
 export type PillSpec = { x: number; y: number; h: number; ink: string };
 /** proportions read on 0401 (h 102) and 0331 (h 133): label ink from 0.34 h, 0.565 h bold (ink 2.73 h wide), square 0.24 h after
     its advance; pink square 1.255 h wide; logo 0.58 h */
@@ -74,12 +74,13 @@ export function pillGeom(P: PillSpec, label: string, align: 'left' | 'right' = '
 }
 
 /* ---------- this scene ---------- */
-/** pill (0331 ×0.75): left 118, top 854, 133 tall */
-export const PILL_AT = { x: 118, y: 854, h: 133, ink: '#000000' };
+/** pill in the bottom-right corner, as in callout-ngang: right edge 1888 (32 px from the frame edge), bottom 1016, 133 tall
+    (0331 ×0.75 had it bottom-left, under the rows) */
+export const PILL_AT = { x: 1888, y: 1016 - 133, h: 133, ink: '#000000' };
 export function layoutOf(v: Values) {
   const rows = endRows(rowsOf(v.headline), rowsOf(v.sub));
   const pieces = rows.flatMap(r => r.runs.map(u => ({ x: u.x, base: r.base, size: r.size, weight: r.weight, text: u.text, color: u.pink ? v.pink : v.ink, row: r.i, pink: u.pink })));
-  return { pieces, rows: rows.length, pill: pillGeom(PILL_AT, v.label, 'left') };
+  return { pieces, rows: rows.length, pill: pillGeom(PILL_AT, v.label, 'right') };
 }
 
 /* ---------- entrance (the source cuts straight in; added in the MoMo motion vocabulary) ----------

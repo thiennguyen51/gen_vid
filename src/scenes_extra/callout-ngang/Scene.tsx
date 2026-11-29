@@ -1,4 +1,4 @@
-/* Design version: the picture (footage, caption card, "Ví Trả Sau" pill) zoomed about (962, 571). Fixed styling:
+/* Design version: the picture (footage, caption card, label pill) zoomed about (962, 571). Fixed styling:
    scene.module.css; positions / zoom: shared.ts. canvas.ts draws the same things. */
 import { useId, useLayoutEffect, useRef, type CSSProperties } from 'react';
 import type { SceneProps } from '../../scenes/_kit/types';
@@ -69,7 +69,7 @@ function Card({ f, solid, barColor, waves, W, H }: { f: Frame; solid: boolean[];
   );
 }
 
-/** "Ví Trả Sau" pill: white part (soft pink edges) with the label, pink square with the white momo logo, light ring */
+/** label pill: white part (soft pink edges) with the label, pink square with the white momo logo, light ring */
 function Pill({ g, label, ink, logo }: { g: ReturnType<typeof pillGeom>; label: string; ink: string; logo: string }) {
   const lb = lineBox(g.size, 700);
   return (

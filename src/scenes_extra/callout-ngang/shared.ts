@@ -1,5 +1,5 @@
 /* Layout of the ngang callout, shared by Scene.tsx and canvas.ts: a white card with the pink "3 Bands" bar on its left
-   and bold lines of text + the "Ví Trả Sau" pill, over footage, the whole picture zooming in. Measured on 0401.mp4
+   and bold lines of text + the label pill, over footage, the whole picture zooming in. Measured on 0401.mp4
    (1920×1080, 18.4–22 s).
 
    Text syntax (every text field): one row per line; the parts between * are pink, e.g.
@@ -119,7 +119,7 @@ export function wavesD(x0: number, y0: number, w: number, h: number) {
 /** fade0 → fade1: fractions of the card width; color / a / lw also in .wave, .wave0, .wave1 (scene.module.css) */
 export const WAVE = { color: '#EC78A0', a: .14, lw: 2, fade0: .55, fade1: .85 };
 
-/* ---------- "Ví Trả Sau" pill: white part with the label, pink square with the white momo logo ---------- */
+/* ---------- label pill: white part with the label, pink square with the white momo logo ---------- */
 export type PillSpec = { x: number; y: number; h: number; ink: string };
 /** proportions read on 0401 (h 102) and 0331 (h 133): label ink from 0.34 h, 0.565 h bold (ink 2.73 h wide), square 0.24 h after
     its advance; pink square 1.255 h wide; logo 0.58 h */

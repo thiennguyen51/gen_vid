@@ -13,12 +13,12 @@ const colorFields = (d: { pink: string; ink: string }) => ({
   ink: color('Màu chữ', d.ink),
 });
 
-/* Card on the right + "Ví Trả Sau" pill, over footage (0401.mp4 18.37–22 s). */
+/* Card on the right + label pill, over footage (0401.mp4 18.37–22 s). */
 export const config = defineConfig({
   theme: themeField('hong'),   // the accent colours follow the colour set (SET) — one set for the whole clip
   headline: text(`Dòng chữ đậm ${RICH}`, 'Dòng chữ đậm 1\nDòng chữ đậm 2\nDòng chữ đậm 3', true, { maxChars: 30, maxLines: 3 }),
   sub: text(`Dòng chữ thường ${RICH}`, 'dòng chữ thường', true, { maxChars: 36, maxLines: 2 }),
-  label: text('Chữ trên nút', 'Nhãn nút', false, { maxChars: 20 }),
+  label: text('Chữ trên nút (cạnh logo MoMo, vd. An toàn bảo mật)', 'Nhãn nút', false, { maxChars: 20 }),
   ...footageFields('/momo/placeholder/clip_ngang.svg'),
   dim: dimField(),   // footage as bright as the white card (a screen recording, a light photo): darkened
   ...colorFields(NGANG_COLORS),
